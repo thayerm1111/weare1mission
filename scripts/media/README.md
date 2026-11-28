@@ -16,7 +16,7 @@ The illustration uses the real OM mark geometry and the existing Atlas orbit
 artwork. Account fields, order levels and performance values are labels or
 placeholders. No private member data is present in the film.
 
-The production build verifies the source files against `media/tool-guides/manifest.json` and publishes missing versions to the private tutorial bucket. When replacing the welcome film or its captions, update the matching SHA-256 digest in that manifest. Playback at the existing `/videos/` URLs requires active membership.
+The production build verifies the media and publishes missing versions to the private tutorial bucket. The manifest identifies each private release. Atlas uses a fingerprint of its verified source master and pinned encoding recipe. On the first publish, the build checks the smaller 1080p film and compares its served checksum to the local encode. Later builds reuse that private release. The other assets use their file SHA-256. When replacing the welcome film or its captions, update the matching SHA-256 digest in that manifest. Playback at the existing `/videos/` URLs requires active membership.
 
 ## Recreate the narration
 
