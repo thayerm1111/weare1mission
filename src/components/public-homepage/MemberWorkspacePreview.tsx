@@ -1,6 +1,9 @@
-import { Activity, BookOpen, ChartCandlestick, Gauge, Layers3, Link2, LockKeyhole, Orbit, Sparkles } from "lucide-react";
+"use client";
+
+import { Activity, BookOpen, ChartCandlestick, ChevronDown, Gauge, Layers3, Link2, LockKeyhole, Orbit, Sparkles } from "lucide-react";
 import { NAV } from "@/lib/floor/nav";
 import { guides } from "@/lib/training/guides";
+import { ProductPreview } from "./HomepagePreviews";
 import "./member-workspace-preview.css";
 
 const tools = {
@@ -24,7 +27,7 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
       <div className="om-member-intro">
         <div>
           <h2 id="om-member-heading">Inside OM OS</h2>
-          <p>{member ? "Open a trading tool or watch a walkthrough." : "Member access unlocks tutorials, signals and trading controls."}</p>
+          <p>{member ? "Open a trading tool or watch a walkthrough." : "Select a tool to preview it. Members can watch tutorials, generate signals and trade."}</p>
         </div>
         {!member && <a className="om-member-join" href="/signup">Get member access</a>}
       </div>
@@ -40,12 +43,22 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
         {NAV.map(({ key, href }) => {
           if (!isPreviewTool(key)) return null;
           const { name, description, icon: Icon } = tools[key];
+          const heading = <>
+            <Icon size={23} aria-hidden="true" className="om-member-icon" />
+            <span className="om-member-copy"><strong>{name}</strong><span>{description}</span></span>
+          </>;
+          if (member) return <li key={key}><a className="om-member-tool" href={href}>{heading}</a></li>;
+          const sample = key === "pulse" || key === "flow";
           return <li key={key}>
-            <a className="om-member-tool" href={memberLink(href)}>
-              <Icon size={23} aria-hidden="true" className="om-member-icon" />
-              <span className="om-member-copy"><strong>{name}</strong><span>{description}</span></span>
-              {!member && <LockKeyhole size={15} aria-label="Members only" className="om-member-lock" />}
-            </a>
+            <details className="om-tool-preview">
+              <summary className="om-member-tool">{heading}<ChevronDown size={17} aria-hidden="true" className="om-expand-icon" /></summary>
+              <div className="om-expanded-preview">
+                {sample ? <div className="om-sample-workspace" aria-label={name + " sample preview"}>
+                  <ProductPreview product={key} onSelectProduct={() => {}} />
+                </div> : <img src={guides[key].poster} width="1280" height="720" loading="lazy" alt={name + " workspace preview"} />}
+                <a className="om-preview-signin" href={memberLink(href)}><LockKeyhole size={15} aria-hidden="true" /> Sign in to use {name}</a>
+              </div>
+            </details>
           </li>;
         })}
       </ul>
