@@ -1,5 +1,7 @@
 "use client";
 
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowRight, Check, ChevronDown, CircleAlert, Fingerprint, Link2, LockKeyhole,
@@ -359,7 +361,9 @@ export function StrataWorkspace() {
       <div className="strata-ident"><span className="strata-emblem"><i /><i /><i /></span>
         <div>{!isSimple && <span className="strata-kicker">ONE MISSION / PRICE ACTION INTELLIGENCE</span>}
           <h1>STRATA{!isSimple && <span className="strata-version">01</span>}</h1>
-          <p>{isSimple ? "Gold price action" : "See the structure. Read the setup. Trade the retest."}</p></div></div>
+          <p>{isSimple ? "Gold price action" : "See the structure. Read the setup. Trade the retest."}</p>
+          <ToolWalkthrough tool="strata" />
+        </div></div>
       <div className="strata-header-side">
         <StatusDot fresh={tickFresh} closed={!!feed?.marketClosed} />
         <button type="button" className="strata-icon-button" onClick={() => { setBusy(true); void refresh(); }}

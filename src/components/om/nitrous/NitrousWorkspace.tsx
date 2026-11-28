@@ -1,5 +1,7 @@
 "use client";
 
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, Check, ChevronDown, Droplets, Link2, Loader2, Pause, Play, RefreshCw, ShieldCheck, X, Zap } from "lucide-react";
 import { ProductIcon } from "../ProductIcon";
@@ -168,7 +170,8 @@ export function NitrousWorkspace({ isAdmin = false }: { isAdmin?: boolean }) {
     setArmConsent(accountStrategyConsent(account, mode)); setActionError(""); setReviewScope(selectedScope);
   };
   return <div className="nitrous" data-mode={mode} data-boost={account ? boostState : undefined}>
-    <header className="nitrous-header"><div className="nitrous-brand"><ProductIcon kind="nitrous" size="lg" /><div>{!isSimple && <p className="nitrous-eyebrow">ONE MISSION · GOLD AUTOMATION</p>}<h1>Nitrous</h1><p>{isSimple ? "Gold automation" : "Read the setup. Choose your pace."}</p></div></div>
+    <header className="nitrous-header"><div className="nitrous-brand"><ProductIcon kind="nitrous" size="lg" /><div>{!isSimple && <p className="nitrous-eyebrow">ONE MISSION · GOLD AUTOMATION</p>}<h1>Nitrous</h1><p>{isSimple ? "Gold automation" : "Read the setup. Choose your pace."}</p>
+      <ToolWalkthrough tool="nitrous" /></div></div>
       <span className="nitrous-powered"><span />Powered by TradeLocker</span></header>
     {account && <NitrousBoostMeter state={boostState} count={livePositions.length} side={livePositions[0]?.side ?? null} />}
     {(entitled || account) && <div className="nitrous-mode-switch" role="group" aria-label="Trading mode">

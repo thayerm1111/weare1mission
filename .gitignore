@@ -11,3 +11,6 @@ next-env.d.ts
 desktop/node_modules/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+
+# Materialized before Next dev/build from the lossless video source parts.
+/public/videos/tool-guides/*.mp4

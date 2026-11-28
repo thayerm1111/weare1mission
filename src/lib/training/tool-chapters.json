@@ -1,0 +1,146 @@
+{
+  "genx": [
+    {
+      "start": 0.0,
+      "title": "Open GenX"
+    },
+    {
+      "start": 10.433,
+      "title": "Choose a timeframe"
+    },
+    {
+      "start": 20.933,
+      "title": "Start with the status"
+    },
+    {
+      "start": 31.733,
+      "title": "Read a sell trigger"
+    },
+    {
+      "start": 49.4,
+      "title": "Know when the idea expires"
+    },
+    {
+      "start": 64.833,
+      "title": "Check the evidence"
+    },
+    {
+      "start": 79.767,
+      "title": "Trace entry, stop, and targets"
+    },
+    {
+      "start": 102.567,
+      "title": "Return to a setup"
+    },
+    {
+      "start": 117.267,
+      "title": "Decide what to do"
+    }
+  ],
+  "strata": [
+    {
+      "start": 0.0,
+      "title": "Open Strata"
+    },
+    {
+      "start": 10.967,
+      "title": "Identify the market structure"
+    },
+    {
+      "start": 26.733,
+      "title": "Generate and review the plan"
+    },
+    {
+      "start": 41.833,
+      "title": "Read the setup status"
+    },
+    {
+      "start": 58.033,
+      "title": "Switch between the two chart views"
+    },
+    {
+      "start": 72.7,
+      "title": "Match the prices to the chart"
+    },
+    {
+      "start": 97.267,
+      "title": "Wait for a close and a retest"
+    },
+    {
+      "start": 113.9,
+      "title": "Check whether the setup still applies"
+    }
+  ],
+  "nitrous": [
+    {
+      "start": 0.0,
+      "title": "Open the Nitrous desk"
+    },
+    {
+      "start": 16.067,
+      "title": "Choose your profile"
+    },
+    {
+      "start": 32.1,
+      "title": "Connect the intended account"
+    },
+    {
+      "start": 50.533,
+      "title": "Read the authorization details"
+    },
+    {
+      "start": 71.033,
+      "title": "Understand a blocked activation"
+    },
+    {
+      "start": 88.067,
+      "title": "Read the chart and its status"
+    },
+    {
+      "start": 103.433,
+      "title": "Work through a gold example"
+    },
+    {
+      "start": 126.1,
+      "title": "Verify whether a position opened"
+    },
+    {
+      "start": 144.133,
+      "title": "Manage new entries and open trades"
+    }
+  ],
+  "plays": [
+    {
+      "start": 0.0,
+      "title": "Start a play"
+    },
+    {
+      "start": 18.933,
+      "title": "Set the horizon and method"
+    },
+    {
+      "start": 35.767,
+      "title": "Generate and read the verdict"
+    },
+    {
+      "start": 56.367,
+      "title": "Check the timeframe evidence"
+    },
+    {
+      "start": 77.0,
+      "title": "Locate the reference entry"
+    },
+    {
+      "start": 99.967,
+      "title": "Read the stop and all targets"
+    },
+    {
+      "start": 122.533,
+      "title": "Review how an order is placed"
+    },
+    {
+      "start": 140.5,
+      "title": "Make the decision"
+    }
+  ]
+}

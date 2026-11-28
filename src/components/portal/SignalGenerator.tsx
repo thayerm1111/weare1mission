@@ -1,5 +1,7 @@
 "use client";
 
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bitcoin, Gem, TrendingUp, Globe, BarChart3, Zap, X, ChevronLeft, Loader2, Check,
@@ -414,6 +416,7 @@ export function SignalGenerator() {
               {!isSimple && <p className="om-product-kicker"><span className="om-plays-desktop">Trade planning</span><span className="om-plays-phone">OM AI Plays</span></p>}
               <h1 className="om-title">{isSimple ? "OM AI Plays" : <><span className="om-plays-desktop">OM AI Plays</span><span className="om-plays-phone">{result ? "Your play" : "Create a play"}</span></>}</h1>
               <p className="om-sub">{isSimple ? "AI signals from current market data" : "Choose a market and a style. OM AI builds the complete read from live market data."}</p>
+              <ToolWalkthrough tool="plays" />
             </div>
           </div>
           {result && <button type="button" className="om-btn-quiet om-plays-new" onClick={() => { setResult(null); setStep("config"); }}>New play</button>}
@@ -583,6 +586,7 @@ export function SignalGenerator() {
           <div>
             <p className="font-serif text-base font-semibold uppercase tracking-[0.14em]">OM AI Plays</p>
             <p className="text-[11px] uppercase tracking-[0.14em] text-white/40">AI trade signals · real market data</p>
+            <ToolWalkthrough tool="plays" />
           </div>
         </div>
         <div className="flex items-center gap-4">

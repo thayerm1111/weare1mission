@@ -1,5 +1,7 @@
 "use client";
 
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
+
 import { useState, useEffect, useCallback } from "react";
 import { Gem, Loader2, ChevronDown } from "lucide-react";
 import { CREDIT_COST } from "@/lib/creditConfig";
@@ -457,6 +459,7 @@ export function GenxDesk() {
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300/80"><Gem className="h-3.5 w-3.5" /> Flagship · Gold intelligence engine</p>
           <h1 className="mt-1 bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text font-serif text-4xl font-black tracking-tight text-transparent">GENX</h1>
           <p className="mt-1 text-sm text-white/50">Ask one question — “what should I do on Gold right now?” — and get a straight answer with the plan behind it.</p>
+          <ToolWalkthrough tool="genx" />
         </div>
         {res?.price != null && (
           <div className="text-right">

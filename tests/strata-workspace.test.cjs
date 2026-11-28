@@ -87,6 +87,7 @@ function harness(experience = "advanced") {
   const mod = { exports: {} };
   vm.runInContext(`(function(require,module,exports){${compiled}\n})`, context, { filename })((name) => {
     if (name === "react") return react;
+    if (name === "@/components/om/ToolWalkthrough") return { ToolWalkthrough: "ToolWalkthrough" };
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name === "../simple/MarketStory") return { ...require("../src/components/om/simple/MarketStory.tsx"), MarketStory: "MarketStory" };
     if (name === "lucide-react") return new Proxy({}, { get: (_, key) => `icon:${String(key)}` });
