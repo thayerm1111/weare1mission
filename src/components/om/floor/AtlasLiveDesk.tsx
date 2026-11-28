@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Check, ChevronRight, Crosshair, Info, Mic, RefreshCw, Sparkles, Target } from "lucide-react";
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
 import { ProductIcon } from "@/components/om/ProductIcon";
 import { OmChart } from "@/components/om/chart/OmChart";
 import { AtlasCommandSignalPanel, useAtlasCommandSignal } from "@/components/om/atlas/AtlasCommandSignal";
@@ -269,7 +270,7 @@ export function AtlasLiveDesk({ goldSetup, goldFailed, atlasRead, sample, sample
     const signalHasChart = !!atlasSignal.result?.idea.chart?.candles?.length;
     return <section className="om-simple-atlas om-panel" aria-label="Atlas simple market view" data-market={symbol} aria-busy={loading && !snapshot}>
       <header className="om-simple-atlas-header">
-        <div className="om-live-brand"><Activity size={20} aria-hidden="true"/><div><h2>Market overview</h2></div></div>
+        <div className="om-live-brand"><Activity size={20} aria-hidden="true"/><div><h2>Market overview</h2><ToolWalkthrough tool="atlas" /></div></div>
         <div className="om-simple-atlas-tools"><button type="button" onClick={explain} disabled={sample} aria-label="Ask Atlas" title="Ask Atlas"><ProductIcon kind="atlas" size="sm"/></button><button type="button" aria-label="Refresh market snapshot" disabled={sample || loading} onClick={() => setRevision(v => v + 1)}><RefreshCw size={17} className={loading ? "is-loading" : undefined}/></button></div>
       </header>
       <div className="om-simple-markets" role="group" aria-label="Select market">
@@ -307,7 +308,7 @@ export function AtlasLiveDesk({ goldSetup, goldFailed, atlasRead, sample, sample
   return (
     <section className="om-live-desk om-panel om-market-terminal om-market-snapshot" aria-label="Atlas live market intelligence" data-market={symbol} aria-busy={loading && !snapshot}>
       <header className="om-terminal-header">
-        <div className="om-live-brand"><ProductIcon kind="atlas" size="lg"/><div><span className="om-terminal-eyebrow">YOUR MARKET COMMAND CENTER</span><h2>Atlas <em>Live</em></h2><p>Your direction. Your levels. Your next move.</p></div></div>
+        <div className="om-live-brand"><ProductIcon kind="atlas" size="lg"/><div><span className="om-terminal-eyebrow">YOUR MARKET COMMAND CENTER</span><h2>Atlas <em>Live</em></h2><p>Your direction. Your levels. Your next move.</p><ToolWalkthrough tool="atlas" /></div></div>
         <div className="om-terminal-header-actions">
           <a href="/command-center" className="om-terminal-center-link"><Crosshair size={16} aria-hidden="true"/><span>Gold Command Center</span><ArrowUpRight size={14} aria-hidden="true"/></a>
           <div className="om-terminal-live-tools"><span className="om-live-state" data-live={quote.live}><i/>{quoteState}</span><button type="button" className="om-terminal-explain" disabled={sample} onClick={explain}>Explain <ChevronRight size={13} aria-hidden="true"/></button>

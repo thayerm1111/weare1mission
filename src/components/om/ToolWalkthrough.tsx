@@ -6,6 +6,7 @@ import chapters from "@/lib/training/tool-chapters.json";
 import "./tool-walkthrough.css";
 
 const tools = {
+  atlas: "Atlas",
   genx: "GenX",
   strata: "Strata",
   nitrous: "Nitrous",
@@ -38,7 +39,7 @@ export function ToolWalkthrough({ tool }: { tool: Tool }) {
   return <>
     <button type="button" ref={trigger} className="om-guide-trigger" aria-haspopup="dialog"
       aria-label={`Watch ${name} walkthrough`} onClick={() => { setFailed(false); setCanSeek(false); setOpen(true); }}>
-      <CirclePlay aria-hidden="true" size={17} /> Watch walkthrough
+      <CirclePlay aria-hidden="true" size={17} /> {tool === "atlas" ? "Watch Atlas walkthrough" : "Watch walkthrough"}
     </button>
     {open && <dialog ref={dialog} className="om-guide-dialog" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); setOpen(false); }}

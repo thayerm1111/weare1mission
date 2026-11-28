@@ -24,6 +24,7 @@ import BrokerBar from "../BrokerBar";
 import TradePanel, { CallTradeSheet, UnmanagedNotice } from "../TradePanel";
 import { BrainTradeCard, ProfileSheet, TradeCompleteCard, type ProfileView } from "../BrainTrade";
 import VoiceSession from "../VoiceSession";
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
 import { HudTour, tourSeen } from "./HudTour";
 import { ATLAS_ENTERED_EVENT, takeFloorQuestion } from "./floorAsk";
 import TradeAlert from "../TradeAlert";
@@ -888,6 +889,8 @@ export function CommandCenterHud({ endpoint = "/api/command-center/live" }: { en
         <button type="button" aria-label="Atlas history" onClick={() => { setNav("JOURNAL"); setDrawer("journal"); }}><History /></button>
         <button type="button" aria-label="Atlas menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((x) => !x)}><Menu /></button>
       </div>}
+
+      <ToolWalkthrough tool="atlas" />
 
       {/* ── HEADER ────────────────────────────────────────────────────── */}
       <header className="om-atlas-os-toolbar relative mb-[8px] flex h-[42px] shrink-0 items-center gap-2 sm:gap-3">

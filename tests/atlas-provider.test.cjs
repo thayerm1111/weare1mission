@@ -78,6 +78,7 @@ function harness(relative = "src/components/om/atlas/AtlasProvider.tsx", name = 
     "@/components/command-center/voiceBus": { appVoiceBus: bus, voiceBus: { get: () => ({ status: "idle" }), end() {} }, useAppVoiceBus: () => voice, lineOpen: (s) => ["connecting", "awaiting_mic", "listening", "speaking", "muted"].includes(s) },
     "@/components/om/FlowAccount": { useFlowAccount: () => ({ switching: false, ov: { account: { id: "owned-test-account", environment: "demo" } } }) },
     "@/components/om/ProductIcon": { ProductIcon: "ProductIcon" },
+    "@/components/om/ToolWalkthrough": { ToolWalkthrough: "ToolWalkthrough" },
     "@/components/om/experience": { useExperienceMode: () => ({ mode: options.mode ?? "advanced", isSimple: options.mode === "simple", setMode: (mode) => { options.mode = mode; dirty = true; } }) },
     "@/data/signalAssets": { findAsset, MARKETS: [{ id: "crypto", name: "Crypto", assets: [{ td: "BTC/USD", name: "Bitcoin", symbol: "BTC/USD" }] }] },
     "@/lib/atlas/open": { ATLAS_OPEN_EVENT: "om:atlas:open", ATLAS_CONTEXT_EVENT: "om:atlas:context", openAtlas: (detail = {}) => { atlasRequests.push(detail); window.dispatchEvent({ type: "om:atlas:open", detail }); }, updateAtlasContext: (key, context) => marketUpdates.push({ key, context }) },
@@ -165,6 +166,14 @@ function mainDesk(mode = "advanced") {
     goldSetup: null, goldFailed: false, atlasRead: null, sample: false, tf: "intraday", onTf() {},
   }, "", { now: SNAPSHOT_NOW, mode });
 }
+test("the Atlas home card exposes its video in Simple and Advanced views before market data loads", () => {
+  for (const mode of ["simple", "advanced"]) {
+    const desk = mainDesk(mode);
+    assert.equal(desk.nodes(node => node.type === "ToolWalkthrough" && node.props.tool === "atlas").length, 1);
+    desk.unmount();
+  }
+});
+
 function mainTick(symbol, price, age = 1000) {
   const at = new Date(SNAPSHOT_NOW - age).toISOString();
   return { symbol, price, receivedAt: at, providerAt: at };

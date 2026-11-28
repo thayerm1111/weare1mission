@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { PortalNotConfigured } from "@/components/portal/PortalNotConfigured";
 import { FloorWorkspace } from "@/components/portal/floor/FloorWorkspace";
+import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
 import { FloorOutlet } from "@/components/om/floor/FloorOutlet";
 import { SHELL_COOKIE, wantsNextShell } from "@/lib/floor/nav";
 
@@ -36,6 +37,7 @@ export default async function FloorPage() {
         <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-navy sm:text-2xl">
           <LineChart className="h-6 w-6 text-primary" aria-hidden="true" /> OM OS
         </h1>
+        <ToolWalkthrough tool="atlas" />
         <p className="inline-flex items-center gap-1.5 text-[11px] leading-tight text-charcoal/50">
           <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-amber-500" aria-hidden="true" />
           Educational only — not financial advice. You approve every action on your own account.
