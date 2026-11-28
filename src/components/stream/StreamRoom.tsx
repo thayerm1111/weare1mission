@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Play, Radio, RefreshCw } from "lucide-react";
+import { StreamChat } from "./StreamChat";
 import { BroadcastStudio } from "./BroadcastStudio";
 
 type Broadcast = { state: "checking" | "offline" | "live" | "unavailable"; url?: string };
@@ -92,6 +93,7 @@ export function StreamRoom({ relay, host }: { relay: string | null; host: boolea
   }, [relay]);
 
   return <>
+    <div className="stream-watch-grid"><div className="stream-program">
     <section className="stream-stage" aria-label="Public broadcast">
       {state.state === "live" && state.url ? <LivePlayer url={state.url} muted={host} /> :
         <div className="stream-standby" aria-live="polite">
@@ -101,6 +103,7 @@ export function StreamRoom({ relay, host }: { relay: string | null; host: boolea
         </div>}
     </section>
     <div className="stream-caption"><span className={state.state === "live" ? "stream-now" : ""}><i />{state.state === "live" ? "On air" : state.state === "offline" ? "Off air" : "Connecting"}</span><span>Free to watch</span></div>
+    </div><StreamChat host={host} /></div>
     {host && <BroadcastStudio enabled={Boolean(relay)} liveElsewhere={state.state === "live"} />}
   </>;
 }

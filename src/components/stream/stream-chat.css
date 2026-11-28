@@ -1,0 +1,24 @@
+.stream-content:has(.stream-watch-grid){width:min(1380px,calc(100% - 40px))}
+.stream-watch-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,350px);gap:18px;align-items:start;margin-bottom:24px}
+.stream-program{min-width:0}
+.live-chat{display:flex;flex-direction:column;height:clamp(370px,37vw,590px);min-width:0;background:#101620;border:1px solid #ffffff25;border-radius:18px;overflow:hidden}
+.live-chat header,.chat-by,.chat-compose,.live-chat h2{display:flex;align-items:center;gap:8px}
+.live-chat header{justify-content:space-between;padding:14px 16px;border-bottom:1px solid #ffffff18}
+.live-chat h2{margin:0;font-size:1.08rem;font-weight:650;color:#f1f5ff}
+.live-chat header button{color:#c4d3fa;font-size:.875rem}
+.chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 15px}
+.chat-empty{color:#aebbd0;margin:18px 0;font-size:.95rem}
+.chat-line{padding:8px 0}
+.chat-line p{margin:3px 0 0;color:#e2e9f4;overflow-wrap:anywhere;line-height:1.4}
+.chat-by{gap:5px;font-size:.86rem}
+.chat-by strong{color:#cedbfd;overflow-wrap:anywhere}
+.chat-by time{margin-left:auto;white-space:nowrap;color:#a5b0c3;font-size:.75rem}
+.chat-host{color:#c9d7ff;background:#303f66;border-radius:4px;padding:1px 5px;font-size:.75rem}
+.chat-by button{display:grid;place-items:center;min-width:26px;min-height:26px;color:#b0c1e3}
+.live-chat form{padding:12px;display:grid;gap:8px;border-top:1px solid #ffffff18}
+.live-chat input,.live-chat textarea{width:100%;min-width:0;color:#f2f5ff;background:#0a0e16;border:1px solid #ffffff29;border-radius:8px;padding:9px 11px;font:inherit;font-size:16px}
+.live-chat textarea{resize:vertical;max-height:85px}
+.chat-send{width:40px;height:40px;flex:none;display:grid;place-items:center;background:#b8caff;color:#101c36;border-radius:9px}
+.live-chat button:disabled{opacity:.4}
+.live-chat form p{color:#d0dafa;font-size:.86rem;margin:0}
+@media(max-width:840px){.stream-watch-grid{grid-template-columns:1fr;gap:0}.live-chat{height:365px}.stream-program .stream-caption{padding-bottom:13px}.stream-content:has(.stream-watch-grid){width:calc(100% - 28px)}}
