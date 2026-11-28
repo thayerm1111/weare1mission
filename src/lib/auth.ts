@@ -51,14 +51,14 @@ export async function getProfile(): Promise<Profile | null> {
     return p;
   }
 
-  // Fallback if the profile row hasn't been created yet.
+  // An authenticated account still needs an approved profile for member access.
   return {
     id: user.id,
     email: user.email ?? null,
     full_name: (user.user_metadata?.full_name as string) ?? null,
     role: "member",
     tier: "starter",
-    status: "active",
+    status: "pending",
     username: null,
     phone: null,
     referred_by: null,

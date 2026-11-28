@@ -66,6 +66,7 @@
   background: #050609;
   object-fit: contain;
 }
+.om-guide-dialog[data-portrait] video { height: min(66dvh, 650px); aspect-ratio: auto; }
 .om-guide-error { padding: 10px 18px; font-size: 13px; }
 .om-guide-error a { color: #d0c5ff; text-decoration: underline; }
 .om-genx-training-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 18px; }

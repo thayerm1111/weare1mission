@@ -1,0 +1,49 @@
+.om-stream{min-height:100vh;background:#090c13;color:#f2f5fb;font-family:Inter,system-ui,sans-serif}
+.stream-nav{border-bottom:1px solid #ffffff17;background:#0b0e15}
+.stream-nav nav,.stream-content{width:min(1080px,calc(100% - 40px));margin:auto}
+.stream-nav nav,.stream-heading,.studio-head,.stream-caption{display:flex;align-items:center;justify-content:space-between}
+.stream-nav nav{min-height:70px;gap:14px}
+.stream-wordmark,.stream-back{display:inline-flex;align-items:center;text-decoration:none}
+.stream-wordmark{gap:9px;color:#fff;font-size:.91rem;font-weight:750;letter-spacing:.1em}
+.stream-back{border:1px solid #ffffff36;border-radius:100px;padding:.65rem 1rem;font-weight:550;font-size:.875rem;color:#edf3ff}
+.stream-back:hover{background:#ffffff13}
+.stream-heading{padding:clamp(30px,6vw,74px) 0 24px;gap:18px;align-items:flex-end}
+.stream-heading h1{font-size:clamp(2.3rem,6vw,4.9rem);font-weight:600;letter-spacing:-.075em;line-height:1.06;margin:0}
+.stream-heading h1 span{color:#a6bcff}
+.stream-heading p,.stream-studio>p{font-size:1rem;color:#b2bece;line-height:1.5;max-width:230px}
+.stream-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;border:1px solid #ffffff24;border-radius:20px;background:#03050a}
+.stream-stage video,.stream-standby,.stream-overlay{width:100%;height:100%;position:absolute;inset:0}
+.stream-stage video{object-fit:contain}
+.stream-standby,.stream-overlay{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+.stream-standby{background:linear-gradient(180deg,#060a11ad,#070b14fa),url(/images/homepage/hero-poster.jpg) center/cover}
+.stream-standby svg{color:#a4baff;margin-bottom:14px}
+.stream-standby h2,.studio-head h2{font-weight:600;letter-spacing:-.04em;margin:0}
+.stream-standby h2{font-size:clamp(1.45rem,4vw,2.75rem);line-height:1.15}
+.stream-standby p,.stream-overlay p{color:#c3cddd;margin:8px 0 0;line-height:1.4;font-size:clamp(.85rem,2vw,1rem)}
+.stream-overlay{background:#080c16d9;gap:14px}
+.stream-play-prompt{background:#080c1640}
+.stream-caption{padding:16px 2px 30px;gap:12px;font-size:.875rem;color:#bac6d9}
+.stream-caption span:first-child{display:inline-flex;gap:8px;align-items:center;color:#eff3ff}
+.stream-caption i{display:inline-block;width:8px;height:8px;background:#788599;border-radius:50%}
+.stream-caption .stream-now i{background:#fa6069;box-shadow:0 0 12px #ff585977}
+.stream-studio{margin:0 0 35px;border:1px solid #ffffff25;border-radius:18px;background:#111620;padding:clamp(18px,4vw,32px)}
+.studio-head{gap:15px;margin-bottom:8px}
+.studio-head h2{font-size:1.45rem}
+.studio-head span{font-size:.875rem;color:#bdcced}
+.stream-studio>p{max-width:none}
+.studio-preview{display:block;width:100%;max-height:400px;margin-top:18px;aspect-ratio:16/9;object-fit:contain;border-radius:12px;background:#03060b}
+.studio-preview[hidden]{display:none}
+.studio-mode{display:inline-flex;gap:3px;padding:3px;margin:6px 0 16px;border-radius:10px;border:1px solid #ffffff26;background:#080c13}
+.studio-mode button{min-height:38px;padding:7px 18px;color:#bfcbdf;border-radius:7px;font-size:.925rem}
+.studio-mode button[aria-pressed="true"]{background:#28334b;color:#fff}
+.studio-mode button:disabled:not([aria-pressed="true"]){opacity:.5}
+.studio-actions,.stream-overlay button{display:flex;align-items:center;gap:9px}
+.studio-actions{margin-top:18px;flex-wrap:wrap}
+.studio-actions button,.stream-overlay button{display:inline-flex;align-items:center;gap:8px;font-size:.91rem;font-weight:600;min-height:44px;background:#263044;color:white;border:1px solid #ffffff2d;border-radius:9px;padding:9px 15px}
+.studio-actions .studio-live{background:#c64150;border-color:#ff9fa644}
+.studio-actions button:disabled{opacity:.45;cursor:not-allowed}
+.studio-actions button:not(:disabled):hover,.stream-overlay button:hover{filter:brightness(1.17)}
+.stream-studio .studio-feedback{margin-top:12px;font-size:.91rem;color:#d5dff2}
+.stream-studio .studio-feedback:empty{display:none}
+.om-stream :focus-visible{outline:3px solid #adbeff;outline-offset:4px}
+@media(max-width:650px){.stream-nav nav,.stream-content{width:calc(100% - 28px)}.stream-nav nav{min-height:60px}.stream-heading{display:block;padding-bottom:16px}.stream-heading p{max-width:none;margin-top:8px}.stream-stage{border-radius:13px}.stream-standby svg{width:24px;height:24px;margin-bottom:8px}.stream-back{padding:8px 12px}}

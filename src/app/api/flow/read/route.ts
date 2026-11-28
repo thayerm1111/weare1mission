@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,9 +30,9 @@ const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: 
 
 async function requireUser() {
   const supabase = createClient();
-  if (!supabase) return { user: null, fresh: false };
+  if (!supabase) return { supabase, user: null, fresh: false };
   const { data: { user } } = await supabase.auth.getUser();
-  return { user, fresh: isPriorityEmail(user?.email) };
+  return { supabase, user, fresh: isPriorityEmail(user?.email) };
 }
 
 export async function GET() {
@@ -48,8 +49,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const { user, fresh } = await requireUser();
+  const { supabase, user, fresh } = await requireUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   if (!mdKey) return json({ notConfigured: "marketdata" }, 200);
 

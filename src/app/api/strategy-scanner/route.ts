@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { authedContext } from "@/lib/supabase/bearer";
 import { gateCredits, chargeCredit } from "@/lib/credits";
@@ -276,14 +277,13 @@ const INTENT: Record<string, { exec: string; ctx: string; ctx2: string; label: s
 export async function POST(req: NextRequest) {
   // Accept the web cookie session OR the native app's Bearer token (cookie-first,
   // so the web path is unchanged).
-  const { supabase, user, configured } = await authedContext(req);
-  let fresh = false; // owner/admin: always fresh data, never throttled
-  let loggedUserId: string | null = null;
-  if (configured) {
-    if (!user) return json({ error: "unauthorized" }, 401);
-    fresh = isPriorityEmail(user.email);
-    loggedUserId = user.id;
-  }
+  const { supabase, user } = await authedContext(req);
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
+  const fresh = isPriorityEmail(user.email);
+  const loggedUserId = user.id;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   const aiKey = process.env.ANTHROPIC_API_KEY;
   if (!mdKey) return json({ error: "notConfigured", reason: "Live market data isn't connected." }, 200);

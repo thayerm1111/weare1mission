@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { requireConsent } from "../../../../../command-center/engines/consent";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -94,6 +95,10 @@ export async function POST(req: Request) {
    * identically, and it is the only version of this rule that is worth anything in a dispute.
    */
   const GATED = new Set(["connect", "authorize_live", "permissions", "auto_trading"]);
+  if (action === "select" || (GATED.has(action) && !(action === "auto_trading" && body.on !== true))) {
+    const denied = await memberAccessDenied(supabase, user.id);
+    if (denied) return denied;
+  }
   if (GATED.has(action)) {
     const gate = await requireConsent(user.id);
     if (!gate.ok) return json({ ok: false, reason: gate.reason, needsConsent: true }, 403);

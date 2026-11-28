@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { getStrataState, StrataFeedError } from "@/lib/strata/feed";
 import { generatePossibleEntry } from "@/lib/strata/generate";
@@ -20,6 +21,8 @@ export async function POST() {
   if (!client) return json({ error: "not_configured" }, 503);
   const { data: { user } } = await client.auth.getUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(client, user.id);
+  if (denied) return denied;
   try {
     const state = await getStrataState({ refresh: true });
     if (!state) return json({ error: "feed_unavailable",

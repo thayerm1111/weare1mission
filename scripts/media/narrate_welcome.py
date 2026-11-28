@@ -88,7 +88,7 @@ def main():
     parser.add_argument("--workdir", type=Path, required=True)
     parser.add_argument("--storyboard", type=Path, default=Path("scripts/media/welcome-storyboard.json"))
     parser.add_argument("--metadata", type=Path, default=Path("src/lib/onboarding/welcome.ts"))
-    parser.add_argument("--captions", type=Path, default=Path("public/videos/welcome-v1.vtt"))
+    parser.add_argument("--captions", type=Path, default=Path("media/tool-guides/welcome-v1.vtt"))
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--speed", type=float, default=.95)
     args = parser.parse_args()

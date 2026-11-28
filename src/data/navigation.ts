@@ -18,7 +18,7 @@ export interface NavItem {
 export const mainNav: NavItem[] = [
   { label: "Platform", href: "/#platform" },
   { label: "OM", href: "/#om" },
-  { label: "Live", href: "/#live" },
+  { label: "Stream", href: "/stream" },
   { label: "Results", href: "/#proof" },
   { label: "Community", href: "/#community" },
   { label: "About", href: "/start-here" },
@@ -35,6 +35,7 @@ export const primaryCta: NavItem = {
 export const footerNav = {
   quickLinks: [
     { label: "Home", href: "/" },
+    { label: "Stream", href: "/stream" },
     { label: "Start Here", href: "/start-here" },
     { label: "1M Experiences", href: "/experiences" },
     { label: "The Collection", href: "/collection" },

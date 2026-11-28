@@ -1,7 +1,14 @@
 {
-  "atlas-v1": "108d21c68e89867e8203e90b1238522914b09bf0e5145f315c3618cedf57b859",
-  "genx-v1": "cab44efefaec547332ebcc2c38cb54913346bc010d266d0123e3726457753fad",
-  "nitrous-v1": "2573050223d2bbb5d8408038f6b1a52acb67795f2d9d74107745ed69f349cb53",
-  "plays-v1": "08d6f44b22eea2b9b8aed8336f534c2be5b39d1099561c244eb4d0e4c18a9cf7",
-  "strata-v1": "f39673ee169564c20a7ace50b4f17f072ba089f0be3e1c567c0831bcc36f44de"
+  "tool-guides/atlas-v1.mp4": "108d21c68e89867e8203e90b1238522914b09bf0e5145f315c3618cedf57b859",
+  "tool-guides/atlas-v1.vtt": "67edf52e2fd56e65be888081ec501f60ef8a7c17359b9e1f46b707b59f17f7bc",
+  "tool-guides/genx-v1.mp4": "cab44efefaec547332ebcc2c38cb54913346bc010d266d0123e3726457753fad",
+  "tool-guides/genx-v1.vtt": "d4823e40b67db77b4218bbc97fff0d80b62c4db71a456b6d3a73313c8e586668",
+  "tool-guides/nitrous-v1.mp4": "2573050223d2bbb5d8408038f6b1a52acb67795f2d9d74107745ed69f349cb53",
+  "tool-guides/nitrous-v1.vtt": "4e70f5aef66512f771151ea91a9a9e3ea9b30dac22bb6fbe7de7a21f8b6f847f",
+  "tool-guides/plays-v1.mp4": "08d6f44b22eea2b9b8aed8336f534c2be5b39d1099561c244eb4d0e4c18a9cf7",
+  "tool-guides/plays-v1.vtt": "ee411d1aec7f563b409dd6a6f30d8ee410727a4864636fc5db6e4bf1bfe603ca",
+  "tool-guides/strata-v1.mp4": "f39673ee169564c20a7ace50b4f17f072ba089f0be3e1c567c0831bcc36f44de",
+  "tool-guides/strata-v1.vtt": "13f6672e6625eef529a0e9e7570891bcd6bc82c740ec332fcb3afc9a1da36d18",
+  "welcome-v1.mp4": "3b8ad3b8b556a2f594fa39ed7a444b487fe37310ccdf095a901238b156e8a1b8",
+  "welcome-v1.vtt": "e47a75adf8f1a324d9f907dbc1dde69bb14cd45baf42072b18a852047acb9441"
 }

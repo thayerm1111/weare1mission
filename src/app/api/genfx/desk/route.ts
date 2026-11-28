@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -237,6 +238,8 @@ export async function POST(req: NextRequest) {
     // Switching OFF is always allowed, on the row named or on all of them.
     let onRow: string | null = connectionId;
     if (enabled) {
+      const denied = await memberAccessDenied(admin, user.id);
+      if (denied) return denied;
       const ctl = await readControl(admin);
       const acct = (await myAccounts(admin, user.id)).find((a) => String(a.account_id) === accountId && (!connectionId || String(a.connection_id) === connectionId));
       if (!acct) return json({ ok: false, error: "account_not_found", detail: "That account isn't connected anymore." }, 200);

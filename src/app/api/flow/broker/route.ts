@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -152,6 +153,13 @@ export async function POST(req: NextRequest) {
   const action = String(body.action || "connect");
   const admin = createAdminClient();
   if (!admin) return json({ error: "server", detail: "Storage unavailable." }, 200);
+
+  const stopping = action === "disconnect" || (action === "killswitch" && body.enabled !== false)
+    || (action === "toggle" && body.enabled === false) || (action === "genxfollow" && body.enabled !== true);
+  if (!stopping) {
+    const denied = await memberAccessDenied(admin, user.id);
+    if (denied) return denied;
+  }
 
   if (action === "disconnect") {
     // With a connectionId, remove just that login; without one, remove all logins.

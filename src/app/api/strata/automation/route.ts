@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -74,6 +75,10 @@ export async function POST(req: NextRequest) {
       !Number.isFinite(riskPct) || riskPct < 0.1 || riskPct > 0.5 ||
       !Number.isInteger(maxEntriesPerDay) || maxEntriesPerDay < 1 || maxEntriesPerDay > 4)
     return json({ error: "invalid_settings", detail: "Paper risk 0.1–0.5%, 1–4 entries per day." }, 400);
+  if (mode === "paper") {
+    const denied = await memberAccessDenied(db, id);
+    if (denied) return denied;
+  }
   // Owner-verified at every write, no client-provided user ID or environment accepted.
   const [{ data: account }, { data: connection }] = await Promise.all([
     db.from("flow_broker_accounts").select("account_id,environment,connection_id").eq("user_id", id)

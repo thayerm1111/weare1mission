@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { WebSocket, WebSocketServer } from 'ws';
+import { dropZoomPublisher, privateRtmpPort, runZoomEdge } from './zoom.mjs';
+
+const port = Number(process.env.PORT || 8080);
+const publicOrigin = new URL(process.env.PUBLIC_BASE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${port}`)).origin;
+const allowedOrigins = new Set((process.env.STREAM_ALLOWED_ORIGINS ||
+  'https://weare1mission.com,https://www.weare1mission.com,https://floor.weare1mission.com').split(',').map(s => s.trim()).filter(Boolean));
+const authOrigin = process.env.NODE_ENV === 'test' && process.env.TEST_REDEEM_PORT
+  ? `http://127.0.0.1:${Number(process.env.TEST_REDEEM_PORT)}` : 'https://weare1mission.com';
+const root = path.join(tmpdir(), `one-mission-broadcast-${port}`);
+await rm(root, { recursive: true, force: true });
+await mkdir(root, { recursive: true, mode: 0o700 });
+
+let pendingVerification = 0;
+let host = null;
+let closing = false;
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
+
+async function authenticate(token, zoom = false) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || pendingVerification >= 8) return false;
+  pendingVerification++;
+  try {
+    const response = await fetch(authOrigin + (zoom ? '/api/stream/zoom/verify' : '/api/stream/redeem'), { method: 'POST', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      signal: AbortSignal.timeout(4000) });
+    return response.status === 200 && (await response.json()).valid === true;
+  } catch { return false; }
+  finally { pendingVerification--; }
+}
+
+function json(res, status, data, headOnly = false) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.end(headOnly ? undefined : JSON.stringify(data));
+}
+
+const server = createServer(async (req, res) => {
+  const head = req.method === 'HEAD';
+  if (req.method !== 'GET' && !head) return json(res, 405, { error: 'Method not allowed' });
+  const route = req.url.split('?')[0];
+  try {
+    if (route === '/health') return json(res, closing ? 503 : 200, { ok: !closing }, head);
+    if (route === '/status') {
+      const session = host;
+      const recent = session && !session.ending;
+      const playlist = recent && await stat(path.join(session.directory, 'index.m3u8')).catch(() => null);
+      const live = Boolean(playlist && Date.now() - playlist.mtimeMs < 25_000 && host === session && !session.ending);
+      return json(res, 200, { live, playbackUrl: live ? `${publicOrigin}/live/${session.id}/index.m3u8` : null }, head);
+    }
+    const match = /^\/live\/([a-f0-9-]{36})\/(index\.m3u8|part\d{6,9}\.ts)$/.exec(route);
+    if (!match) return json(res, 404, { error: 'Not found' }, head);
+    const file = path.join(root, match[1], match[2]);
+    const playlist = match[2] === 'index.m3u8';
+    const headers = { 'Content-Type': playlist ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
+      'Cache-Control': playlist ? 'no-store' : 'public, max-age=60, immutable',
+      'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
+    if (playlist) {
+      const body = await readFile(file);
+      res.writeHead(200, { ...headers, 'Content-Length': body.length });
+      return res.end(head ? undefined : body);
+    }
+    // Segment names are unique and ffmpeg publishes them with an atomic rename.
+    const info = await stat(file);
+    res.writeHead(200, { ...headers, 'Content-Length': info.size });
+    if (head) return res.end();
+    const stream = createReadStream(file);
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  } catch (err) {
+    if (!res.headersSent) json(res, err.code === 'ENOENT' ? 404 : 503, { error: 'Media unavailable' }, head);
+    else res.destroy();
+  }
+});
+
+server.headersTimeout = 10_000;
+server.requestTimeout = 15_000;
+server.on('upgrade', (req, socket, initialData) => {
+  if (closing || req.url !== '/ingest' || !allowedOrigins.has(req.headers.origin) || sockets.clients.size > 32) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  sockets.handleUpgrade(req, socket, initialData, ws => sockets.emit('connection', ws));
+});
+
+function reject(ws, reason, code = 1008) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'error', message: reason }));
+  ws.close(code, reason);
+}
+
+function encoderArgs(session) {
+  const source = session.zoomClient
+    ? ['-protocol_whitelist', 'tcp,rtmp', '-f', 'flv', '-i', `rtmp://127.0.0.1:${privateRtmpPort}/internal/live`]
+    : ['-protocol_whitelist', 'pipe', '-format_whitelist', 'matroska,webm,mov,mp4,m4a,3gp,3g2,mj2', '-i', 'pipe:0'];
+  return [ '-hide_banner', '-loglevel', 'error', '-nostdin', '-filter_threads', '1',
+    '-probesize', '512k', '-analyzeduration', '1000000', '-threads', '2', ...source,
+    '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+    '-r', '30', '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-tune', 'zerolatency',
+    '-pix_fmt', 'yuv420p', '-b:v', '2200k', '-maxrate', '2600k', '-bufsize', '4400k',
+    '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2',
+    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_delete_threshold', '4',
+    '-hls_flags', 'delete_segments+independent_segments+temp_file', '-hls_segment_filename', 'part%06d.ts', 'index.m3u8' ];
+}
+
+function stop(session, sourceGone = false) {
+  if (!session || session.ending) return;
+  session.ending = true;
+  if (session.zoomClient) {
+    if (!sourceGone) void dropZoomPublisher(session.zoomClient);
+    session.encoder?.kill('SIGTERM');
+  } else { session.encoder?.stdin.end(); }
+  if (session.encoder) {
+    session.killTimer = setTimeout(() => session.encoder.kill('SIGKILL'), session.zoomClient ? 250 : 4000);
+    session.killTimer.unref();
+  }
+}
+
+function finish(session) {
+  if (session.finished) return;
+  session.finished = true;
+  clearTimeout(session.killTimer);
+  if (host === session) host = null;
+  if (session.zoomClient && !session.ending) void dropZoomPublisher(session.zoomClient);
+  if (session.ws?.readyState === WebSocket.OPEN) {
+    if (session.ending) session.ws.close(1000, 'Broadcast ended');
+    else reject(session.ws, 'Encoder stopped. Restart the broadcast.', 1011);
+  }
+  // Keep the HLS tail available to viewers who are several segments behind the host.
+  setTimeout(() => rm(session.directory, { recursive: true, force: true }).catch(() => {}), 32_000).unref();
+}
+
+async function start(session) {
+  await mkdir(session.directory, { mode: 0o700 });
+  if (session.ending || (session.ws && session.ws.readyState !== WebSocket.OPEN)) return finish(session);
+  const encoder = spawn('ffmpeg', encoderArgs(session), { cwd: session.directory, stdio: ['pipe', 'ignore', 'inherit'] });
+  session.encoder = encoder;
+  encoder.stdin.on('error', () => stop(session));
+  encoder.once('error', () => finish(session));
+  encoder.once('close', () => finish(session));
+  encoder.once('spawn', () => {
+    if (session.ending || (session.ws && session.ws.readyState !== WebSocket.OPEN)) return stop(session);
+    session.ready = true;
+    session.ws?.send(JSON.stringify({ type: 'ready' }));
+  });
+}
+
+function startSession(source) {
+  const id = randomUUID();
+  const now = Date.now();
+  const session = { ...source, id, directory: path.join(root, id), started: now, lastInput: now,
+    allowance: 8 * 1024 * 1024, ending: false, finished: false, ready: false, encoder: null };
+  host = session;
+  start(session).catch(() => finish(session));
+  return session;
+}
+
+sockets.on('connection', ws => {
+  let session;
+  let verifying = false;
+  const authTimeout = setTimeout(() => ws.terminate(), 5000);
+  ws.on('error', () => ws.terminate());
+  ws.on('close', () => { clearTimeout(authTimeout); stop(session); });
+  ws.on('message', async (data, binary) => {
+    if (!session) {
+      if (verifying || binary || data.length > 3000) return reject(ws, 'Invalid credentials');
+      let msg;
+      try { msg = JSON.parse(data.toString()); } catch { return reject(ws, 'Invalid credentials'); }
+      verifying = true;
+      if (msg?.type !== 'auth' || !await authenticate(msg.token)) return reject(ws, 'Invalid or expired credentials');
+      if (ws.readyState !== WebSocket.OPEN || closing) return;
+      if (host) return reject(ws, 'Another broadcast is already in progress');
+      clearTimeout(authTimeout);
+      session = startSession({ ws });
+      return;
+    }
+    if (!binary) {
+      let msg;
+      try { if (data.length < 128) msg = JSON.parse(data.toString()); } catch { /* reject below */ }
+      if (msg?.type === 'end') return stop(session);
+      return reject(ws, 'Unknown control message');
+    }
+    if (session.ending) return;
+    if (!session.ready) return reject(ws, 'Wait for the encoder');
+    const now = Date.now();
+    // Allow 16 Mbit/s with room for a mobile browser that delivers several chunks together.
+    session.allowance = Math.min(8 * 1024 * 1024, session.allowance + (now - session.lastInput) * 2000) - data.length;
+    if (session.allowance < 0) return reject(ws, 'Capture bitrate is too high');
+    session.lastInput = now;
+    if (!session.encoder.stdin.write(data) && !ws.isPaused) {
+      ws.pause();
+      session.encoder.stdin.once('drain', () => { if (ws.readyState === WebSocket.OPEN) ws.resume(); });
+    }
+  });
+});
+
+setInterval(async () => {
+  const session = host;
+  if (!session || session.ending) return;
+  if (session.zoomClient) {
+    const playlist = await stat(path.join(session.directory, 'index.m3u8')).catch(() => null);
+    if (playlist) session.lastInput = playlist.mtimeMs;
+  }
+  if (host === session && (Date.now() - session.lastInput > 30_000 || Date.now() - session.started > 6 * 3600_000)) stop(session);
+}, 5000).unref();
+
+let closeZoom;
+function shutdown(failure = false) {
+  if (closing) return;
+  closing = true;
+  stop(host);
+  closeZoom?.();
+  for (const socket of sockets.clients) socket.close(1001, 'Relay restarting');
+  server.close();
+  if (failure) process.exitCode = 1;
+  setTimeout(() => process.exit(process.exitCode || 0), 4500).unref();
+}
+process.on('SIGTERM', () => shutdown());
+process.on('SIGINT', () => shutdown());
+closeZoom = await runZoomEdge(root, {
+  publish: async (client, token) => {
+    if (host || closing || !await authenticate(token, true) || host || closing) return false;
+    startSession({ zoomClient: client });
+    return true;
+  },
+  done: client => { if (host?.zoomClient === client) stop(host, true); },
+  failed: () => shutdown(true),
+});
+server.listen(port, '0.0.0.0', () => console.log(`Broadcast relay listening on ${port}`));

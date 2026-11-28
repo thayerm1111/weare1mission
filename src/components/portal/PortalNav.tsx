@@ -31,6 +31,8 @@ const REG: Record<string, Item> = {
   auric: { href: "/portal/auric", label: "AURIC", icon: Crosshair },
   leaderboard: { href: "/portal/leaderboard", label: "Leaderboard", icon: Medal },
   results: { href: "/portal/community", label: "Results", icon: BarChart3 },
+  tutorials: { href: "/portal/tutorials", label: "Tutorials", icon: Video },
+  stream: { href: "/stream", label: "Stream", icon: Radio },
   trading: { href: "/portal/trading", label: "The Floor", icon: LineChart },
   schedule: { href: "/portal/schedule", label: "What's On", icon: CalendarClock },
   resources: { href: "/portal/resources", label: "Resources", icon: FolderOpen },
@@ -52,10 +54,10 @@ const REG: Record<string, Item> = {
 // links. Items archived from the customer menu (still reachable by URL, code
 // intact): 1M Experiences, Community Results, Leaderboard, and the extra Floor
 // tools (OM Scalp / OM Charts / OM Strategy Scanner / The Room / xGhost).
-const ONES_PRIMARY = ["startHere", "schedule", "trading", "leadership", "updates", "collection"];
+const ONES_PRIMARY = ["startHere", "schedule", "trading", "tutorials", "stream", "leadership", "updates", "collection"];
 const ONES_UTILITY = ["getApp", "account", "support"];
 const ONES = [...ONES_PRIMARY, ...ONES_UTILITY];
-const BUILDERS = ["training", "getApp", "omai", "prospects", "team", "compPlan", "schedule", "leadership", "resources", "updates", "account", "support", "results", "leaderboard"];
+const BUILDERS = ["training", "tutorials", "stream", "getApp", "omai", "prospects", "team", "compPlan", "schedule", "leadership", "resources", "updates", "account", "support", "results", "leaderboard"];
 const BUILDERS_ONLY = ["team", "prospects", "training", "resources", "compPlan"];
 const ONES_ONLY = ["trading", "genx", "genfx", "signals", "xaughost", "charts", "command", "scanner", "scalp", "auric"];
 
@@ -153,7 +155,7 @@ export function PortalNav({ isAdmin = false, isOwner = false }: { isAdmin?: bool
   // and items, organized under monospaced micro-headers for product clarity.
   // Mobile keeps the existing flat list — the mobile experience is untouched.
   const ONES_GROUPS: { label: string; keys: string[] }[] = [
-    { label: "Trading", keys: ["trading"] },
+    { label: "Trading", keys: ["trading", "tutorials", "stream"] },
     { label: "Performance", keys: ["results", "schedule"] },
     { label: "One Mission", keys: ["startHere", "leadership"] },
     { label: "Build", keys: ["updates"] },

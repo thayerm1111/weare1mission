@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { resolveTd } from "@/lib/marketData";
@@ -17,10 +18,11 @@ const numOk = (n: unknown): n is number => typeof n === "number" && Number.isFin
  */
 export async function POST(req: NextRequest) {
   const supabase = createClient();
-  if (supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
-  }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   if (!mdKey) return json({ status: "open", note: "marketdata not connected" }, 200);
 

@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "enable") {
+    const denied = await memberAccessDenied(admin, user.id);
+    if (denied) return denied;
     const conn = await getConnection(user.id);
     if (!conn || conn.status !== "connected") {
       return json({ error: "not_connected", detail: "Connect your TradeLocker account before turning on auto-run." }, 200);

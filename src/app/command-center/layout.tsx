@@ -68,6 +68,7 @@ export default async function CommandCenterLayout({ children }: { children: Reac
   const profile = isSupabaseConfigured ? await getProfile() : null;
   if (isSupabaseConfigured && !profile) redirect("/login");
   const admin = profile?.role === "admin";
+  if (profile && !admin && profile.status !== "active") redirect("/portal");
   /*
    * THE NEW DESIGN (owner 11-20 brief §11; for everyone since 11-21): the same Command Center in the platform's
    * materials. Every colour here is a CSS variable that falls back to its classic value (hud/theme.ts); this block

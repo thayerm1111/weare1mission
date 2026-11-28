@@ -2,20 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CirclePlay, X } from "lucide-react";
-import chapters from "@/lib/training/tool-chapters.json";
+import { guides, type GuideId } from "@/lib/training/guides";
 import "./tool-walkthrough.css";
 
-const tools = {
-  atlas: "Atlas",
-  genx: "GenX",
-  strata: "Strata",
-  nitrous: "Nitrous",
-  plays: "OM AI Plays",
-} as const;
-
-type Tool = keyof typeof tools;
-
-export function ToolWalkthrough({ tool }: { tool: Tool }) {
+export function ToolWalkthrough({ tool, card = false }: { tool: GuideId; card?: boolean }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [canSeek, setCanSeek] = useState(false);
@@ -23,8 +13,8 @@ export function ToolWalkthrough({ tool }: { tool: Tool }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const path = "/videos/tool-guides/" + tool + "-v1";
-  const name = tools[tool];
+  const guide = guides[tool];
+  const name = guide.title;
 
   useEffect(() => {
     if (!open || !dialog.current) return;
@@ -37,11 +27,18 @@ export function ToolWalkthrough({ tool }: { tool: Tool }) {
   }, [open]);
 
   return <>
-    <button type="button" ref={trigger} className="om-guide-trigger" aria-haspopup="dialog"
+    <button type="button" ref={trigger} className={card ? "om-guide-card" : "om-guide-trigger"} aria-haspopup="dialog"
       aria-label={`Watch ${name} walkthrough`} onClick={() => { setFailed(false); setCanSeek(false); setOpen(true); }}>
-      <CirclePlay aria-hidden="true" size={17} /> {tool === "atlas" ? "Watch Atlas walkthrough" : "Watch walkthrough"}
+      {card ? <>
+        <span className="om-guide-cover" data-portrait={tool === "welcome" || undefined}>
+          <img src={guide.poster} alt="" width={640} height={360} loading="lazy" />
+          <span className="om-guide-play"><CirclePlay size={30} aria-hidden="true" /></span>
+          <span className="om-guide-duration">{guide.duration}</span>
+        </span>
+        <span className="om-guide-caption"><strong>{name}</strong><span>{guide.description}</span></span>
+      </> : <><CirclePlay aria-hidden="true" size={17} /> {tool === "atlas" ? "Watch Atlas walkthrough" : "Watch walkthrough"}</>}
     </button>
-    {open && <dialog ref={dialog} className="om-guide-dialog" aria-labelledby={titleId}
+    {open && <dialog ref={dialog} className="om-guide-dialog" data-portrait={tool === "welcome" || undefined} aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); setOpen(false); }}
       onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <div className="om-guide-content">
@@ -51,19 +48,19 @@ export function ToolWalkthrough({ tool }: { tool: Tool }) {
             <X aria-hidden="true" size={20}/>
           </button>
         </div>
-        <video ref={player} controls playsInline autoPlay preload="metadata" poster={path + ".webp"} aria-label={name + " walkthrough"}
-          src={path + ".mp4"} onLoadedMetadata={() => setCanSeek(true)} onError={() => setFailed(true)}>
-          <track kind="captions" src={path + ".vtt"} srcLang="en" label="English" />
+        <video ref={player} controls playsInline autoPlay preload="metadata" poster={guide.poster} aria-label={name + " walkthrough"}
+          src={guide.video} onLoadedMetadata={() => setCanSeek(true)} onError={() => setFailed(true)}>
+          <track kind="captions" src={guide.captions} srcLang="en" label="English" />
         </video>
         {!failed && <label className="om-guide-chapters">
           <span>Chapters</span>
           <select aria-label={`Jump to a step in the ${name} walkthrough`} value="" disabled={!canSeek}
             onChange={(event) => { if (event.target.value && player.current) player.current.currentTime = Number(event.target.value); }}>
             <option value="" disabled>Jump to a step</option>
-            {chapters[tool].map(chapter => <option key={chapter.start} value={chapter.start}>{chapter.title}</option>)}
+            {guide.chapters.map(chapter => <option key={chapter.start} value={chapter.start}>{chapter.title}</option>)}
           </select>
         </label>}
-        {failed && <p className="om-guide-error" role="status">The player couldn’t load. <a href={path + ".mp4"}>Open the video file</a></p>}
+        {failed && <p className="om-guide-error" role="status">The player couldn’t load. <a href={guide.video}>Open the video file</a></p>}
       </div>
     </dialog>}
   </>;

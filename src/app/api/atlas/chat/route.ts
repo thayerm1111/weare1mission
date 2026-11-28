@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { authedContext } from "@/lib/supabase/bearer";
 import { gateCredits, chargeCredit } from "@/lib/credits";
 import { CREDIT_COST } from "@/lib/creditConfig";
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   const history = atlasMessages(body.history), context = atlasContext(body.context);
   const help = atlasHelpReply(message, history, context);
   if (help) return json(help);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const gate = await gateCredits("chat", supabase);
   if (!gate.ok) return json({ error: gate.reason === "unauthorized" ? "unauthorized" : "insufficient_credits", reason: gate.reason === "unauthorized" ? "Sign in again to continue." : `This AI answer needs ${CREDIT_COST.chat} credit. Product help is still free.` }, gate.reason === "unauthorized" ? 401 : 402);
   const answer = await answerAtlasApp({ userId: user.id, message, history, context, mode: "chat" });

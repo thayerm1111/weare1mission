@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { authedContext } from "@/lib/supabase/bearer";
 import { gateCredits, chargeCredit } from "@/lib/credits";
@@ -30,6 +31,8 @@ const arr = (x: unknown) => (Array.isArray(x) ? (x as never[]) : null);
 export async function POST(req: NextRequest) {
   const nowIso = new Date().toISOString();
   const { supabase, user } = await authedContext(req);
+  const denied = await memberAccessDenied(supabase, user?.id);
+  if (denied) return denied;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   const aiKey = process.env.ANTHROPIC_API_KEY;
   if (!mdKey) return json({ error: "notConfigured", reason: "Live market data isn't connected." }, 200);

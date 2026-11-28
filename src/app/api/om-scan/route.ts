@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { authedContext } from "@/lib/supabase/bearer";
 import { gateCredits, chargeCredit } from "@/lib/credits";
@@ -142,9 +143,12 @@ export async function POST(req: NextRequest) {
   // app has no cookie jar, so a cookie-only check 401s every Market Pulse scan
   // from the app. authedContext tries the cookie first (web is unchanged), then
   // falls back to the Authorization: Bearer token (the app).
-  const { supabase, user, configured } = await authedContext(req);
-  let fresh = false; // owner/admin: always fresh data, never throttled
-  if (configured) { if (!user) return json({ error: "unauthorized" }, 401); fresh = isPriorityEmail(user.email); }
+  const { supabase, user } = await authedContext(req);
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
+  const fresh = isPriorityEmail(user.email);
   const mdKey = process.env.TWELVEDATA_API_KEY;
   if (!mdKey) return json({ notConfigured: "marketdata" }, 200);
 

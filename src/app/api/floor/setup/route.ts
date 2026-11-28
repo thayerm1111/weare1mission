@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,7 +8,7 @@ import { computeGenfxRead, genfxOf } from "@/lib/genfx/compute";
 import { PAIRS, type FxPair } from "@/lib/genfx/pairs";
 import { floorInstrument, fxPairKey, setupCacheKey } from "@/lib/floor/setupInstruments";
 import { hasPlay, lockSetup, type SetupBody } from "@/lib/setupLock";
-import { setupAccess, genfxIsFree, OPEN_UNMETERED, OPEN_FREE } from "@/lib/setupAccess";
+import { setupAccess, genfxIsFree, OPEN_FREE } from "@/lib/setupAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,12 +122,12 @@ async function fxSetup(pair: FxPair, mode: Mode, mdKey: string): Promise<Built> 
 
 export async function GET(req: NextRequest) {
   const supabase = createClient();
-  let userId: string | null = null;
-  if (supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
-    userId = user.id;
-  }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
+  const userId = user.id;
 
   const url = new URL(req.url);
   const admin = createAdminClient();
@@ -142,7 +143,7 @@ export async function GET(req: NextRequest) {
   // A pair's map is GEN FX's: while the owner has GEN FX billing switched off it costs nothing to
   // read, so it is not kept back here either. Gold's is never free this way. `fx` says whose map is
   // being asked for — the market on the request, or, for a stored map, the market it was stored under.
-  const windowFor = async (fx: boolean) => (!userId ? OPEN_UNMETERED : fx && await genfxIsFree(admin) ? OPEN_FREE : setupAccess(admin, userId, { fresh }));
+  const windowFor = async (fx: boolean) => (fx && await genfxIsFree(admin) ? OPEN_FREE : setupAccess(admin, userId, { fresh }));
   const myWindow = () => (asked ??= windowFor(!!pair));
   /** What this member is sent: the map, or — when it carries a play their window does not cover — its outline. */
   const shown = async (body: SetupBody) => {

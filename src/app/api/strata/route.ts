@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { getStrataState, StrataFeedError } from "@/lib/strata/feed";
 
@@ -15,6 +16,8 @@ export async function GET() {
   if (!supabase) return json({ error: "not_configured" }, 503);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   try {
     const state = await getStrataState();
     if (!state) return json({ error: "feed_unavailable", detail: "Confirmed gold candles are unavailable. No setup issued." }, 503);

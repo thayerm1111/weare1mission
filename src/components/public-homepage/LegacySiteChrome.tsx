@@ -6,5 +6,5 @@ import type { ReactNode } from "react";
 /** These public routes own their chrome. Other routes keep the existing shell. */
 export function LegacySiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  return pathname === "/" || pathname === "/login" ? null : children;
+  return pathname === "/" || pathname === "/login" || pathname === "/stream" ? null : children;
 }

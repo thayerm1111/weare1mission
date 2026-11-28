@@ -17,7 +17,7 @@ import "./simple/simple-os.css";
 import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CreditCard, Globe, LifeBuoy, LogOut, PlayCircle, ShieldCheck, SlidersHorizontal, Smartphone, Undo2, User, UserCircle } from "lucide-react";
+import { CreditCard, Globe, LifeBuoy, LogOut, PlayCircle, Radio, ShieldCheck, SlidersHorizontal, Smartphone, Undo2, User, UserCircle } from "lucide-react";
 import { NotificationsBell } from "@/components/portal/NotificationsBell";
 import { NAV, activeKey, type NavKey } from "@/lib/floor/nav";
 import type { InstallGuide } from "@/lib/floor/app";
@@ -158,6 +158,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
   }, [path, view]);
   const destination = NAV.find((item) => item.key === here);
   const screen = destination?.label;
+  const inTutorials = path === "/portal/tutorials";
   // THE ONE MISSION APP (lib/floor/app.ts): the browser's own install dialog where it has one, else its steps.
   const { asApp, offer, install: installApp } = useInstall();
   const [guide, setGuide] = useState<InstallGuide | null>(null);
@@ -170,7 +171,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
         <div className="om-frame">
           <nav className="om-nav" aria-label="Trading platform">
             <Link href="/portal/trading" className="om-brand" aria-label="One Mission — OM OS"><OmMark /><span>One Mission</span></Link>
-            <span className="om-mobile-screen" aria-hidden="true">{destination?.tab ?? screen ?? "Account"}</span>
+            <span className="om-mobile-screen" aria-hidden="true">{destination?.tab ?? screen ?? (inTutorials ? "Tutorials" : "Account")}</span>
             <div className="om-os-breadcrumb"><Link href="/portal/trading" aria-current={here === "floor" ? "page" : undefined}>OM OS</Link>{here && here !== "floor" && <><span aria-hidden="true">/</span><span>{screen}</span></>}</div>
             <div className="om-experience-bar"><ExperienceSwitch /></div>
             <div className="om-nav-right">
@@ -180,6 +181,11 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
               <ProfileMenu member={member} configured={configured} preview={preview} asApp={asApp} onInstall={configured && offer ? install : undefined} look={look} onLook={onLook} />
             </div>
           </nav>
+          {configured && <nav className="om-workspace-links" aria-label="Workspace sections">
+            <Link href="/portal/trading" aria-current={here === "floor" ? "page" : undefined}>Trading desk</Link>
+            <Link href="/portal/tutorials" aria-current={inTutorials ? "page" : undefined}><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
+            <Link href="/stream" prefetch={false}><Radio size={16} aria-hidden="true" />Stream</Link>
+          </nav>}
         </div>
       </div>
 
@@ -234,6 +240,7 @@ function AppDock() {
 function AccountPlacement() {
   const path = usePathname() || "";
   const here = activeKey(path, useSearchParams().get("view"));
+  if (path === "/portal/tutorials") return null;
   return <div className="om-account-placement" data-workspace={here} data-mobile-visible={here === "floor" || here === "flow" ? "true" : undefined}><FlowAccountBar /></div>;
 }
 

@@ -28,6 +28,7 @@ function routeHarness({ diagnostics = "success", forceRelease = false, diagnosti
   let observing = false;
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now() { return NOW; } }
   const requireHere = (name) => {
+    if (name === "@/lib/memberAccess") return { memberAccessDenied: async () => null };
     if (name === "@/lib/supabase/bearer") return { authedContext: async () => ({ supabase: {}, user: { id: "fixture-member", email: "fixture@example.invalid" }, configured: true }) };
     if (name === "@/lib/credits") return {
       gateCredits: async (...args) => { calls.creditGate.push(copy(args)); return { ok: true, balance: { dailyLeft: 20, purchased: 0, dailyAllowance: 5 } }; },

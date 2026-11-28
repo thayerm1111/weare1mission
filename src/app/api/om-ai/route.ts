@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildSystem } from "@/lib/omai/prompts";
@@ -32,13 +33,13 @@ function parseDataUrl(d: unknown): ImageBlock | null {
 
 export async function POST(req: NextRequest) {
   // Only signed-in members may use OM AI (protects the API key from abuse).
-  let userEmail: string | null = null;
   const supabase = createClient();
-  if (supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
-    userEmail = user.email ?? null;
-  }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
+  const userEmail = user.email ?? null;
 
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return json({ notConfigured: true }, 200);

@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { randomBytes } from "crypto";
 import { claimPreview, openPass, passState } from "@/lib/ccPass";
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
     const ok = await claimPreview(w.user.id, randomBytes(16).toString("hex"));
     return json({ ok, preview: ok }, ok ? 200 : 409);
   }
+  const denied = await memberAccessDenied(w.supabase, w.user.id);
+  if (denied) return denied;
   const r = await openPass(w.user.id, w.supabase);
   return json(r, r.error === "insufficient" ? 402 : 200);
 }

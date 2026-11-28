@@ -52,6 +52,7 @@ function harness(options = {}) {
     return chain;
   } };
   const deps = {
+    "@/lib/memberAccess": { memberAccessDenied: async () => null },
     "@/lib/supabase/server": { createClient: () => ({ auth: { getUser: async () => ({ data: { user } }) } }) },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
     "@/lib/credits": {

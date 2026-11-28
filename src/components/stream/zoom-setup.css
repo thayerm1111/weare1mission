@@ -1,0 +1,14 @@
+.zoom-setup .zoom-config {display:grid;gap:1rem;margin:1.35rem 0 .5rem}
+.zoom-field {display:grid;gap:.4rem}
+.zoom-field label,.zoom-field strong {font-size:.925rem;font-weight:600;color:#eef3ff}
+.zoom-field p,.zoom-key-actions p {color:#bfcbdd;line-height:1.5;font-size:.925rem;margin:0}
+.zoom-field-controls,.zoom-key-actions {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.zoom-key-actions p {flex-basis:100%}
+.zoom-field-controls input {color:#e5ecfa;background:#090e18;border:1px solid #39465f;border-radius:8px;font:inherit;font-size:.925rem;min-width:100px;flex:1;height:42px;padding:0 .65rem}
+.zoom-setup button {display:inline-flex;align-items:center;justify-content:center;gap:.35rem;color:#f1f5ff;background:#202d42;border:1px solid #475773;border-radius:8px;min-height:40px;padding:.4rem .75rem;font-size:.875rem;font-weight:600}
+.zoom-setup button:disabled {opacity:.6}
+.zoom-setup :is(a,button,input):focus-visible {outline:2px solid #adc7fc;outline-offset:2px}
+.zoom-setup .zoom-feedback {font-size:.9rem;color:#c6d9ff;margin:.5rem 0}
+.zoom-steps {display:grid;gap:.65rem;list-style:decimal outside;padding-left:1.25rem;color:#c2cde0;font-size:.94rem;line-height:1.55;margin:1.2rem 0}
+.zoom-steps strong {color:#f1f4ff}
+.zoom-help {color:#bfd3ff;text-decoration:underline;text-underline-offset:3px;font-size:.9rem}

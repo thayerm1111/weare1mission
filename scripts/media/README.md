@@ -6,15 +6,17 @@ controls, English captions, chapter seeking and the same written transcript.
 
 ## Published assets
 
-- `public/videos/welcome-v1.mp4` — H.264 / AAC, 720 × 1280 at 24 fps.
+- `media/tool-guides/welcome-v1.mp4` — H.264 / AAC, 720 × 1280 at 24 fps.
 - `public/videos/welcome-v1-poster.webp` — lightweight still shown before playback.
-- `public/videos/welcome-v1.vtt` — two-line captions from the narration's phoneme timings.
+- `media/tool-guides/welcome-v1.vtt` — two-line captions from the narration's phoneme timings.
 - `src/lib/onboarding/welcome.ts` — player metadata and transcript.
 - `scripts/media/welcome-storyboard.json` — visual directions, timed chapters and voice provenance.
 
 The illustration uses the real OM mark geometry and the existing Atlas orbit
 artwork. Account fields, order levels and performance values are labels or
 placeholders. No private member data is present in the film.
+
+The production build verifies the source files against `media/tool-guides/manifest.json` and publishes missing versions to the private tutorial bucket. When replacing the welcome film or its captions, update the matching SHA-256 digest in that manifest. Playback at the existing `/videos/` URLs requires active membership.
 
 ## Recreate the narration
 
@@ -47,7 +49,7 @@ available. Lato is preferred; DejaVu Sans is the fallback font.
 ```sh
 python scripts/media/render_welcome.py \
   --audio /path/welcome-narration/narration.wav \
-  --output public/videos/welcome-v1.mp4 \
+  --output media/tool-guides/welcome-v1.mp4 \
   --poster public/videos/welcome-v1-poster.webp \
   --contact-sheet /path/welcome-storyboard.png
 ```

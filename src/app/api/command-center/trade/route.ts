@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { requireConsent } from "../../../../../command-center/engines/consent";
 import { createClient } from "@/lib/supabase/server";
 import { latestWithBars } from "../../../../../command-center/adapters/db";
@@ -62,6 +63,10 @@ export async function POST(req: Request) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const action = String(body.action ?? "");
+  if (action === "prepare" || action === "execute" || action === "take_setup") {
+    const denied = await memberAccessDenied(supabase, user.id);
+    if (denied) return denied;
+  }
   const num = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
   /*

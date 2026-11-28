@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { authedContext } from "@/lib/supabase/bearer";
 import { gateCredits, chargeCredit } from "@/lib/credits";
@@ -252,14 +253,13 @@ export async function POST(req: NextRequest) {
   const requestStartedAt = Date.now();
   // Accept EITHER the web's cookie session OR the native app's Bearer token — the
   // app has no cookie jar, so a cookie-only check 401s every AI Play from the app.
-  const { supabase, user: authUser, configured } = await authedContext(req);
-  let fresh = false; // owner/admin: always fresh data, never throttled
-  let loggedUserId: string | null = null;
-  if (configured) {
-    if (!authUser) return json({ error: "unauthorized" }, 401);
-    fresh = isPriorityEmail(authUser.email);
-    loggedUserId = authUser.id;
-  }
+  const { supabase, user: authUser } = await authedContext(req);
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  if (!authUser) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, authUser.id);
+  if (denied) return denied;
+  const fresh = isPriorityEmail(authUser.email);
+  const loggedUserId = authUser.id;
   const aiKey = process.env.ANTHROPIC_API_KEY;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   if (!aiKey) return json({ notConfigured: "ai" }, 200);

@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import WebSocket from 'ws';
+
+async function listen(server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return server.address().port;
+}
+
+async function until(check, timeout = 10_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const value = await check();
+    if (value) return value;
+    await delay(80);
+  }
+  throw new Error('Timed out waiting for the relay');
+}
+
+function fixture(format) {
+  const codec = format === 'webm' ? ['-c:v', 'libvpx', '-deadline', 'realtime', '-c:a', 'libopus'] :
+    ['-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov+default_base_moof'];
+  const result = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=15',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '10', '-g', '15', '-threads', '1', ...codec, '-f', format, 'pipe:1'],
+    { maxBuffer: 8 * 1024 * 1024 });
+  assert.equal(result.status, 0, result.stderr.toString());
+  return result.stdout;
+}
+
+test('guest HLS playback, authenticated single host, and a clean second broadcast', { timeout: 45_000 }, async t => {
+  const zoomKey = randomBytes(32).toString('base64url');
+  const tickets = new Set();
+  function issue() { const key = randomBytes(32).toString('base64url'); tickets.add(key); return key; }
+  const redeem = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const key = JSON.parse(body).token;
+    const valid = req.method === 'POST' && (req.url === '/api/stream/zoom/verify' ? key === zoomKey :
+      req.url === '/api/stream/redeem' && tickets.delete(key));
+    res.writeHead(valid ? 200 : 403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ valid }));
+  });
+  const redemptionPort = await listen(redeem);
+  t.after(() => redeem.close());
+  const probe = createServer();
+  const port = await listen(probe);
+  await new Promise(resolve => probe.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const relay = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: {
+    ...process.env, NODE_ENV: 'test', PORT: String(port), PUBLIC_BASE_URL: origin,
+    STREAM_ALLOWED_ORIGINS: origin, TEST_REDEEM_PORT: String(redemptionPort) }, stdio: ['ignore', 'ignore', 'pipe'] });
+  relay.stderr.on('data', b => process.stderr.write(b));
+  t.after(() => relay.kill('SIGTERM'));
+  const status = async () => (await fetch(`${origin}/status`)).json();
+  await until(async () => (await fetch(`${origin}/health`).catch(() => null))?.ok);
+  assert.deepEqual(await status(), { live: false, playbackUrl: null });
+  const endpoint = `ws://127.0.0.1:${port}/ingest`;
+  const badOrigin = new WebSocket(endpoint, { origin: 'https://outside.example' });
+  const [upgradeError] = await once(badOrigin, 'error');
+  assert.match(upgradeError.message, /403/);
+
+  async function connect(token) {
+    const ws = new WebSocket(endpoint, { origin });
+    await once(ws, 'open');
+    const response = once(ws, 'message');
+    ws.send(JSON.stringify({ type: 'auth', token }));
+    const [message] = await response;
+    return { ws, message: JSON.parse(message) };
+  }
+  function zoom(key) {
+    const rtmp = `rtmp://127.0.0.1:1935/zoom/live?token=${key}`;
+    const publisher = spawn('ffmpeg', ['-v', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=15',
+      '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000', '-t', '15', '-c:v', 'libx264',
+      '-threads', '1', '-preset', 'ultrafast', '-g', '15', '-c:a', 'aac', '-f', 'flv', rtmp], { stdio: 'ignore' });
+    t.after(() => publisher.kill('SIGTERM'));
+    return { publisher, ended: once(publisher, 'close') };
+  }
+  const invalid = await connect(randomBytes(32).toString('base64url'));
+  assert.equal(invalid.message.type, 'error');
+  for (const format of ['webm', 'mp4']) {
+    const token = issue();
+    const media = fixture(format);
+    const { ws, message } = await connect(token);
+    assert.equal(message.type, 'ready');
+    if (format === 'webm') assert.notEqual((await zoom(zoomKey).ended)[0], 0);
+    assert.equal((await connect(token)).message.type, 'error');
+    assert.match((await connect(issue())).message.message, /already in progress/);
+    for (let i = 0; i < media.length; i += 4096) ws.send(media.subarray(i, i + 4096));
+    const playbackUrl = await until(async () => (await status()).playbackUrl);
+    const response = await fetch(playbackUrl);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    const list = await response.text();
+    const segment = list.split('\n').find(line => /^part\d+\.ts$/.test(line));
+    assert.ok(segment);
+    const ts = await fetch(new URL(segment, playbackUrl));
+    assert.equal(ts.headers.get('content-type'), 'video/mp2t');
+    const data = Buffer.from(await ts.arrayBuffer());
+    const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:v', '-map', '0:a', '-f', 'null', '-'], { input: data });
+    assert.equal(decoded.status, 0, decoded.stderr.toString());
+    const end = once(ws, 'close');
+    ws.send(JSON.stringify({ type: 'end' }));
+    const [code] = await end;
+    assert.equal(code, 1000);
+    assert.deepEqual(await status(), { live: false, playbackUrl: null });
+    assert.equal((await connect(token)).message.type, 'error');
+  }
+  assert.notEqual((await zoom(randomBytes(32).toString('base64url')).ended)[0], 0);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { publisher, ended } = zoom(zoomKey);
+    const playbackUrl = await until(async () => (await status()).playbackUrl, 12_000);
+    assert.match((await connect(issue())).message.message, /already in progress/);
+    const rawPlayback = spawnSync('ffmpeg', ['-v', 'error', '-i', 'rtmp://127.0.0.1:1935/zoom/live', '-t', '1', '-f', 'null', '-'], { timeout: 3000 });
+    assert.equal(rawPlayback.error, undefined);
+    assert.notEqual(rawPlayback.status, 0);
+    const playlist = await (await fetch(playbackUrl)).text();
+    const segment = playlist.split('\n').find(line => /^part\d+\.ts$/.test(line));
+    assert.ok(segment);
+    const packet = Buffer.from(await (await fetch(new URL(segment, playbackUrl))).arrayBuffer());
+    const result = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:a', '-map', '0:v', '-f', 'null', '-'], { input: packet });
+    assert.equal(result.status, 0, result.stderr.toString());
+    publisher.kill('SIGTERM');
+    await ended;
+    await until(async () => !(await status()).live);
+    // Wait for the ending encoder to release its single-host lock before simulating Zoom's reconnect.
+    await delay(500);
+  }
+});

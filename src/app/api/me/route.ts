@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
 import { DAILY_FREE } from "@/lib/creditConfig";
 import { bearerClient, bearerFromReq } from "@/lib/supabase/bearer";
-import { accessExpired } from "@/lib/auth";
+import { memberProfileIsActive } from "@/lib/memberAccess";
 import { ensurePromoRichCredits } from "@/lib/promo";
 
 /**
@@ -49,14 +49,13 @@ export async function GET(req: NextRequest) {
 
   // Profile — name + membership gate + role from the profiles table.
   let name = user.email?.split("@")[0] ?? "Member";
-  let membership: "active" | "pending" | "none" = "active";
+  let membership: "active" | "pending" | "none" = "pending";
   let role = "member";
   try {
     const { data: p } = await supabase.from("profiles").select("full_name, status, role, access_expires_at").eq("id", user.id).single();
     if (p?.full_name) name = p.full_name as string;
     // A lapsed time-limited (promo) grant counts as not-active, same as the portal gate.
-    const expired = accessExpired((p as { access_expires_at?: string | null } | null)?.access_expires_at);
-    if ((p?.status && p.status !== "active") || expired) membership = "pending";
+    if (memberProfileIsActive(p)) membership = "active";
     if (p?.role) role = String(p.role);
   } catch { /* fall back to defaults */ }
 

@@ -1,3 +1,4 @@
+import { memberProfileIsActive } from "@/lib/memberAccess";
 import { createClient as adminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { CREDIT_COST, DAILY_FREE } from "@/lib/creditConfig";
@@ -32,10 +33,10 @@ function admin() {
   return url && sk ? adminClient(url, sk, { auth: { persistSession: false } }) : null;
 }
 
-async function isAdmin(userId: string): Promise<boolean> {
-  const c = admin(); if (!c) return false;
-  const { data } = await c.from("profiles").select("role").eq("id", userId).maybeSingle();
-  return (data as { role?: string } | null)?.role === "admin";
+async function accessProfile(userId: string) {
+  const c = admin(); if (!c) return null;
+  const { data, error } = await c.from("profiles").select("role,status,access_expires_at").eq("id", userId).maybeSingle();
+  return error ? null : data;
 }
 
 /** When does this member's current window end? null = no open window. */
@@ -59,7 +60,9 @@ async function balanceOf(supabase: NonNullable<ReturnType<typeof createClient>>)
 /** Read-only: is the window open? */
 export async function passState(userId: string, supabase: NonNullable<ReturnType<typeof createClient>>): Promise<PassState> {
   const base = { cost: CC_PASS_COST, minutes: CC_PASS_MS / 60_000 };
-  if (await isAdmin(userId)) return { ...base, active: true, admin: true, expiresAt: null, balance: null };
+  const profile = await accessProfile(userId);
+  if (!memberProfileIsActive(profile)) return { ...base, active: false, admin: false, preview: !(await previewInfo(userId)).used, expiresAt: null, balance: null };
+  if (profile?.role === "admin") return { ...base, active: true, admin: true, expiresAt: null, balance: null };
   const exp = await passExpiry(userId);
   const active = exp != null && exp > Date.now();
   const preview = active ? false : !(await previewInfo(userId)).used;
@@ -127,7 +130,9 @@ export async function openPass(userId: string, supabase: NonNullable<ReturnType<
 
 /** For data routes: true when this member may be served Command Center data right now. */
 export async function hasPass(userId: string): Promise<boolean> {
-  if (await isAdmin(userId)) return true;
+  const profile = await accessProfile(userId);
+  if (!memberProfileIsActive(profile)) return false;
+  if (profile?.role === "admin") return true;
   const exp = await passExpiry(userId);
   return exp != null && exp > Date.now();
 }
