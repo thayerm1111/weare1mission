@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, ClipboardCheck, Copy, Layers3, Play, Radio, RefreshCw } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, Copy, Layers3, Play, Radio, RefreshCw } from "lucide-react";
 import { MISSION_OVERVIEW } from "@/lib/mission-overview";
 import "./mission-overview.css";
 
@@ -176,8 +176,8 @@ export function MissionOverview({ member = false, compact = false }: Props) {
         <section className="mission-overview-path" aria-labelledby={id + "-platform"}>
           <Layers3 className="mission-overview-path-icon" size={24} strokeWidth={1.4} aria-hidden="true" />
           <h2 id={id + "-platform"}>Explore ConeqtX.</h2>
-          <p>Visit ConeqtX to see the platform and explore what it offers.</p>
-          <a className="mission-overview-secondary" href="https://coneqtx.com" target="_blank" rel="noopener noreferrer" aria-label="View ConeqtX platform (opens in a new tab)">View ConeqtX platform <ArrowUpRight size={17} aria-hidden="true" /></a>
+          <p>Explore the trading tools, live education, app and membership benefits.</p>
+          <Link className="mission-overview-secondary" href={(member ? "/portal/coneqtx" : "/coneqtx") + referral}>Explore the platform <ArrowRight size={17} aria-hidden="true" /></Link>
         </section>
       </div>
       <p className="mission-overview-share-status" role="status">{shareError ? "You can copy this page’s address to share the overview." : copied ? "The public overview link is ready to share." : ""}</p>

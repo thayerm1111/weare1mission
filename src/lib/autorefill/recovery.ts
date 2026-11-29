@@ -40,13 +40,14 @@ type CardFact = { id: string; customerId: string | null; type: string; expMonth:
 export type RecoveryEvidence = {
   settings: RecoverySettings;
   profile: { status: string | null; access_expires_at: string | null } | null;
-  balance: number | null; card: CardFact | null;
+  balance: number | null; toppedUpOn: string | null; weeklyFreeFloor: number | null; card: CardFact | null;
   setups: SetupFact[]; payments: PaymentFact[]; grants: GrantFact[]; attempts: AttemptFact[];
   problems: string[]; now: number;
 };
 export type RecoveryReport = {
   userId: string; auditedAt: string; eligible: boolean; reasons: string[];
-  balance: number | null; threshold: number | null; refillCredits: number | null; amountCents: number | null;
+  balance: number | null; effectiveBalance: number | null; weeklyFreeFloor: number | null; weeklyFloorPending: boolean | null;
+  threshold: number | null; refillCredits: number | null; amountCents: number | null;
   refillStatus: string | null; memberStatus: string | null; accessExpiresAt: string | null; lastRefillAt: string | null;
   cardLinked: boolean;
   consent: { verified: boolean; setupIntentId: string | null; consentedAt: string | null; importNeeded: boolean };
@@ -55,6 +56,19 @@ export type RecoveryReport = {
       createdAt: string; creditEvidence: "attempt" | "legacy_time_amount" | "none" }[] };
 };
 export type AuditedRecoveryMember = { report: RecoveryReport; settings: RecoverySettings | null; proof: SetupFact | null };
+
+/** Mirror get_credit_balance's Monday-UTC floor without granting credits or changing its date. */
+function weeklyBalance(e: Pick<RecoveryEvidence, "balance" | "toppedUpOn" | "weeklyFreeFloor" | "now">) {
+  const validBalance = e.balance !== null && Number.isSafeInteger(e.balance) && e.balance >= 0;
+  const validFloor = e.weeklyFreeFloor !== null && Number.isSafeInteger(e.weeklyFreeFloor) && e.weeklyFreeFloor >= 0;
+  const date = new Date(e.now);
+  const weekStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  const topped = e.toppedUpOn === null ? null : Date.parse(e.toppedUpOn);
+  const validDate = topped === null || Number.isFinite(topped);
+  const pending = validDate ? topped === null || topped < weekStart : null;
+  return { validFloor, validDate, pending,
+    balance: validBalance && validFloor && validDate ? Math.max(e.balance!, pending ? e.weeklyFreeFloor! : e.balance!) : null };
+}
 
 function storedConsent(settings: RecoverySettings, now: number): boolean {
   const at = Date.parse(settings.consent_at ?? "");
@@ -69,16 +83,20 @@ export function evaluateRecoveryEvidence(e: RecoveryEvidence): AuditedRecoveryMe
   const threshold = r.threshold ?? AUTOREFILL.threshold;
   const credits = r.refill_credits ?? AUTOREFILL.credits;
   const amount = r.refill_price_cents ?? AUTOREFILL.priceCents;
+  const weekly = weeklyBalance(e);
   if (!r.enabled) problems.add("not_enabled");
   if (!r.settings_revision) problems.add("settings_revision_missing");
   if (r.setup_session_id != null || r.setup_requested_at != null) problems.add("setup_in_progress");
   if (!["active", "paused"].includes(r.status ?? "")) problems.add("invalid_refill_status");
-  if (!Number.isSafeInteger(threshold) || threshold < 0 ||
+  if (!Number.isSafeInteger(threshold) || threshold <= 0 ||
       !AUTOREFILL_OPTIONS.some((option) => option.credits === credits && option.priceCents === amount)) problems.add("invalid_refill_plan");
   if (!e.profile || e.profile.status !== "active") problems.add("membership_inactive");
   if (e.profile?.access_expires_at != null && !(Date.parse(e.profile.access_expires_at) > e.now)) problems.add("membership_expired");
   if (e.balance === null || !Number.isSafeInteger(e.balance) || e.balance < 0) problems.add("balance_unavailable");
   else if (e.balance >= threshold) problems.add("balance_not_below_threshold");
+  else if (weekly.balance !== null && weekly.balance >= threshold) problems.add("weekly_free_floor_due");
+  if (!weekly.validFloor) problems.add("weekly_free_floor_unavailable");
+  if (!weekly.validDate) problems.add("weekly_floor_date_unavailable");
   if (r.last_refill_at) {
     const last = Date.parse(r.last_refill_at);
     if (!Number.isFinite(last)) problems.add("invalid_refill_timestamp");
@@ -147,7 +165,8 @@ export function evaluateRecoveryEvidence(e: RecoveryEvidence): AuditedRecoveryMe
   }
   const report: RecoveryReport = {
     userId: r.user_id, auditedAt: new Date(e.now).toISOString(), eligible: problems.size === 0, reasons: [...problems],
-    balance: e.balance, threshold, refillCredits: credits, amountCents: amount,
+    balance: e.balance, effectiveBalance: weekly.balance, weeklyFreeFloor: e.weeklyFreeFloor, weeklyFloorPending: weekly.pending,
+    threshold, refillCredits: credits, amountCents: amount,
     refillStatus: r.status, memberStatus: e.profile?.status ?? null, accessExpiresAt: e.profile?.access_expires_at ?? null,
     lastRefillAt: r.last_refill_at, cardLinked,
     consent: { verified: !!proof, setupIntentId: proof?.id ?? null,
@@ -161,7 +180,8 @@ export function evaluateRecoveryEvidence(e: RecoveryEvidence): AuditedRecoveryMe
 
 function unavailable(userId: string, reason: string, now: number): AuditedRecoveryMember {
   return { settings: null, proof: null, report: { userId, auditedAt: new Date(now).toISOString(), eligible: false,
-    reasons: [reason], balance: null, threshold: null, refillCredits: null, amountCents: null,
+    reasons: [reason], balance: null, effectiveBalance: null, weeklyFreeFloor: null, weeklyFloorPending: null,
+    threshold: null, refillCredits: null, amountCents: null,
     refillStatus: null, memberStatus: null, accessExpiresAt: null, lastRefillAt: null, cardLinked: false,
     consent: { verified: false, setupIntentId: null, consentedAt: null, importNeeded: false },
     history: { setupIntentsScanned: 0, paymentsScanned: 0, refillPayments: 0, creditGrants: 0, openAttemptIds: [], payments: [] } } };
@@ -198,9 +218,10 @@ export async function auditAutoRefillMember(db: Db, stripe: StripeReader, userId
     const lastRefill = Date.parse(settings.last_refill_at ?? "");
     const sinceMs = Math.min(now - HISTORY_MS, Number.isFinite(lastRefill) ? lastRefill - COOLDOWN_MS : now);
     const since = new Date(sinceMs).toISOString();
-    const [profile, balance, grants, attempts] = await Promise.all([
+    const [profile, balance, freeFloor, grants, attempts] = await Promise.all([
       db.from("profiles").select("status,access_expires_at").eq("id", userId).abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS)).maybeSingle(),
-      db.from("user_credits").select("balance").eq("user_id", userId).abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS)).maybeSingle(),
+      db.from("user_credits").select("balance,topped_up_on").eq("user_id", userId).abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS)).maybeSingle(),
+      db.from("credit_settings").select("value").eq("key", "daily_free").abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS)).maybeSingle(),
       db.from("credit_transactions").select("id,amount,created_at").eq("user_id", userId)
         .eq("kind", "purchase").eq("feature", "autorefill").gte("created_at", since)
         .order("created_at", { ascending: false }).limit(HISTORY_LIMIT + 1).abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS)),
@@ -210,6 +231,7 @@ export async function auditAutoRefillMember(db: Db, stripe: StripeReader, userId
     const problems: string[] = [];
     if (profile.error) problems.push("membership_unavailable");
     if (balance.error) problems.push("balance_unavailable");
+    if (freeFloor.error) problems.push("weekly_free_floor_unavailable");
     if (grants.error || attempts.error) problems.push("ledger_history_unavailable");
     if ((grants.data?.length ?? 0) > HISTORY_LIMIT || (attempts.data?.length ?? 0) > HISTORY_LIMIT) problems.push("ledger_history_truncated");
     let card: CardFact | null = null;
@@ -240,8 +262,10 @@ export async function auditAutoRefillMember(db: Db, stripe: StripeReader, userId
           amountReceived: p.amount_received, currency: p.currency, credits: /^\d+$/.test(p.metadata?.credits ?? "") ? Number(p.metadata.credits) : null }));
       } else problems.push("payment_history_unavailable");
     }
+    const floor = freeFloor.error ? null : freeFloor.data?.value ?? 5;
     return evaluateRecoveryEvidence({ settings, profile: profile.error ? null : profile.data,
       balance: balance.error || typeof balance.data?.balance !== "number" ? null : balance.data.balance,
+      toppedUpOn: balance.data?.topped_up_on ?? null, weeklyFreeFloor: typeof floor === "number" ? floor : null,
       grants: (grants.data ?? []) as GrantFact[], attempts: (attempts.data ?? []) as AttemptFact[], card, setups, payments, problems, now });
   } catch { return unavailable(userId, "audit_unavailable", now); }
 }

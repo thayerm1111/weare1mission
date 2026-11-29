@@ -25,7 +25,8 @@ function evidence(): RecoveryEvidence {
       last_refill_at: null, consent_at: null, consent_source: null, consent_reference: null,
       settings_revision: "22222222-2222-4222-8222-222222222222", setup_session_id: null, setup_requested_at: null },
     profile: { status: "active", access_expires_at: "2027-01-01T00:00:00Z" },
-    balance: 0, card: { id: "pm_exact", customerId: "cus_member", type: "card", expMonth: 12, expYear: 2028 },
+    balance: 0, toppedUpOn: "2026-11-23", weeklyFreeFloor: 5,
+    card: { id: "pm_exact", customerId: "cus_member", type: "card", expMonth: 12, expYear: 2028 },
     setups: [{ id: "seti_consent", status: "succeeded", usage: "off_session", customerId: "cus_member",
       paymentMethodId: "pm_exact", userId: USER, kind: "autorefill", created: BEFORE }],
     payments: [], grants: [], attempts: [], problems: [], now: NOW,
@@ -104,6 +105,44 @@ test("missing balances never become zero and balances at threshold never trigger
   for (const balance of [3, 50]) { const e = evidence(); e.balance = balance; blocked(e, "balance_not_below_threshold"); }
   const disabled = evidence(); disabled.settings.enabled = false; blocked(disabled, "not_enabled");
   const invalid = evidence(); invalid.settings.refill_price_cents = 1; blocked(invalid, "invalid_refill_plan");
+});
+
+test("an unclaimed weekly floor blocks a refill only when it reaches the member's threshold", () => {
+  for (const toppedUpOn of [null, "2026-11-22", "2026-11-16"]) {
+    const e = evidence(); e.toppedUpOn = toppedUpOn;
+    const audit = blocked(e, "weekly_free_floor_due");
+    assert.equal(audit.report.balance, 0);
+    assert.equal(audit.report.effectiveBalance, 5);
+    assert.equal(audit.report.weeklyFloorPending, true);
+    e.settings.threshold = 10;
+    assert.equal(evaluateRecoveryEvidence(e).report.eligible, true);
+    e.weeklyFreeFloor = 10;
+    blocked(e, "weekly_free_floor_due");
+  }
+});
+
+test("weekly floor checks match Monday UTC, honor zero, and do not stack or create a missing wallet", () => {
+  const e = evidence(); e.toppedUpOn = "2026-11-23";
+  assert.equal(evaluateRecoveryEvidence(e).report.effectiveBalance, 0, "already claimed this week");
+  e.now = Date.parse("2026-11-30T00:00:00Z");
+  blocked(e, "weekly_free_floor_due");
+  e.weeklyFreeFloor = 0;
+  assert.equal(evaluateRecoveryEvidence(e).report.eligible, true, "zero is an authoritative floor");
+  e.weeklyFreeFloor = 5; e.balance = 7; e.settings.threshold = 10;
+  assert.equal(evaluateRecoveryEvidence(e).report.effectiveBalance, 7, "floor never stacks on balance");
+  e.balance = null;
+  assert.equal(blocked(e, "balance_unavailable").report.effectiveBalance, null);
+  e.balance = 0; e.toppedUpOn = "2026-12-07";
+  assert.equal(evaluateRecoveryEvidence(e).report.effectiveBalance, 0, "future date mirrors the database comparison");
+});
+
+test("unreadable weekly settings or malformed top-up dates fail closed", () => {
+  for (const weeklyFreeFloor of [null, NaN, -1]) {
+    const e = evidence(); e.weeklyFreeFloor = weeklyFreeFloor;
+    blocked(e, "weekly_free_floor_unavailable");
+  }
+  const e = evidence(); e.toppedUpOn = "not-a-date";
+  blocked(e, "weekly_floor_date_unavailable");
 });
 
 test("detached, wrong-customer, wrong-ID, missing and expired cards block recovery", () => {
@@ -278,16 +317,17 @@ test("historical consent writes are guarded by revision, enabled status, exact I
 
 test("the audit uses only reads, bounds external scans, and fails closed on truncated Stripe history", async () => {
   const e = evidence();
-  let setupCalls = 0;
-  const data: Record<string, unknown> = { user_autorefill: e.settings, profiles: e.profile, user_credits: { balance: 0 }, credit_transactions: [], autorefill_attempts: [] };
+  let setupCalls = 0, setupTruncated = true, configError = false;
+  const data: Record<string, unknown> = { user_autorefill: e.settings, profiles: e.profile,
+    user_credits: { balance: 0, topped_up_on: e.toppedUpOn }, credit_settings: { value: 5 }, credit_transactions: [], autorefill_attempts: [] };
   const db = { from(table: string) {
     const q = { select() { return this; }, eq() { return this; }, gte() { return this; }, order() { return this; }, limit() { return this; }, abortSignal() { return this; },
-      async maybeSingle() { return { data: data[table], error: null }; },
+      async maybeSingle() { return { data: data[table], error: table === "credit_settings" && configError ? { code: "read_failed" } : null }; },
       then(resolve: (v: unknown) => unknown) { return Promise.resolve({ data: data[table], error: null }).then(resolve); } };
     return q;
   } } as unknown as Parameters<typeof auditAutoRefillMember>[0];
   const stripe = { paymentMethods: { async retrieve() { return { id: "pm_exact", customer: "cus_member", type: "card", card: { exp_month: 12, exp_year: 2028 }, billing_details: { email: "private@example.com" } }; } },
-    setupIntents: { async list() { setupCalls++; return { data: [{ id: `seti_${setupCalls}`, customer: "cus_member", payment_method: "pm_exact", status: "succeeded", usage: "off_session", metadata: { user_id: USER, kind: "autorefill" }, created: BEFORE, client_secret: "never-return-this" }], has_more: true }; } },
+    setupIntents: { async list() { setupCalls++; return { data: [{ id: `seti_${setupCalls}`, customer: "cus_member", payment_method: "pm_exact", status: "succeeded", usage: "off_session", metadata: { user_id: USER, kind: "autorefill" }, created: BEFORE, client_secret: "never-return-this" }], has_more: setupTruncated }; } },
     paymentIntents: { async list() { return { data: [], has_more: false }; } },
   } as unknown as Parameters<typeof auditAutoRefillMember>[1];
   const result = await auditAutoRefillMember(db, stripe, USER, NOW);
@@ -296,4 +336,19 @@ test("the audit uses only reads, bounds external scans, and fails closed on trun
   assert.ok(result.report.reasons.includes("setup_history_truncated"));
   assert.equal(JSON.stringify(result.report).includes("private@example.com"), false);
   assert.equal(JSON.stringify(result.report).includes("never-return-this"), false);
+
+  setupTruncated = false;
+  data.user_credits = { balance: 0, topped_up_on: null };
+  data.credit_settings = null;
+  const fallback = await auditAutoRefillMember(db, stripe, USER, NOW);
+  assert.equal(fallback.report.weeklyFreeFloor, 5, "missing setting uses the database's fallback");
+  assert.ok(fallback.report.reasons.includes("weekly_free_floor_due"));
+  data.credit_settings = { value: 0 };
+  assert.equal((await auditAutoRefillMember(db, stripe, USER, NOW)).report.eligible, true, "configured zero is not replaced by fallback");
+  configError = true;
+  assert.ok((await auditAutoRefillMember(db, stripe, USER, NOW)).report.reasons.includes("weekly_free_floor_unavailable"));
+  configError = false; data.user_credits = null;
+  const missing = await auditAutoRefillMember(db, stripe, USER, NOW);
+  assert.ok(missing.report.reasons.includes("balance_unavailable"));
+  assert.equal(missing.report.effectiveBalance, null);
 });

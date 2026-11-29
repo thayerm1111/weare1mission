@@ -1,0 +1,86 @@
+{
+  "retrieved_at_utc": "2026-11-29T20:14:38.979639+00:00",
+  "source_site": "https://www.coneqtx.com/",
+  "scope": "Original image bytes from official public pages; no image generation, recreation, resizing, cropping, or re-encoding performed.",
+  "selection_notes": "Homepage HTML, its linked imagery stylesheets, and the official merger page were inspected. No responsive source variants were advertised for the selected assets. No testimonial portraits or text were downloaded.",
+  "assets": [
+    {
+      "filename": "tap-to-trade-wide.png",
+      "public_path": "/images/coneqtx/tap-to-trade-wide.png",
+      "source_url": "https://www.coneqtx.com/assets/previews/tap-to-trade-wide.png",
+      "source_page": "https://www.coneqtx.com/",
+      "kind": "official_promotional_product_preview",
+      "width": 1672,
+      "height": 941,
+      "format": "PNG",
+      "bytes": 1632356,
+      "sha256": "4cff6bb38647b338ead27c6c4dcf6f0bfe1de6bd2260654af4aebd492ee0a91a",
+      "description": "ConeqtX-branded iPhone showing the Tap to Trade educator selection screen, account connection area, educator cards, and Home/Live/TTT/Alerts/Academy navigation.",
+      "usage_notes": "Phone sits on the left of a wide dark cyan scene with empty space on the right. The source page explicitly describes the educator selection screen. This is an official public product preview, not a screenshot captured from a signed-in account.",
+      "visually_inspected": true,
+      "modified_from_download": false
+    },
+    {
+      "filename": "live.webp",
+      "public_path": "/images/coneqtx/live.webp",
+      "source_url": "https://www.coneqtx.com/assets/lifestyle/live.webp",
+      "source_page": "https://www.coneqtx.com/merger",
+      "kind": "official_promotional_product_preview",
+      "width": 5000,
+      "height": 4219,
+      "format": "WEBP",
+      "bytes": 140610,
+      "sha256": "211642513eed2bf9524a12fccd75037c92b5873f9ca14790c047a7b797690a84",
+      "description": "ConeqtX-branded tablet, laptop and phone montage showing educator cards, a chart-based live lesson, and a mobile live-session schedule.",
+      "usage_notes": "The montage sits toward the lower right of a mostly black canvas. This is an official public promotional composite; current signed-in platform behavior has not been verified from it.",
+      "visually_inspected": true,
+      "modified_from_download": false,
+      "visual_content_bbox_px": [
+        2268,
+        1512,
+        4433,
+        3185
+      ],
+      "bbox_method": "Left/top/right/bottom; nonblack max RGB channel > 8/255. Intended for CSS framing only; original file is unchanged."
+    },
+    {
+      "filename": "trade.webp",
+      "public_path": "/images/coneqtx/trade.webp",
+      "source_url": "https://www.coneqtx.com/assets/lifestyle/trade.webp",
+      "source_page": "https://www.coneqtx.com/merger",
+      "kind": "official_promotional_product_preview",
+      "width": 5000,
+      "height": 4219,
+      "format": "WEBP",
+      "bytes": 106340,
+      "sha256": "2c8d23cb6b436d9375dc9d658d6b904edeb0666fe4a1a7899e69dda5608cb686",
+      "description": "ConeqtX-branded phone showing a Tap to Trade gold trade-approval interface with Buy/Sell, entry, stop loss, take profit, risk, and an Approve button.",
+      "usage_notes": "Phone sits left of center against black. Displayed balances and trade numbers are part of the official promotional image and are not evidence of user results or current prices.",
+      "visually_inspected": true,
+      "modified_from_download": false,
+      "visual_content_bbox_px": [
+        857,
+        1113,
+        2037,
+        3016
+      ],
+      "bbox_method": "Left/top/right/bottom; nonblack max RGB channel > 8/255. Intended for CSS framing only; original file is unchanged."
+    },
+    {
+      "filename": "ocean-getaway.jpg",
+      "public_path": "/images/coneqtx/ocean-getaway.jpg",
+      "source_url": "https://www.coneqtx.com/assets/trading/ocean-getaway.jpg",
+      "source_page": "https://www.coneqtx.com/",
+      "kind": "official_decorative_marketing_image",
+      "width": 1536,
+      "height": 1024,
+      "format": "JPEG",
+      "bytes": 441118,
+      "sha256": "02423073a744d814d12c1eb825da0852c446f72997666be0202bb530dbe4eeb4",
+      "description": "Modern sea-view terrace with outdoor seating at dusk.",
+      "usage_notes": "Travel atmosphere only. No specific destination, resort eligibility, included accommodation, or booking benefit was verified from the image.",
+      "visually_inspected": true,
+      "modified_from_download": false
+    }
+  ]
+}

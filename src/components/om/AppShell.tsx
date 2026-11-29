@@ -158,8 +158,9 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
   const destination = NAV.find((item) => item.key === here);
   const inTutorials = path === "/portal/tutorials";
   const inStream = path === "/portal/stream";
-  const inMission = path === "/portal/one-mission";
-  const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : inMission ? "One Mission" : undefined);
+  const inConeqtx = path === "/portal/coneqtx";
+  const inMission = path === "/portal/one-mission" || inConeqtx;
+  const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : inConeqtx ? "ConeqtX" : inMission ? "One Mission" : undefined);
   // THE ONE MISSION APP (lib/floor/app.ts): the browser's own install dialog where it has one, else its steps.
   const { asApp, offer, install: installApp } = useInstall();
   const [guide, setGuide] = useState<InstallGuide | null>(null);
@@ -200,7 +201,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
 function AccountPlacement() {
   const path = usePathname() || "";
   const here = activeKey(path, useSearchParams().get("view"));
-  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/one-mission") return null;
+  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/one-mission" || path === "/portal/coneqtx") return null;
   return <div className="om-account-placement" data-workspace={here} data-mobile-visible={here === "floor" || here === "flow" ? "true" : undefined}><FlowAccountBar /></div>;
 }
 

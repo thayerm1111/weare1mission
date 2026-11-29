@@ -11,6 +11,7 @@ import { SignOutButton } from "@/components/portal/SignOutButton";
 import { NotificationsBell } from "@/components/portal/NotificationsBell";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
 import { PendingNotice } from "@/components/portal/PendingNotice";
+import { AutoRefillCard } from "@/components/portal/AutoRefillCard";
 import { LowBalanceFlyer } from "@/components/portal/LowBalanceFlyer";
 import { AtlasAnnouncement } from "@/components/portal/AtlasAnnouncement";
 import { PassNewsBanner } from "@/components/portal/PassNewsBanner";
@@ -139,6 +140,7 @@ export default async function PortalLayout({ children }: { children: React.React
         {needsApproval ? (
           <div className="mt-10">
             <PendingNotice status={profile!.status === "suspended" ? "suspended" : "pending"} name={profile!.full_name} />
+            <AutoRefillCard managementOnly />
           </div>
         ) : (
           <>

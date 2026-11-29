@@ -14,7 +14,7 @@ type AutoRefillView = {
 };
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-export function AutoRefillCard() {
+export function AutoRefillCard({ managementOnly = false }: { managementOnly?: boolean } = {}) {
   const [d, setD] = useState<AutoRefillView | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -37,7 +37,7 @@ export function AutoRefillCard() {
       try {
         const params = new URLSearchParams(window.location.search);
         const sessionId = params.get("session_id");
-        if (params.get("autorefill") === "setup" && sessionId) {
+        if (!managementOnly && params.get("autorefill") === "setup" && sessionId) {
           const response = await fetch("/api/autorefill", { method: "POST", headers: { "content-type": "application/json" },
             body: JSON.stringify({ action: "confirm_setup", sessionId }) });
           const result = await response.json();
@@ -54,7 +54,7 @@ export function AutoRefillCard() {
     }
     void initialize();
     return () => { stopped = true; };
-  }, [load]);
+  }, [load, managementOnly]);
 
   async function post(action: string, extra: Record<string, unknown> = {}, current = d) {
     const approved = d?.options?.find(o => o.credits === selected);
@@ -110,6 +110,22 @@ export function AutoRefillCard() {
   const needsSetup = !!d.needsCardSetup || d.status === "paused" || !!d.setupPending;
   const active = d.enabled && !needsSetup && d.status === "active";
   const planChanged = credits !== d.refillCredits;
+
+  if (managementOnly) {
+    if (!d.enabled && !d.hasCard && !d.setupPending && !message && !error) return null;
+    return <section id="autorefill" className="mx-auto mt-6 max-w-2xl rounded-2xl border border-[#E4DCCB] bg-cream p-6 shadow-card">
+      <h2 className="text-base font-bold text-navy">Manage automatic credit refills</h2>
+      <p className="mt-2 text-sm leading-relaxed text-charcoal/75">Automatic refills are paused while your membership is inactive. You can turn them off or remove your saved refill card here.</p>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {message && <p role="status" className="mt-3 text-sm text-emerald-700">{message}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {(d.enabled || d.setupPending) && <button type="button" onClick={() => void act("off")} disabled={busy}
+          className="rounded-xl border border-[#E4DCCB] px-4 py-3 text-sm font-semibold text-navy disabled:opacity-50">{d.setupPending && !d.enabled ? "Cancel pending card setup" : "Turn off auto-refill"}</button>}
+        {d.hasCard && <button type="button" onClick={() => void act("remove")} disabled={busy}
+          className="rounded-xl border border-[#E4DCCB] px-4 py-3 text-sm font-semibold text-navy disabled:opacity-50">Remove card from auto-refill</button>}
+      </div>
+    </section>;
+  }
 
   return (
     <section id="autorefill" className="scroll-mt-24 rounded-2xl border border-[#E4DCCB] bg-cream p-6 shadow-card">
