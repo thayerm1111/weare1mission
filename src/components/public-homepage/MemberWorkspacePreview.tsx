@@ -28,17 +28,16 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
       <div className="om-member-intro">
         <div>
           <h2 id="om-member-heading">Inside OM OS</h2>
-          <p>{member ? "Open a trading tool or watch a walkthrough." : "Select a tool to preview it. Members can watch tutorials, generate signals and trade."}</p>
+          <p>{member ? "Open a trading tool or watch a walkthrough." : "Watch a free tutorial or select a tool to preview it. Members can generate signals and trade."}</p>
         </div>
         {!member && <a className="om-member-join" href="/signup">Get member access</a>}
       </div>
-      <Link className="om-member-lessons" href={memberLink("/portal/tutorials")}>
+      <Link className="om-member-lessons" href={member ? "/portal/tutorials" : "/tutorials"}>
         <img src={guides.atlas.poster} width="220" height="124" loading="lazy" alt="" />
         <span className="om-member-copy">
           <strong><BookOpen size={18} aria-hidden="true" /> Tutorial videos</strong>
           <span>Getting started, Atlas, GenX, Strata, OM AI Plays and Nitrous</span>
         </span>
-        {!member && <LockKeyhole aria-label="Members only" size={17} className="om-member-lock" />}
       </Link>
       <ul className="om-member-tools" aria-label="OM OS trading tools">
         {NAV.map(({ key, href }) => {

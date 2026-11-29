@@ -124,3 +124,34 @@ test("classic media pages share the member dock and keep other classic pages unc
   const mobile = fs.readFileSync(path.resolve(__dirname, "../src/components/om/os-mobile.css"), "utf8");
   assert.doesNotMatch(mobile, /\.om-os-dock\s*[,\{][^}]*display:\s*none/);
 });
+
+test("guest media navigation opens tutorials and streams directly and reserves trading tools for members", t => {
+  const React = require("react");
+  const previousReact = global.React;
+  const previousCss = require.extensions[".css"];
+  global.React = React;
+  require.extensions[".css"] = () => {};
+  t.after(() => {
+    if (previousReact) global.React = previousReact; else delete global.React;
+    if (previousCss) require.extensions[".css"] = previousCss; else delete require.extensions[".css"];
+  });
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { PathnameContext } = require("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const { GuestStreamNav } = require("../src/components/stream/GuestStreamNav.tsx");
+  const { MemberWorkspacePreview } = require("../src/components/public-homepage/MemberWorkspacePreview.tsx");
+  for (const pathname of ["/stream", "/tutorials"]) {
+    const nav = renderToStaticMarkup(React.createElement(PathnameContext.Provider, { value: pathname }, React.createElement(GuestStreamNav)));
+    const anchors = nav.match(/<a\b[^>]*>/g);
+    const active = anchors.filter(anchor => anchor.includes('aria-current="page"'));
+    assert.equal(active.length, 1);
+    assert.ok(active[0].includes('href="' + pathname + '"'));
+    for (const href of ["/tutorials", "/stream", "/login?redirect=%2Fportal%2Ftrading", "/login?redirect=" + encodeURIComponent(pathname)]) {
+      assert.ok(anchors.some(anchor => anchor.includes('href="' + href + '"')), href);
+    }
+  }
+  const guest = renderToStaticMarkup(React.createElement(MemberWorkspacePreview));
+  assert.match(guest, /class="om-member-lessons" href="\/tutorials"/);
+  assert.match(guest, /href="\/login\?redirect=%2Fportal%2Fgenx"/);
+  const member = renderToStaticMarkup(React.createElement(MemberWorkspacePreview, { member: true }));
+  assert.match(member, /class="om-member-lessons" href="\/portal\/tutorials"/);
+});

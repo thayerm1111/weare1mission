@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Globe, PlayCircle, Radio, UserRound } from "lucide-react";
 import { AppDock } from "@/components/om/AppDock";
 import "../om/os.css";
@@ -10,6 +11,7 @@ import "../om/os-themes.css";
 import "./guest-stream-nav.css";
 
 export function GuestStreamNav() {
+  const inTutorials = usePathname() === "/tutorials";
   return <header className="om-look-graphite guest-stream-header">
     <div className="om-app om-os guest-stream-nav">
       <div className="guest-stream-frame">
@@ -24,13 +26,13 @@ export function GuestStreamNav() {
               onClick={() => window.dispatchEvent(new Event("om-lang-toggle"))}>
               <Globe size={16} aria-hidden="true" />EN / ES
             </button>
-            <Link href="/login?redirect=%2Fstream" className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />Sign in</Link>
+            <Link href={inTutorials ? "/login?redirect=%2Ftutorials" : "/login?redirect=%2Fstream"} className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />Sign in</Link>
           </div>
         </div>
         <nav className="om-workspace-links" aria-label="Workspace sections">
           <Link href="/login?redirect=%2Fportal%2Ftrading" prefetch={false} title="Sign in to use the trading desk">Trading desk</Link>
-          <Link href="/login?redirect=%2Fportal%2Ftutorials" prefetch={false} title="Sign in to watch tutorials"><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
-          <Link href="/stream" prefetch={false} aria-current="page"><Radio size={16} aria-hidden="true" />Stream</Link>
+          <Link href="/tutorials" aria-current={inTutorials ? "page" : undefined}><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
+          <Link href="/stream" prefetch={false} aria-current={inTutorials ? undefined : "page"}><Radio size={16} aria-hidden="true" />Stream</Link>
         </nav>
       </div>
     </div>

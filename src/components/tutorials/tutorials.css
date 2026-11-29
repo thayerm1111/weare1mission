@@ -55,3 +55,17 @@
 .om-guide-inline .om-guide-video { max-height: 58dvh; }
 .om-guide-inline .om-guide-titlebar h2 { scroll-margin-block-start: 90px; }
 .om-guide-card[aria-pressed="true"] { border-color: var(--om-ai, #6052b3); box-shadow: 0 0 0 1px var(--om-ai, #6052b3); }
+
+.om-public-tutorials {
+  --om-text: #f3f2f7;
+  --om-text-2: #b6b5c2;
+  --om-edge-2: #393b46;
+  --om-surface: #171921;
+  --om-ai: #c7b3f4;
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  padding-top: clamp(18px, 3vw, 42px);
+}
+@media (max-width: 640px) {
+  .om-public-tutorials { width: calc(100% - 28px); }
+}

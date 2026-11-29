@@ -4,6 +4,7 @@ export const SPANISH_COPY: Record<string, string> = {
   "ONE MISSION": "ONE MISSION",
   "One Mission.": "One Mission.",
   "Stream": "Transmisión",
+  "Tutorials": "Tutoriales",
   "Watch the free stream": "Ver la transmisión gratis",
   "Member workspace": "Espacio de miembros",
   "Primary": "Navegación principal",

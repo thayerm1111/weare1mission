@@ -17,3 +17,7 @@
 .om-public-homepage { position: relative; min-height: 100vh; isolation: isolate; overflow-x: clip; }
 
 .om-public-homepage [id] { scroll-margin-top: 110px; }
+
+@media (min-width: 801px) and (max-width: 900px) {
+  .om-public-homepage .desktop-nav { gap: 12px; }
+}

@@ -11,7 +11,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 });
 
-function playback({ signedIn = true, membershipStatus = null } = {}) {
+function playback() {
   const issued = [];
   const storage = {
     async createSignedUrl(object, seconds) {
@@ -24,9 +24,7 @@ function playback({ signedIn = true, membershipStatus = null } = {}) {
     },
   };
   const dependencies = {
-    "@/lib/supabase/server": { createClient: () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "u" } : null } }) } }) },
     "@/lib/supabase/admin": { createAdminClient: () => ({ storage: { from: bucket => { assert.equal(bucket, "member-tutorials"); return storage; } } }) },
-    "@/lib/memberAccess": { memberAccessDenied: async () => membershipStatus ? new Response(null, { status: membershipStatus }) : null },
     "../../../../media/tool-guides/manifest.json": manifest,
   };
   const handlers = {};
@@ -38,7 +36,7 @@ function playback({ signedIn = true, membershipStatus = null } = {}) {
   return { issued, request };
 }
 
-test("all six tutorials and captions bypass public file serving while thumbnails stay visible", () => {
+test("all six videos and caption tracks use the media route and have public posters", () => {
   const names = Object.keys(manifest);
   assert.equal(names.filter(name => name.endsWith(".mp4")).length, 6);
   for (const name of names) {
@@ -48,30 +46,35 @@ test("all six tutorials and captions bypass public file serving while thumbnails
   }
 });
 
-test("sign-in and active member checks run before playback or subtitle bytes can be issued", async () => {
-  for (const name of Object.keys(manifest)) {
-    for (const [options, expected] of [[{ signedIn: false }, 401], [{ membershipStatus: 403 }, 403], [{ membershipStatus: 503 }, 503]]) {
-      const p = playback(options);
-      const response = await p.request(name);
-      assert.equal(response.status, expected);
-      assert.match(response.headers.get("Cache-Control"), /private, no-store/);
-      assert.equal(response.headers.get("Location"), null);
-      assert.deepEqual(p.issued, []);
+test("all published tutorials can be fetched and sought without a cookie or bearer token", async () => {
+  const p = playback();
+  for (const [name, digest] of Object.entries(manifest)) {
+    const object = digest + "/" + path.basename(name);
+    for (const method of ["GET", "HEAD"]) {
+      const response = await p.request(name, method);
+      if (name.endsWith(".mp4")) {
+        // The method-preserving redirect lets the native player send its original byte range to storage.
+        assert.equal(response.status, 307);
+        assert.equal(response.headers.get("location"), "https://storage.example/signed-playback");
+        assert.match(response.headers.get("cache-control"), /no-store/);
+        assert.deepEqual(p.issued.at(-1), { object, seconds: 900 });
+      } else {
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("content-type"), "text/vtt; charset=utf-8");
+        assert.equal(response.headers.get("content-length"), String("WEBVTT\n".length));
+        assert.equal(await response.text(), method === "HEAD" ? "" : "WEBVTT\n");
+        assert.deepEqual(p.issued.at(-1), { object });
+      }
     }
   }
 });
 
-test("signed MP4 redirects preserve GET/HEAD and captions are returned same-origin", async () => {
+test("public media requests cannot expose storage objects outside the release manifest", async () => {
   const p = playback();
-  const video = "tool-guides/atlas-v1.mp4";
-  for (const method of ["GET", "HEAD"]) {
-    const response = await p.request(video, method);
-    assert.equal(response.status, 307);
-    assert.equal(response.headers.get("location"), "https://storage.example/signed-playback");
-    assert.deepEqual(p.issued.at(-1), { object: manifest[video] + "/atlas-v1.mp4", seconds: 900 });
+  for (const name of ["tool-guides/unpublished.mp4", "internal/notes.vtt", "toString", "tool-guides/../welcome-v1.mp4"]) {
+    const response = await p.request(name);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get("location"), null);
   }
-  assert.equal(await (await p.request("welcome-v1.vtt")).text(), "WEBVTT\n");
-  assert.equal(await (await p.request("welcome-v1.vtt", "HEAD")).text(), "");
-  const unknown = await p.request("tool-guides/invented.mp4");
-  assert.equal(unknown.status, 404);
+  assert.deepEqual(p.issued, []);
 });

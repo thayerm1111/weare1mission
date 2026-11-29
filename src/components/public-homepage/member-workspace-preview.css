@@ -61,7 +61,6 @@
 .om-member-copy { display: grid; gap: .22rem; line-height: 1.4; }
 .om-member-copy strong { display: flex; gap: .5rem; align-items: center; font-size: 1.02rem; color: #f5f7ff; }
 .om-member-copy > span { font-size: .875rem; color: #b1bfd4; }
-.om-member-lock { color: #aebbd2; flex: none; margin-left: auto; }
 .om-member-tools > li { min-width: 0; }
 .om-tool-preview { min-width: 0; }
 .om-tool-preview summary { list-style: none; cursor: pointer; }

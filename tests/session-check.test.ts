@@ -58,6 +58,8 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     assert.equal(where(await go("/portal/floor")), "-> /login?redirect=%2Fportal%2Ffloor");
     assert.equal(where(await go("/")), "page");
     assert.equal(where(await go("/portal/stream")), "-> /stream");
+    assert.equal(where(await go("/portal/tutorials?ref=share")), "-> /tutorials?ref=share");
+    assert.equal(where(await go("/tutorials")), "page");
     assert.equal(where(await go("/stream")), "page");
     assert.deepEqual(asked, []);
     // Signed in: through.
@@ -67,6 +69,7 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     answer = () => json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
     assert.equal(where(await go("/portal/floor", sessionCookie())), "-> /login?redirect=%2Fportal%2Ffloor");
     assert.equal(where(await go("/portal/stream", sessionCookie())), "-> /stream");
+    assert.equal(where(await go("/portal/tutorials", sessionCookie())), "-> /tutorials");
     answer = () => json({ code: 403, error_code: "session_not_found", msg: "Session from session_id claim in JWT does not exist" }, 403);
     assert.equal(where(await go("/portal", sessionCookie())), "-> /login?redirect=%2Fportal");
     // A cookie that is not a session at all is not "could not tell".

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CirclePlay, X } from "lucide-react";
 import { WalkthroughPlayer } from "@/components/om/WalkthroughPlayer";
 import { guideOrder, guides, type GuideId } from "@/lib/training/guides";
+import "./tutorials.css";
 
 export function TutorialGallery() {
   const [active, setActive] = useState<GuideId | null>(null);
@@ -17,7 +18,11 @@ export function TutorialGallery() {
     else opener.current?.focus();
   }, [active]);
 
-  return <>
+  return <section className="om-tutorials" aria-labelledby="om-tutorials-title">
+    <header>
+      <h1 id="om-tutorials-title">Tutorials</h1>
+      <p>Choose a walkthrough or jump to a specific step during playback.</p>
+    </header>
     {active && <section id={playerId} className="om-guide-inline" aria-labelledby={titleId}
       data-portrait={active === "welcome" || undefined}>
       <div className="om-guide-titlebar">
@@ -50,5 +55,5 @@ export function TutorialGallery() {
         </li>;
       })}
     </ul>
-  </>;
+  </section>;
 }
