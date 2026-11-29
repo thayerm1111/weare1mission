@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "archiveSha256": "cdcacf45ad9bbd282dee26f8f9040957f13a21fdc4e775ac8a44770f1e9838ad",
+  "durationSeconds": 904.64,
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "assets": {
+    "init.mp4": {
+      "sha256": "581c9a78538247ef7ce7b72c4dabf3be91d0b6f2ad4376d13273c56ea7ebca4f",
+      "size": 1459,
+      "contentType": "video/mp4"
+    },
+    "segment000.m4s": {
+      "sha256": "910edfd8a36e001acd14588200d015d40c08ad92f23665ca80fb95887ba40a2c",
+      "size": 1642307,
+      "contentType": "video/mp4"
+    },
+    "segment001.m4s": {
+      "sha256": "b8d687bc7c9c375ac9770cdf5000daf4eb4ecb70af47314eaa0d2e1751fbcd12",
+      "size": 1681629,
+      "contentType": "video/mp4"
+    },
+    "segment002.m4s": {
+      "sha256": "c9cdfc0116a8b0a0d0e1a0a851a66d384b418a75eb74c04c4cf8a9f8f6274c7b",
+      "size": 1761497,
+      "contentType": "video/mp4"
+    },
+    "segment003.m4s": {
+      "sha256": "c76dfb8556218c49b15de29ed8bb949ee237c68086e5f0f856346c7d5d783061",
+      "size": 1647719,
+      "contentType": "video/mp4"
+    },
+    "segment004.m4s": {
+      "sha256": "9132e658faa1ca34e81747d85c1cec041c7df102f038d30ce78177a66bed5f71",
+      "size": 1554742,
+      "contentType": "video/mp4"
+    },
+    "segment005.m4s": {
+      "sha256": "dbcd02d266a8528b5c96cf4ceab2965f320acbca9e53225790a127c2dddffbf2",
+      "size": 1692862,
+      "contentType": "video/mp4"
+    },
+    "segment006.m4s": {
+      "sha256": "68b04f547cb481fe3be1bbdef52ff356bcfb53766ad5d1693268b83bb8244a10",
+      "size": 1690447,
+      "contentType": "video/mp4"
+    },
+    "segment007.m4s": {
+      "sha256": "3016538a39ffa79cd779f4ba12dc1bec8b502ae8fd7020e2d62faefe7976a767",
+      "size": 1752996,
+      "contentType": "video/mp4"
+    },
+    "segment008.m4s": {
+      "sha256": "d3828722bcf6cc12fe70be6a3927994109fb01515a9684b361c58e1b59347811",
+      "size": 1814305,
+      "contentType": "video/mp4"
+    },
+    "segment009.m4s": {
+      "sha256": "71334ae778b8e1f53202d390d7e53813cf085a9df44ba5a8aed4f35cfb02a9d3",
+      "size": 1577054,
+      "contentType": "video/mp4"
+    },
+    "segment010.m4s": {
+      "sha256": "5326b7abb72a7a220bdea2dbc05aceffb4c2e430fa9e463b8ff87112820fdc6e",
+      "size": 1615023,
+      "contentType": "video/mp4"
+    },
+    "segment011.m4s": {
+      "sha256": "e99a2dfb8f8ba13b388a43ca0ce47222e66e0de77d88050de72463cbdbd31cca",
+      "size": 1837000,
+      "contentType": "video/mp4"
+    },
+    "segment012.m4s": {
+      "sha256": "8c1203abe573af4fbc6f71d63c4557641901092e2b3239dea24b8e3e350ab86a",
+      "size": 1543192,
+      "contentType": "video/mp4"
+    },
+    "segment013.m4s": {
+      "sha256": "0735cd14a434498d2b735b40db04cb59ba1aa3938ef6108fc913cd3acb2224cc",
+      "size": 1753328,
+      "contentType": "video/mp4"
+    },
+    "segment014.m4s": {
+      "sha256": "00b577f9e95c11bc479eca1ea82d371f4bf1a046425cfa0c0156f9929f617b6d",
+      "size": 888988,
+      "contentType": "video/mp4"
+    },
+    "segment015.m4s": {
+      "sha256": "2e3915beab05ac12be26dd59a4245f9724042e955a5c289224bd62e00afaccc0",
+      "size": 2457278,
+      "contentType": "video/mp4"
+    },
+    "segment016.m4s": {
+      "sha256": "2df635b69232e97fa676001fb6dc22b577c53acd7770f79b3f886a55351363e8",
+      "size": 951115,
+      "contentType": "video/mp4"
+    },
+    "segment017.m4s": {
+      "sha256": "deacf05a1b26445cdd7988b0037c13f2777d42307749737789477ef884d42bdd",
+      "size": 1572597,
+      "contentType": "video/mp4"
+    },
+    "segment018.m4s": {
+      "sha256": "08cd72b4ad49c942edfc249f8017315f3b116707f07f55ab77ac5f4b80f7a394",
+      "size": 1373096,
+      "contentType": "video/mp4"
+    },
+    "segment019.m4s": {
+      "sha256": "6f4e06dd63a3a111a7d3097db625aecbdb4613145f31b45a66c41ea1f0a23fbf",
+      "size": 1704475,
+      "contentType": "video/mp4"
+    },
+    "segment020.m4s": {
+      "sha256": "5fdd99fbda2f0c57bc08474c1e8ae086fa6719f2d95afa46556dd41eec41ad35",
+      "size": 1403969,
+      "contentType": "video/mp4"
+    },
+    "segment021.m4s": {
+      "sha256": "4efd08d51a8487b2ea4ee129998eecc75bf5e4d997ae327773b3a54d78b35ea2",
+      "size": 1541775,
+      "contentType": "video/mp4"
+    },
+    "segment022.m4s": {
+      "sha256": "38fca6ee3304367ce10ebf03f9e784fb1b803047c0729d7c33118163f08fdb8a",
+      "size": 2310327,
+      "contentType": "video/mp4"
+    },
+    "segment023.m4s": {
+      "sha256": "7db01641d9afdcae31c9ad1b4fcba2e06ebb527259f599756d6adee0e4da598e",
+      "size": 1991766,
+      "contentType": "video/mp4"
+    },
+    "segment024.m4s": {
+      "sha256": "a47db291259b24faf7b083c68cdf2dc75d401742fe641b439e469e3b2eead994",
+      "size": 767704,
+      "contentType": "video/mp4"
+    },
+    "segment025.m4s": {
+      "sha256": "283aa64b364782ceaef65f9256df5b89fd960a5e838e8d6158ff188e05ac836b",
+      "size": 1854658,
+      "contentType": "video/mp4"
+    },
+    "segment026.m4s": {
+      "sha256": "2bb5608a8ff13b0a319ae32b8f4dc8ce9cd05b23747e56df768cb21dd257f905",
+      "size": 1782592,
+      "contentType": "video/mp4"
+    },
+    "segment027.m4s": {
+      "sha256": "c6eba69667f036444df8caffc77fc61f1fb71f52e7fb657bd459a31b329c898b",
+      "size": 1667857,
+      "contentType": "video/mp4"
+    },
+    "segment028.m4s": {
+      "sha256": "add6df424c3290357d657fe69647faae737d555c769f984ff614d052e2503aee",
+      "size": 1313522,
+      "contentType": "video/mp4"
+    },
+    "segment029.m4s": {
+      "sha256": "7d046994eb9abdfccb7b6f2a2cd7f081e26a123be8e5cddd5bf1271b0a004d37",
+      "size": 1338064,
+      "contentType": "video/mp4"
+    },
+    "segment030.m4s": {
+      "sha256": "b4375fb2257764af0c79bcc8da78003c02916e701866b3c810578ef4312c834f",
+      "size": 1518032,
+      "contentType": "video/mp4"
+    },
+    "segment031.m4s": {
+      "sha256": "95ad940b1338a8e73ba97afefa5e730481830d06fee09f67a63b9d0032ba2608",
+      "size": 835801,
+      "contentType": "video/mp4"
+    },
+    "segment032.m4s": {
+      "sha256": "153110f04c96a882e445645ce190c61a27d3a0a33c6ad0e5d01bd22a83f45a00",
+      "size": 535764,
+      "contentType": "video/mp4"
+    },
+    "segment033.m4s": {
+      "sha256": "30d48773265c13a26fca369e9abd545ae705a4fb4bef32e1e46f81e4a0f64d64",
+      "size": 2552206,
+      "contentType": "video/mp4"
+    },
+    "segment034.m4s": {
+      "sha256": "0c5130289bff58936ac6e9ca579b4099981b61612443b1eb092a4f2cef7da7b7",
+      "size": 2206150,
+      "contentType": "video/mp4"
+    },
+    "segment035.m4s": {
+      "sha256": "1f43afa223460f1907d8036df044f13689c8a8675dc9dd1fe4d5b8aeebd18489",
+      "size": 2139742,
+      "contentType": "video/mp4"
+    },
+    "segment036.m4s": {
+      "sha256": "eebf10a1851aa1ba57fef83882e5363be6309c2fab161272eb6024cf8fb77c9d",
+      "size": 1928785,
+      "contentType": "video/mp4"
+    },
+    "segment037.m4s": {
+      "sha256": "5dc8a12122af9a25f545281281319191b9ee92e8763965a7973735cb2fc77ab6",
+      "size": 860069,
+      "contentType": "video/mp4"
+    },
+    "segment038.m4s": {
+      "sha256": "f2d1954786b33d4a3cbbd78c866296af3717d7523bc6790af05406aea80dff33",
+      "size": 672546,
+      "contentType": "video/mp4"
+    },
+    "segment039.m4s": {
+      "sha256": "4c0cb1480a7aad68bef55923d4b8ce74cdac68a13b19fa203d92e214f7aad4b6",
+      "size": 3241682,
+      "contentType": "video/mp4"
+    },
+    "segment040.m4s": {
+      "sha256": "df89921298e7c5ba121784652ba7d168cafabbdeb38c7921ab840da40a1a633a",
+      "size": 1905492,
+      "contentType": "video/mp4"
+    },
+    "segment041.m4s": {
+      "sha256": "215af64b5fd545a6c329ee40e33e629fc5ae82f50a3b9119c985905da69b23fa",
+      "size": 1184847,
+      "contentType": "video/mp4"
+    },
+    "segment042.m4s": {
+      "sha256": "64c30e74760a1c70ec1f8a92916ea61b2ef3af9eebac32e49a210e3b7219b0d3",
+      "size": 2439939,
+      "contentType": "video/mp4"
+    },
+    "segment043.m4s": {
+      "sha256": "e47be21c725f9ff7af606686ed99e9a751d0aa413616cd056186dac0030feea4",
+      "size": 514220,
+      "contentType": "video/mp4"
+    },
+    "segment044.m4s": {
+      "sha256": "aa7f8f6b3418bd98397c3f69edce70f0df9586843075170c374fd0506e8b1bd7",
+      "size": 2585161,
+      "contentType": "video/mp4"
+    },
+    "segment045.m4s": {
+      "sha256": "60ffe3da322b60f150e91d2f0b5cc7bd6005a1494f6dc4f6dfb70bb7a25dba41",
+      "size": 1492344,
+      "contentType": "video/mp4"
+    },
+    "segment046.m4s": {
+      "sha256": "b96689516a8163637011e015252b7630460acc7140d9071c7d33cdf1f380a9de",
+      "size": 904284,
+      "contentType": "video/mp4"
+    },
+    "segment047.m4s": {
+      "sha256": "edd00754908e27aa47f29aec94cb979b98aa440bb44ec731b904470d77ddfded",
+      "size": 1739112,
+      "contentType": "video/mp4"
+    },
+    "segment048.m4s": {
+      "sha256": "3c63cbc3955f4362c8a1fd36447a60664ac63a4cc771789ef2af51cc30c594b2",
+      "size": 1422168,
+      "contentType": "video/mp4"
+    },
+    "segment049.m4s": {
+      "sha256": "e9c430e718d2f8e8f5497525c13c03ef6e1e4630180962978c00d9443e502454",
+      "size": 1865511,
+      "contentType": "video/mp4"
+    },
+    "segment050.m4s": {
+      "sha256": "22932865192f330ccb16370f41e4c4cf30e0b21e45bc85bdf3237683a85c423a",
+      "size": 383994,
+      "contentType": "video/mp4"
+    },
+    "segment051.m4s": {
+      "sha256": "7289400275e5ecc75ae380d6a1d4b9d711d2fa3f7226604a8655278d28e847bf",
+      "size": 1679207,
+      "contentType": "video/mp4"
+    },
+    "segment052.m4s": {
+      "sha256": "60877bd000b2e11123fd0aca3bb03aaaf908c7e5b509c73420a3f7a0c8bbe6c6",
+      "size": 1007136,
+      "contentType": "video/mp4"
+    },
+    "segment053.m4s": {
+      "sha256": "3df09ace08f308a64db7f8989157461ff148ecc1f676d96928e94e242dda58d1",
+      "size": 1043662,
+      "contentType": "video/mp4"
+    },
+    "segment054.m4s": {
+      "sha256": "56a3af70546140211f775069ef6925207a1831c6882cf5f24ff3600a3656ce68",
+      "size": 1293882,
+      "contentType": "video/mp4"
+    },
+    "segment055.m4s": {
+      "sha256": "c1db3234146c1953cd943538dce6d186242e27ee93c4609a7a1cda0b6d3e15f9",
+      "size": 2633279,
+      "contentType": "video/mp4"
+    },
+    "segment056.m4s": {
+      "sha256": "56bd6601c0227912b14644fd582b3565665d3d752966bd89c3b15f63aee06808",
+      "size": 1151300,
+      "contentType": "video/mp4"
+    },
+    "segment057.m4s": {
+      "sha256": "45004b2249bc14edd200b8aee790c6c121ba3175867a540bfef4ed43b5f782f5",
+      "size": 2421295,
+      "contentType": "video/mp4"
+    },
+    "segment058.m4s": {
+      "sha256": "49c9db7a2acf231fb0938384e23b35308a6bde43df237bdfde9f820eb997b3cd",
+      "size": 240780,
+      "contentType": "video/mp4"
+    },
+    "segment059.m4s": {
+      "sha256": "aab16b3c9607dd5afbce75b369276d60ed5422cb7fd6a65835940c86b5c1235e",
+      "size": 1079992,
+      "contentType": "video/mp4"
+    },
+    "segment060.m4s": {
+      "sha256": "e81a5b28fe708096baa483fe7edad890ea1f2571ff5cfad5d1f98e03339f32da",
+      "size": 2834217,
+      "contentType": "video/mp4"
+    },
+    "segment061.m4s": {
+      "sha256": "50c11b04e006adfdf74014888403d2d1c3d5f9b1da7b013f7122bb001be63790",
+      "size": 3209564,
+      "contentType": "video/mp4"
+    },
+    "segment062.m4s": {
+      "sha256": "1caefbf9b95ff7c7788878167db1c8cc40c73f90098f9683cedd7d9c5095f6c4",
+      "size": 788457,
+      "contentType": "video/mp4"
+    },
+    "segment063.m4s": {
+      "sha256": "6533550ca08967acd5833cf59ab41732caae555ae601d15cfaf68ae1710d0598",
+      "size": 1931312,
+      "contentType": "video/mp4"
+    },
+    "segment064.m4s": {
+      "sha256": "901bae667157744cbd9e75755beece31665a8a3493b70b17b81461ab60c0de6a",
+      "size": 2229311,
+      "contentType": "video/mp4"
+    },
+    "segment065.m4s": {
+      "sha256": "2152bca7f485cba6c0db89773853fc3f17ae3bac77004a6a9a79a788ee597976",
+      "size": 2002917,
+      "contentType": "video/mp4"
+    },
+    "segment066.m4s": {
+      "sha256": "6639e18eb2317dfd1a86f00326f0c4c3b4258e8b47986d19024f94a94a3b92ed",
+      "size": 3381661,
+      "contentType": "video/mp4"
+    },
+    "segment067.m4s": {
+      "sha256": "b0c53fa5b79bd74aaee27c32c7abe81cd6eb198044b7fb78979e8451bf73462c",
+      "size": 879514,
+      "contentType": "video/mp4"
+    },
+    "segment068.m4s": {
+      "sha256": "4d9688b2bbd84ef21e7720344ed3ccdccb5224c0fe8dcb0e47602d0e1663632d",
+      "size": 2735713,
+      "contentType": "video/mp4"
+    },
+    "segment069.m4s": {
+      "sha256": "e09556b1494b964c8567b09bc3b58a0a97e9180f5e3cbf396e738f695226c345",
+      "size": 1058204,
+      "contentType": "video/mp4"
+    },
+    "segment070.m4s": {
+      "sha256": "5db35c629f3d95d9a7692f876d18d362b55108fce77c775ef9a03a3535d573bf",
+      "size": 800244,
+      "contentType": "video/mp4"
+    },
+    "segment071.m4s": {
+      "sha256": "0a683438b6e94485507dad60036152c8a91ab7f64e974e6bea31102b01a845d2",
+      "size": 2259930,
+      "contentType": "video/mp4"
+    },
+    "segment072.m4s": {
+      "sha256": "f7c6965f8ff0c2672be0711e3fd90c812ec4e033e32e6c3f941d43371f275f62",
+      "size": 1027379,
+      "contentType": "video/mp4"
+    },
+    "segment073.m4s": {
+      "sha256": "2d08e9b7844222180e1e755fe4aa7b52f8ae0f05a0ec038a831ceadaa75cc1e3",
+      "size": 1005637,
+      "contentType": "video/mp4"
+    },
+    "segment074.m4s": {
+      "sha256": "a9a4aaf0834df9123ac38232c05c2575e4afd134fcd69ae8010a0d67888675e1",
+      "size": 3449481,
+      "contentType": "video/mp4"
+    },
+    "segment075.m4s": {
+      "sha256": "e63697acf5cac6505743b998fc5c6864ee3564690eab8aaaf47bc07b07e87065",
+      "size": 806734,
+      "contentType": "video/mp4"
+    },
+    "segment076.m4s": {
+      "sha256": "670eaceb73bdb4d12f6c8a49c9dda469b4666cef0d60df429db38bd9e29b086a",
+      "size": 1593745,
+      "contentType": "video/mp4"
+    },
+    "segment077.m4s": {
+      "sha256": "9504444df287aa2d839dbfa93a723543c7f8b7b87ab65a2b901918c05cc2f236",
+      "size": 1461511,
+      "contentType": "video/mp4"
+    },
+    "segment078.m4s": {
+      "sha256": "8819467376d06b930c971688d9590c9ae0cab6c9194d9fd14a52f66957f81f4e",
+      "size": 520480,
+      "contentType": "video/mp4"
+    },
+    "segment079.m4s": {
+      "sha256": "614146eee1734640c08a9e30d6a0a39e58ea9485d48157dd045c6323d495b19e",
+      "size": 2498730,
+      "contentType": "video/mp4"
+    },
+    "segment080.m4s": {
+      "sha256": "7224d425df1f960fd2b869a1c2c3d44d5bda3292067ac033c71cc49049ff33c2",
+      "size": 1816752,
+      "contentType": "video/mp4"
+    },
+    "segment081.m4s": {
+      "sha256": "b087490b08cc9244d8f7d18b87b05fb6fb756ecfee5cc1ce54683ac73ac47932",
+      "size": 3063480,
+      "contentType": "video/mp4"
+    },
+    "segment082.m4s": {
+      "sha256": "e5562a771d189527d165fe55823989b741816840d230e65324b99e031ab4812f",
+      "size": 1759220,
+      "contentType": "video/mp4"
+    },
+    "segment083.m4s": {
+      "sha256": "c86aa85d90740daf2733eb14c9b7841b81207a528f8a8b06b6980ffce9019b7c",
+      "size": 861196,
+      "contentType": "video/mp4"
+    },
+    "segment084.m4s": {
+      "sha256": "384da134d878f6557127dd092b286fa3a314286f7d994361558b38ef7cf20eb4",
+      "size": 1545337,
+      "contentType": "video/mp4"
+    },
+    "segment085.m4s": {
+      "sha256": "07ce4b88a10a41ad79796fd219c4100548362fa4364ee40d52bdb33b4da0594a",
+      "size": 968116,
+      "contentType": "video/mp4"
+    },
+    "segment086.m4s": {
+      "sha256": "ebac5595d60d884406c8a8cb629f6677b8eac7a1566ac6c8499d84db8ac8a1ef",
+      "size": 1184382,
+      "contentType": "video/mp4"
+    },
+    "segment087.m4s": {
+      "sha256": "e13e26707fea76038c09ae637fed3a0722596309215268b19e2e968e33604e23",
+      "size": 1811198,
+      "contentType": "video/mp4"
+    },
+    "segment088.m4s": {
+      "sha256": "ca700da8f1d6c921f386ec331ae6cfe9eea359565421bba5be2b84e856d754b1",
+      "size": 1980875,
+      "contentType": "video/mp4"
+    },
+    "segment089.m4s": {
+      "sha256": "46d3793a57d7acbbf307f5cafca4c61dec610bdbe5fd63b28c3bccf62a87b9fe",
+      "size": 1061014,
+      "contentType": "video/mp4"
+    },
+    "segment090.m4s": {
+      "sha256": "beeb9ab374c546366e4214054c8d1d55d584a3b47e7daaaea31c22c98983cc64",
+      "size": 240178,
+      "contentType": "video/mp4"
+    }
+  }
+}
