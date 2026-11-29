@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { syncSubscription, grantSuiteMonth, subscriptionIdOfInvoice } from "@/lib/subscriptionSync";
 import { planById, VOICE_PRODUCT_TAG } from "@/lib/voicePlan";
 import { handleNitrousStripeEvent } from "@/lib/nitrous/addon";
+import { AUTOREFILL_CONSENT_VERSION, completeRefillCardSetup } from "@/lib/autorefill/cardSetup";
+import { settleAutoRefillPayment } from "@/lib/autorefill/billing";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -71,28 +73,6 @@ async function grantVoiceTopup(admin: Admin, userId: string, sessionId: string, 
   if (error && (error as { code?: string }).code !== "23505") throw new Error(error.message);
 }
 
-/** Save a card on file for auto-refill: record the customer + payment method (with
- *  brand/last4), attach it to the customer and make it the default so the auto-refill
- *  cron can charge it off-session. `enable` flips auto-refill on (used for explicit
- *  card-setup; a plain top-up saves the card but leaves the toggle where it was). */
-async function saveAutorefillCard(admin: Admin, stripe: Stripe, userId: string, customerId: string | null, paymentMethodId: string, enable: boolean) {
-  let brand: string | null = null, last4: string | null = null;
-  try {
-    const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
-    brand = pm.card?.brand ?? null; last4 = pm.card?.last4 ?? null;
-    if (customerId) {
-      try { await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId }); } catch { /* already attached */ }
-      try { await stripe.customers.update(customerId, { invoice_settings: { default_payment_method: paymentMethodId } }); } catch { /* best-effort */ }
-    }
-  } catch { /* keep whatever we have */ }
-  const patch: Record<string, unknown> = {
-    user_id: userId, stripe_customer_id: customerId, stripe_payment_method_id: paymentMethodId,
-    card_brand: brand, card_last4: last4, status: "active", last_error: null, updated_at: new Date().toISOString(),
-  };
-  if (enable) patch.enabled = true;
-  await admin.from("user_autorefill").upsert(patch, { onConflict: "user_id" });
-}
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -119,6 +99,22 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "bad_signature";
     return json({ error: "invalid_signature", detail: msg.slice(0, 120) }, 400);
+  }
+
+  // A settled refill must deliver its credits even if the initiating request lost
+  // its connection. The shared settlement function validates the persisted attempt
+  // and grants once; unrelated/legacy PaymentIntents cannot mint credits here.
+  if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.processing"
+    || event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
+    const payment = event.data.object as Stripe.PaymentIntent;
+    if (payment.metadata?.kind === "autorefill" && payment.metadata?.autorefill_attempt_id) {
+      const admin = createAdminClient();
+      if (!admin) return json({ error: "billing_unavailable" }, 503);
+      try {
+        await settleAutoRefillPayment(admin, stripe, payment.id);
+        return json({ received: true }, 200);
+      } catch { return json({ error: "refill_reconciliation_failed" }, 500); }
+    }
   }
 
   // Nitrous is an independent add-on. Route it before every Suite/Pass/voice branch so a
@@ -181,17 +177,19 @@ export async function POST(req: NextRequest) {
       return json({ received: true }, 200);
     }
 
-    // Auto-refill card SETUP (no charge) → save the card + turn auto-refill on.
-    if (session.mode === "setup" && session.setup_intent && userId) {
+    // Only a verified, explicitly authorized, current setup session can enable
+    // auto-refill. A plain credit purchase never replaces or enables its card.
+    if (session.mode === "setup" && session.metadata?.kind === "autorefill_setup") {
+      // Old sessions are considered only by the reviewed historical-recovery flow;
+      // they have no pending-session marker that can protect a later opt-out.
+      if (session.metadata.autorefill_consent !== AUTOREFILL_CONSENT_VERSION) {
+        return json({ received: true, ignored: "legacy_setup_requires_reconciliation" }, 200);
+      }
       const admin = createAdminClient();
-      if (!admin) return json({ error: "no_admin_client" }, 200);
-      const siId = typeof session.setup_intent === "string" ? session.setup_intent : session.setup_intent.id;
+      if (!admin) return json({ error: "billing_unavailable" }, 503);
       try {
-        const si = await stripe.setupIntents.retrieve(siId);
-        const pm = typeof si.payment_method === "string" ? si.payment_method : si.payment_method?.id ?? null;
-        const cust = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
-        if (pm) await saveAutorefillCard(admin, stripe, userId, cust, pm, true);
-      } catch { /* card save best-effort; the member can retry setup */ }
+        await completeRefillCardSetup(admin, stripe, session);
+      } catch { return json({ error: "card_setup_failed" }, 500); }
       return json({ received: true }, 200);
     }
 
@@ -227,20 +225,9 @@ export async function POST(req: NextRequest) {
       // Stamp the claim credited: a claimed-but-uncredited row (a crash between claim and
       // grant) is then visible for reconciliation instead of silently double-granting.
       await admin.from("stripe_fulfillments").update({ credited_at: new Date().toISOString() }).eq("session_id", session.id);
-      // If this purchase saved a card (setup_future_usage), keep it on file AND turn
-      // auto-refill on (owner directive 09-01: a saved card means auto-refill is live —
-      // every member with a card on file had bought a top-up yet still had the toggle
-      // off, so their FLOW would have paused when credits ran out anyway). The credits
-      // page keeps the toggle front and center to switch it off.
-      try {
-        if (session.payment_intent) {
-          const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent.id;
-          const pi = await stripe.paymentIntents.retrieve(piId);
-          const pm = typeof pi.payment_method === "string" ? pi.payment_method : pi.payment_method?.id ?? null;
-          const cust = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
-          if (pm) await saveAutorefillCard(admin, stripe, userId, cust, pm, true);
-        }
-      } catch { /* card capture best-effort */ }
+      // Buying credits is a one-time purchase. It does not opt the member into
+      // automatic charges, overwrite their saved refill card, or resume a pause.
+
     }
   }
 
