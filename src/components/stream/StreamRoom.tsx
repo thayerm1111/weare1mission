@@ -49,7 +49,9 @@ function LivePlayer({ url, muted }: { url: string; muted: boolean }) {
   }, [url, retry]);
 
   return <>
-    <video ref={video} autoPlay muted={muted} controls playsInline aria-label="Live broadcast" onPlaying={() => setNeedsTap(false)} />
+    <video ref={video} autoPlay muted={muted} controls playsInline aria-label="Live broadcast" onPlaying={() => setNeedsTap(false)} onPlay={() => {
+      document.querySelectorAll<HTMLVideoElement>("video[data-mission-overview-video]").forEach(overview => overview.pause());
+    }} />
     {needsTap && !error && <div className="stream-overlay stream-play-prompt"><button type="button" onClick={() => {
       void video.current?.play().catch(() => setError(true));
     }}><Play size={18} />Watch live</button></div>}

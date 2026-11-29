@@ -24,6 +24,7 @@ function playback() {
     },
   };
   const dependencies = {
+    "@/lib/mission/media": { serveMissionOverview: () => { throw new Error("Tutorial requests must keep their existing media handler."); } },
     "@/lib/supabase/admin": { createAdminClient: () => ({ storage: { from: bucket => { assert.equal(bucket, "member-tutorials"); return storage; } } }) },
     "../../../../media/tool-guides/manifest.json": manifest,
   };

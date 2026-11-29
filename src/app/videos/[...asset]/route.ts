@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { serveMissionOverview } from "@/lib/mission/media";
 import assets from "../../../../media/tool-guides/manifest.json";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ const bucket = "member-tutorials";
 type Context = { params: { asset: string[] } };
 
 async function serve(request: Request, { params }: Context): Promise<Response> {
+  if (params.asset[0] === "one-mission") return serveMissionOverview(request, params.asset.slice(1));
   // The release manifest is the complete public catalog for this private storage bucket.
   const path = params.asset.join("/");
   if (!Object.hasOwn(assets, path)) return new Response(null, { status: 404, headers });

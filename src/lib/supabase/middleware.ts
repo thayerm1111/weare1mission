@@ -71,7 +71,7 @@ export async function updateSession(
 
   const path = request.nextUrl.pathname;
   const signedOutDestination = () => {
-    if (path === "/portal/tutorials" || path === "/portal/stream") {
+    if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/one-mission") {
       const publicUrl = request.nextUrl.clone();
       publicUrl.pathname = path.slice("/portal".length);
       return NextResponse.redirect(publicUrl);
