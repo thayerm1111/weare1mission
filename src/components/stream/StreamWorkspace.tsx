@@ -8,7 +8,6 @@ export function StreamWorkspace({ member, host }: { member: boolean; host: boole
     <div className="stream-content">
       <div className="stream-heading">
         <h1>One Mission <span>Live</span></h1>
-        <p>Watch the trading desk live with Matthew Thayer.</p>
       </div>
       <StreamRoom relay={relayOrigin()} host={host} />
     </div>
