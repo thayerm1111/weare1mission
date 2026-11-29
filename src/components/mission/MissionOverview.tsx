@@ -43,20 +43,23 @@ export function MissionOverview({ member = false, compact = false }: Props) {
     setError(false);
     setNeedsPlay(false);
     el.addEventListener("canplay", play, { once: true });
-    if (el.canPlayType("application/vnd.apple.mpegurl")) {
-      el.addEventListener("error", failed);
-      el.src = MISSION_OVERVIEW.source;
-    } else {
-      import("hls.js").then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (!Hls.isSupported()) { failed(); return; }
+    import("hls.js").then(({ default: Hls }) => {
+      if (cancelled) return;
+      if (Hls.isSupported()) {
         const hls = new Hls({ backBufferLength: 30, maxBufferLength: 30 });
         release = () => hls.destroy();
         hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) failed(); });
         hls.loadSource(MISSION_OVERVIEW.source);
         hls.attachMedia(el);
-      }).catch(failed);
-    }
+      } else if (el.canPlayType("application/vnd.apple.mpegurl")) {
+        el.addEventListener("error", failed);
+        el.src = MISSION_OVERVIEW.source;
+        // The deliberate play click must start native loading; preload="none"
+        // cannot reach canplay on its own.
+        el.load();
+        play();
+      } else failed();
+    }).catch(failed);
     return () => {
       cancelled = true;
       el.removeEventListener("canplay", play);
@@ -108,7 +111,7 @@ export function MissionOverview({ member = false, compact = false }: Props) {
 
     <div className="mission-overview-feature">
       <div className="mission-overview-player">
-        <video ref={video} poster={MISSION_OVERVIEW.poster} preload="none" controls={started} playsInline
+        <video ref={video} poster={MISSION_OVERVIEW.poster} preload={started ? "auto" : "none"} controls={started} playsInline
           aria-label="One Mission overview with Matthew Thayer" data-mission-overview-video
           onPlay={pauseBroadcast} />
         {!started && <button type="button" className="mission-overview-cover" onClick={() => setStarted(true)} aria-label="Play the One Mission overview, 15 minutes 5 seconds">
