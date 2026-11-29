@@ -89,8 +89,6 @@
     padding-top: 14px;
     padding-bottom: calc(var(--om-mobile-nav-height) + 24px);
   }
-  /* Phone navigation replaces the desktop launch tiles, keeping the first screen useful. */
-  .om-os .om-os-dock, .om-os .om-os-dock-skeleton { display: none; }
   .om-os .om-tabbar,
   .om-os.om-os-atlas .om-tabbar,
   .om-standalone .om-os .om-tabbar {
@@ -200,4 +198,14 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .om-os .om-tab, .om-os .om-tab-symbol { transition: none; }
+}
+
+
+/* Only the launcher uses OS styling in the classic admin workspace. */
+.om-app.om-os.om-classic-media-dock {
+  min-height: 0;
+  height: var(--om-dock-clearance);
+  overflow: visible;
+  background: transparent;
+  z-index: 40;
 }

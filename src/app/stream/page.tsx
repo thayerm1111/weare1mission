@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { MemberWorkspacePreview } from "@/components/public-homepage/MemberWorkspacePreview";
-import { StreamRoom } from "@/components/stream/StreamRoom";
-import { relayOrigin, streamVisitor } from "./server";
-import "./stream.css";
+import { redirect } from "next/navigation";
+import { GuestStreamNav, GuestStreamDock } from "@/components/stream/GuestStreamNav";
+import { StreamWorkspace } from "@/components/stream/StreamWorkspace";
+import { streamVisitor } from "./server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -13,21 +12,13 @@ export const metadata: Metadata = {
 };
 
 export default async function StreamPage() {
-  const { member, hostId } = await streamVisitor();
+  const { member } = await streamVisitor();
+  if (member) redirect("/portal/stream");
   return (
     <div className="om-stream">
-      <header className="stream-nav"><nav aria-label="Stream navigation">
-        <Link href="/" className="stream-wordmark"><img src="/images/homepage/favicon.svg" width="30" height="30" alt="" />ONE MISSION</Link>
-        <Link className="stream-back" href={member ? "/portal/trading" : "/login?redirect=%2Fstream"}>{member ? "Open OM OS" : "Member sign in"}</Link>
-      </nav></header>
-      <div className="stream-content">
-        <div className="stream-heading">
-          <h1>One Mission <span>Live</span></h1>
-          <p>Watch the trading desk live with Matthew Thayer.</p>
-        </div>
-        <StreamRoom relay={relayOrigin()} host={Boolean(hostId)} />
-      </div>
-      <MemberWorkspacePreview member={member} />
+      <GuestStreamNav />
+      <StreamWorkspace member={false} host={false} />
+      <GuestStreamDock />
     </div>
   );
 }

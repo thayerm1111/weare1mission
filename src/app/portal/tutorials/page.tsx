@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
+import { TutorialGallery } from "./TutorialGallery";
 import { PortalNotConfigured } from "@/components/portal/PortalNotConfigured";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { guideOrder } from "@/lib/training/guides";
 import "./tutorials.css";
 
 export const metadata: Metadata = { title: "Tutorials | One Mission" };
@@ -15,9 +14,7 @@ export default function TutorialsPage() {
         <h1 id="om-tutorials-title">Tutorials</h1>
         <p>Choose a walkthrough or jump to a specific step during playback.</p>
       </header>
-      <ul className="om-guide-grid">
-        {guideOrder.map(id => <li key={id}><ToolWalkthrough tool={id} card /></li>)}
-      </ul>
+      <TutorialGallery />
     </section>
   );
 }

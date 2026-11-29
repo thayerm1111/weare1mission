@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, BookOpen, ChartCandlestick, ChevronDown, Gauge, Layers3, Link2, LockKeyhole, Orbit, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { NAV } from "@/lib/floor/nav";
 import { guides } from "@/lib/training/guides";
 import { ProductPreview } from "./HomepagePreviews";
@@ -31,14 +32,14 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
         </div>
         {!member && <a className="om-member-join" href="/signup">Get member access</a>}
       </div>
-      <a className="om-member-lessons" href={memberLink("/portal/tutorials")}>
+      <Link className="om-member-lessons" href={memberLink("/portal/tutorials")}>
         <img src={guides.atlas.poster} width="220" height="124" loading="lazy" alt="" />
         <span className="om-member-copy">
           <strong><BookOpen size={18} aria-hidden="true" /> Tutorial videos</strong>
           <span>Getting started, Atlas, GenX, Strata, OM AI Plays and Nitrous</span>
         </span>
         {!member && <LockKeyhole aria-label="Members only" size={17} className="om-member-lock" />}
-      </a>
+      </Link>
       <ul className="om-member-tools" aria-label="OM OS trading tools">
         {NAV.map(({ key, href }) => {
           if (!isPreviewTool(key)) return null;
@@ -47,7 +48,9 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
             <Icon size={23} aria-hidden="true" className="om-member-icon" />
             <span className="om-member-copy"><strong>{name}</strong><span>{description}</span></span>
           </>;
-          if (member) return <li key={key}><a className="om-member-tool" href={href}>{heading}</a></li>;
+          if (member) return <li key={key}>{key === "atlas"
+            ? <a className="om-member-tool" href={href}>{heading}</a>
+            : <Link className="om-member-tool" href={href}>{heading}</Link>}</li>;
           const sample = key === "pulse" || key === "flow";
           return <li key={key}>
             <details className="om-tool-preview">

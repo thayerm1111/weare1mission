@@ -144,7 +144,8 @@ test("the Command Center says what each section is for; the replay is named as o
 
 test("the single OM OS dock exposes eight real apps, marks the active destination, and respects reduced motion", () => {
   const shell = read("src/components/om/AppShell.tsx");
-  const apps = shell.slice(shell.indexOf("const APPS = ["), shell.indexOf("function AppDock()"));
+  const dock = read("src/components/om/AppDock.tsx");
+  const apps = dock.slice(dock.indexOf("const APPS = ["), dock.indexOf("export function AppDock("));
   const destinations = [...apps.matchAll(/\{ key: "([^"]+)" as const,[^}]*?href: "([^"]+)", hard: (true|false) \}/g)];
   assert.deepEqual(destinations.map((item) => item[1]), ["floor", "atlas", "genx", "strata", "plays", "pulse", "flow", "nitrous"]);
   for (const [, key, href, hard] of destinations) {
@@ -153,11 +154,10 @@ test("the single OM OS dock exposes eight real apps, marks the active destinatio
     assert.equal(href, target.href, `${key} shares the mobile navigation's destination`);
     assert.equal(hard === "true", target.hard === true, `${key} retains its established navigation behavior`);
   }
-  const dock = shell.slice(shell.indexOf("function AppDock()"), shell.indexOf("export function AppShell("));
   assert.match(dock, /<nav className="om-os-dock" aria-label="One Mission apps" onPointerDown=/);
   assert.match(dock, /activeKey\(path, view\)/);
   assert.match(dock, /"aria-current": here === app\.key \? "page" as const : undefined/);
-  assert.equal((dock.match(/href=\{app\.href\} \{\.\.\.props\}/g) ?? []).length, 2, "full-page and client links share the same accessible active-state props");
+  assert.equal((dock.match(/href=\{href\} \{\.\.\.props\}/g) ?? []).length, 2, "full-page and client links share the same accessible active-state props");
   assert.match(dock, /<span className="om-os-app-title">[^\n]*\{app\.dockLabel\}/, "the icons keep visible text labels");
   const frame = shell.slice(shell.indexOf("export function AppShell("));
   const provider = frame.indexOf("<FlowAccountProvider configured={configured}>"), account = frame.indexOf("<AccountPlacement />"), tools = frame.indexOf("<AppDock />"), children = frame.indexOf("{children}"), end = frame.indexOf("</FlowAccountProvider>");

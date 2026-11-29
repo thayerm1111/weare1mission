@@ -98,3 +98,29 @@ test("the layout, metadata, landing page, Floor, GENX and gold desk use the same
     assert.match(source, /recoverApp && <script dangerouslySetInnerHTML=\{\{ __html: APP_SHELL_RECOVERY_SCRIPT \}\}/);
   }
 });
+
+test("classic media pages share the member dock and keep other classic pages unchanged", t => {
+  const React = require("react");
+  const previousReact = global.React;
+  global.React = React; // tsx preserves this repository's classic JSX transform in Node tests.
+  t.after(() => { if (previousReact) global.React = previousReact; else delete global.React; });
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { PathnameContext, SearchParamsContext } = require("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const { ClassicMediaDock } = require("../src/components/portal/PortalNav.tsx");
+  const render = pathname => renderToStaticMarkup(
+    React.createElement(AppRouterContext.Provider, { value: {} },
+      React.createElement(PathnameContext.Provider, { value: pathname },
+        React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams() },
+          React.createElement(ClassicMediaDock)))),
+  );
+  for (const pathname of ["/portal/tutorials", "/portal/stream"]) {
+    const markup = render(pathname);
+    assert.equal((markup.match(/aria-label="One Mission apps"/g) || []).length, 1);
+    assert.match(markup, /href="\/portal\/genx"/);
+    assert.doesNotMatch(markup, /href="\/login/);
+  }
+  assert.equal(render("/portal/admin"), "");
+  const mobile = fs.readFileSync(path.resolve(__dirname, "../src/components/om/os-mobile.css"), "utf8");
+  assert.doesNotMatch(mobile, /\.om-os-dock\s*[,\{][^}]*display:\s*none/);
+});

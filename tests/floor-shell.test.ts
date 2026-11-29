@@ -32,7 +32,8 @@ test('the eight trading destinations use the OM OS name and keep community pages
 
 test('desktop and phone share one dock with all eight canonical destinations', () => {
   const shell = read('src/components/om/AppShell.tsx');
-  const apps = shell.slice(shell.indexOf('const APPS = ['), shell.indexOf('function AppDock()'));
+  const dock = read('src/components/om/AppDock.tsx');
+  const apps = dock.slice(dock.indexOf('const APPS = ['), dock.indexOf('export function AppDock('));
   const destinations = [...apps.matchAll(/key: "([^"]+)" as const,[^}]*?dockLabel: "([^"]+)", href: "([^"]+)"/g)];
   assert.deepEqual(destinations.map((item) => item[1]), ['floor', 'atlas', 'genx', 'strata', 'plays', 'pulse', 'flow', 'nitrous']);
   assert.deepEqual(destinations.map((item) => item[2]), ['OM OS', 'Atlas', 'GENX', 'STRATA', 'OM AI Plays', 'Pulse', 'FLOW', 'Nitrous']);
@@ -52,7 +53,7 @@ test('the Atlas dock destination opens the gold desk while Ask Atlas remains an 
   assert.equal(NAV.find((n) => n.key === 'atlas')!.hard, true);
   assert.equal(NAV.filter((n) => n.hard).length, 1);
   const shell = read('src/components/om/AppShell.tsx');
-  assert.match(shell, /app\.hard\s*\?\s*<a key=\{app\.key\} href=\{app\.href\}/);
+  assert.match(read('src/components/om/AppDock.tsx'), /app\.hard\s*\?\s*<a key=\{app\.key\} href=\{href\}/);
   assert.equal(APP_TABS.find((n) => n.key === 'atlas')!.href, '/command-center');
   assert.equal(APP_TABS.find((n) => n.key === 'atlas')!.hard, true);
   assert.doesNotMatch(shell, /if \(n\.key === "atlas"\) return <button/);

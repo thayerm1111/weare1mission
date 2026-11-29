@@ -1,12 +1,6 @@
 .om-stream{min-height:100vh;background:#090c13;color:#f2f5fb;font-family:Inter,system-ui,sans-serif}
-.stream-nav{border-bottom:1px solid #ffffff17;background:#0b0e15}
-.stream-nav nav,.stream-content{width:min(1080px,calc(100% - 40px));margin:auto}
-.stream-nav nav,.stream-heading,.studio-head,.stream-caption{display:flex;align-items:center;justify-content:space-between}
-.stream-nav nav{min-height:70px;gap:14px}
-.stream-wordmark,.stream-back{display:inline-flex;align-items:center;text-decoration:none}
-.stream-wordmark{gap:9px;color:#fff;font-size:.91rem;font-weight:750;letter-spacing:.1em}
-.stream-back{border:1px solid #ffffff36;border-radius:100px;padding:.65rem 1rem;font-weight:550;font-size:.875rem;color:#edf3ff}
-.stream-back:hover{background:#ffffff13}
+.stream-content{width:min(1080px,calc(100% - 40px));margin:auto}
+.stream-heading,.studio-head,.stream-caption{display:flex;align-items:center;justify-content:space-between}
 .stream-heading{padding:clamp(30px,6vw,74px) 0 24px;gap:18px;align-items:flex-end}
 .stream-heading h1{font-size:clamp(2.3rem,6vw,4.9rem);font-weight:600;letter-spacing:-.075em;line-height:1.06;margin:0}
 .stream-heading h1 span{color:#a6bcff}
@@ -46,4 +40,21 @@
 .stream-studio .studio-feedback{margin-top:12px;font-size:.91rem;color:#d5dff2}
 .stream-studio .studio-feedback:empty{display:none}
 .om-stream :focus-visible{outline:3px solid #adbeff;outline-offset:4px}
-@media(max-width:650px){.stream-nav nav,.stream-content{width:calc(100% - 28px)}.stream-nav nav{min-height:60px}.stream-heading{display:block;padding-bottom:16px}.stream-heading p{max-width:none;margin-top:8px}.stream-stage{border-radius:13px}.stream-standby svg{width:24px;height:24px;margin-bottom:8px}.stream-back{padding:8px 12px}}
+@media(max-width:650px){.stream-content{width:calc(100% - 28px)}.stream-heading{display:block;padding-bottom:16px}.stream-heading p{max-width:none;margin-top:8px}.stream-stage{border-radius:13px}.stream-standby svg{width:24px;height:24px;margin-bottom:8px}}
+
+.om-stream--member {
+  min-height: 0;
+  background: transparent;
+  font-family: inherit;
+}
+.om-stream--member .stream-content:has(.stream-watch-grid) { width: 100%; }
+.om-stream--member .stream-heading {
+  padding: clamp(12px, 2vw, 28px) 0 24px;
+  color: var(--om-text, #222532);
+}
+.om-stream--member .stream-heading h1 { font-size: clamp(30px, 4vw, 48px); letter-spacing: -.055em; }
+.om-stream--member .stream-heading h1 span { color: var(--om-ai, #2365c0); }
+.om-stream--member .stream-heading p,
+.om-stream--member .stream-caption,
+.om-stream--member .stream-caption span:first-child { color: var(--om-text-2, #4c5263); }
+.om-stream--member .om-member-preview { max-width: none; width: 100%; }

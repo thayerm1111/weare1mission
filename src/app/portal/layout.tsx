@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/om/AppShell";
 import { APP_SHELL_RECOVERY_SCRIPT, CLASSIC_SHELL, SHELL_COOKIE, SHELL_CSS, SHELL_SCRIPT, wantsNextShell } from "@/lib/floor/nav";
 import { APP_INSTALL_SCRIPT, APP_MANIFEST, APP_NAME, APP_THEME } from "@/lib/floor/app";
-import { PortalNav } from "@/components/portal/PortalNav";
+import { ClassicMediaDock, PortalNav } from "@/components/portal/PortalNav";
 import { SignOutButton } from "@/components/portal/SignOutButton";
 import { NotificationsBell } from "@/components/portal/NotificationsBell";
 import { ThemeToggle } from "@/components/portal/ThemeToggle";
@@ -150,6 +150,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </>
         )}
       </div>
+      {isAdmin && <Suspense fallback={null}><ClassicMediaDock /></Suspense>}
       {profile && !needsApproval && <LowBalanceFlyer />}
       {profile && !needsApproval && <AtlasAnnouncement />}
       {/*

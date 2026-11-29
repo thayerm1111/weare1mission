@@ -16,7 +16,7 @@ test("One Mission exposes new tools to ordinary active members, without an admin
   assert.match(portal,/profile\.status !== "active"/);
   assert.match(portal,/wantsNextShell/);
   const tools = file("src/components/om/ToolsHome.tsx");
-  const dock = file("src/components/om/AppShell.tsx");
+  const dock = file("src/components/om/AppDock.tsx");
   assert.match(tools,/href="\/portal\/strata"/);
   assert.match(dock,/href: "\/portal\/strata"/);
   assert.match(file("src/lib/floor/nav.ts"),/return "strata"/);

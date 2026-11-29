@@ -42,3 +42,16 @@
 .om-guide-caption { display: grid; gap: 6px; padding: 17px 19px 21px; }
 .om-guide-caption strong { font-size: 21px; font-weight: 600; letter-spacing: -.035em; line-height: 1.25; }
 .om-guide-caption > span { color: var(--om-text-2, #4c5263); font-size: 16px; line-height: 1.45; }
+.om-guide-inline {
+  width: min(100%, 1024px);
+  margin: 0 auto clamp(18px, 3vw, 32px);
+  overflow: hidden;
+  border: 1px solid #3c3d47;
+  border-radius: 18px;
+  background: #111217;
+  color: #f4f4f7;
+  color-scheme: dark;
+}
+.om-guide-inline .om-guide-video { max-height: 58dvh; }
+.om-guide-inline .om-guide-titlebar h2 { scroll-margin-block-start: 90px; }
+.om-guide-card[aria-pressed="true"] { border-color: var(--om-ai, #6052b3); box-shadow: 0 0 0 1px var(--om-ai, #6052b3); }

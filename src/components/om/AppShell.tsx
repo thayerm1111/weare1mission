@@ -14,18 +14,17 @@ import "./os-dock.css";
 import "./os-themes.css";
 import "./experience.css";
 import "./simple/simple-os.css";
-import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CreditCard, Globe, LifeBuoy, LogOut, PlayCircle, Radio, ShieldCheck, SlidersHorizontal, Smartphone, Undo2, User, UserCircle } from "lucide-react";
 import { NotificationsBell } from "@/components/portal/NotificationsBell";
-import { NAV, activeKey, type NavKey } from "@/lib/floor/nav";
+import { NAV, activeKey } from "@/lib/floor/nav";
 import type { InstallGuide } from "@/lib/floor/app";
 import { DEFAULT_LOOK, LOOKS, LOOK_CLASS, LOOK_KEY, applyLook, lookOf, themeOf, type Look } from "@/lib/floor/look";
 import { InstallSheet, OfflineNotice, runningAsApp, useInstall } from "./InstallApp";
 import { ShellContext } from "./shell";
-import { ProductIcon } from "./ProductIcon";
-import { notifyDockNavigation, startDockGesture } from "./dock-gesture";
+import { AppDock } from "./AppDock";
 import { FlowAccountBar, FlowAccountProvider } from "./FlowAccount";
 import { useNitrousLiveAccent } from "./useNitrousLiveAccent";
 import { MobileViewport } from "./MobileViewport";
@@ -157,8 +156,9 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
     return () => { window.removeEventListener("scroll", on); if (raf) window.cancelAnimationFrame(raf); };
   }, [path, view]);
   const destination = NAV.find((item) => item.key === here);
-  const screen = destination?.label;
   const inTutorials = path === "/portal/tutorials";
+  const inStream = path === "/portal/stream";
+  const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : undefined);
   // THE ONE MISSION APP (lib/floor/app.ts): the browser's own install dialog where it has one, else its steps.
   const { asApp, offer, install: installApp } = useInstall();
   const [guide, setGuide] = useState<InstallGuide | null>(null);
@@ -167,12 +167,12 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
 
   return (
     <>
-      <div className="om-nav-wrap" data-scrolled={scrolled ? "" : undefined} data-screen={here ?? "account"}>
+      <div className="om-nav-wrap" data-scrolled={scrolled ? "" : undefined} data-screen={here ?? (inTutorials ? "tutorials" : inStream ? "stream" : "account")}>
         <div className="om-frame">
           <nav className="om-nav" aria-label="Trading platform">
             <Link href="/portal/trading" className="om-brand" aria-label="One Mission — OM OS"><OmMark /><span>One Mission</span></Link>
-            <span className="om-mobile-screen" aria-hidden="true">{destination?.tab ?? screen ?? (inTutorials ? "Tutorials" : "Account")}</span>
-            <div className="om-os-breadcrumb"><Link href="/portal/trading" aria-current={here === "floor" ? "page" : undefined}>OM OS</Link>{here && here !== "floor" && <><span aria-hidden="true">/</span><span>{screen}</span></>}</div>
+            <span className="om-mobile-screen" aria-hidden="true">{destination?.tab ?? screen ?? "Account"}</span>
+            <div className="om-os-breadcrumb"><Link href="/portal/trading" aria-current={here === "floor" ? "page" : undefined}>OM OS</Link>{screen && here !== "floor" && <><span aria-hidden="true">/</span><span>{screen}</span></>}</div>
             <div className="om-experience-bar"><ExperienceSwitch /></div>
             <div className="om-nav-right">
               {here !== "atlas" && <button type="button" className="om-os-ask" onClick={() => openAtlas()} aria-haspopup="dialog" aria-expanded={atlasPanel.open} disabled={!configured}><span>Ask Atlas</span></button>}
@@ -182,9 +182,9 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
             </div>
           </nav>
           {configured && <nav className="om-workspace-links" aria-label="Workspace sections">
-            <Link href="/portal/trading" aria-current={here === "floor" ? "page" : undefined}>Trading desk</Link>
+            <Link href="/portal/trading" aria-current={here ? "page" : undefined}>Trading desk</Link>
             <Link href="/portal/tutorials" aria-current={inTutorials ? "page" : undefined}><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
-            <Link href="/stream" prefetch={false}><Radio size={16} aria-hidden="true" />Stream</Link>
+            <Link href="/portal/stream" aria-current={inStream ? "page" : undefined}><Radio size={16} aria-hidden="true" />Stream</Link>
           </nav>}
         </div>
       </div>
@@ -195,52 +195,10 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
   );
 }
 
-const APPS = [
-  { key: "floor" as const, label: "OM OS", dockLabel: "OM OS", href: "/portal/trading", hard: false },
-  { key: "atlas" as const, label: "Atlas Command Center", dockLabel: "Atlas", href: "/command-center", hard: true },
-  { key: "genx" as const, label: "GENX", dockLabel: "GENX", href: "/portal/genx", hard: false },
-  { key: "strata" as const, label: "STRATA", dockLabel: "STRATA", href: "/portal/strata", hard: false },
-  { key: "plays" as const, label: "OM AI Plays", dockLabel: "OM AI Plays", href: "/portal/signals", hard: false },
-  { key: "pulse" as const, label: "Pulse", dockLabel: "Pulse", href: "/portal/trading?view=pulse", hard: false },
-  { key: "flow" as const, label: "FLOW", dockLabel: "FLOW", href: "/portal/trading?view=flow", hard: false },
-  { key: "nitrous" as const, label: "Nitrous · Slow Drip", dockLabel: "Nitrous", href: "/portal/nitrous", hard: false },
-];
-
-/** One persistent launcher on every screen, with the same destinations on desktop and phone. */
-function AppDock() {
-  const router = useRouter();
-  const path = usePathname() || "";
-  const params = useSearchParams();
-  const view = params.get("view");
-  const here = activeKey(path, view);
-  const query = params.toString();
-  useEffect(() => { notifyDockNavigation(); }, [path, query]);
-  const returnToTop = (event: ReactMouseEvent<HTMLAnchorElement>, key: NavKey, href: string) => {
-    // A re-tap scrolls only the actual destination. Saved signals and engine subpages still return home.
-    const current = path + (query ? `?${query}` : "");
-    if (window.location.hash || here !== key || current !== href || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
-  return <nav className="om-os-dock" aria-label="One Mission apps" onPointerDown={event => startDockGesture(event.nativeEvent, router)}>
-    {APPS.map((app) => {
-      const content = <><ProductIcon kind={app.key} /><span className="om-os-app-title">{app.key === "plays" ? <><span className="om-os-title-full">{app.dockLabel}</span><span className="om-os-title-short">AI Plays</span></> : app.key === "nitrous" ? <>Nitrous<span className="om-dock-live-word"> live</span></> : app.dockLabel}</span></>;
-      const props = {
-        className: "om-os-app", "data-app": app.key, "aria-label": app.key === "nitrous" ? undefined : app.label,
-        "aria-current": here === app.key ? "page" as const : undefined,
-        onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => returnToTop(event, app.key, app.href),
-      };
-      return app.hard
-        ? <a key={app.key} href={app.href} {...props}>{content}</a>
-        : <Link key={app.key} href={app.href} {...props}>{content}</Link>;
-    })}
-  </nav>;
-}
-
 function AccountPlacement() {
   const path = usePathname() || "";
   const here = activeKey(path, useSearchParams().get("view"));
-  if (path === "/portal/tutorials") return null;
+  if (path === "/portal/tutorials" || path === "/portal/stream") return null;
   return <div className="om-account-placement" data-workspace={here} data-mobile-visible={here === "floor" || here === "flow" ? "true" : undefined}><FlowAccountBar /></div>;
 }
 

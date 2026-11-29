@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AppDock } from "@/components/om/AppDock";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard, GraduationCap, LineChart, CalendarClock,
@@ -32,7 +33,7 @@ const REG: Record<string, Item> = {
   leaderboard: { href: "/portal/leaderboard", label: "Leaderboard", icon: Medal },
   results: { href: "/portal/community", label: "Results", icon: BarChart3 },
   tutorials: { href: "/portal/tutorials", label: "Tutorials", icon: Video },
-  stream: { href: "/stream", label: "Stream", icon: Radio },
+  stream: { href: "/portal/stream", label: "Stream", icon: Radio },
   trading: { href: "/portal/trading", label: "The Floor", icon: LineChart },
   schedule: { href: "/portal/schedule", label: "What's On", icon: CalendarClock },
   resources: { href: "/portal/resources", label: "Resources", icon: FolderOpen },
@@ -90,6 +91,13 @@ const FLOOR_CHILDREN: FloorChild[] = [
 const FLOOR_PAGE_KEYS = FLOOR_CHILDREN.filter((c): c is Extract<FloorChild, { kind: "page" }> => c.kind === "page").map((c) => c.key);
 
 type Side = "ones" | "builders";
+
+/** Keep the desktop admin's classic navigation while retaining the workspace launcher on media pages. */
+export function ClassicMediaDock() {
+  const path = usePathname();
+  if (path !== "/portal/tutorials" && path !== "/portal/stream") return null;
+  return <div className="om-app om-os om-classic-media-dock"><AppDock /></div>;
+}
 
 export function PortalNav({ isAdmin = false, isOwner = false }: { isAdmin?: boolean; isOwner?: boolean }) {
   const pathname = usePathname();

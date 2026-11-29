@@ -70,7 +70,8 @@ export async function updateSession(
   if (!isSupabaseConfigured) return response;
 
   const path = request.nextUrl.pathname;
-  const toLogin = () => {
+  const signedOutDestination = () => {
+    if (path === "/portal/stream") return NextResponse.redirect(new URL("/stream", request.url));
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", path);
@@ -81,7 +82,7 @@ export async function updateSession(
   // NO-COOKIE SHORT-CIRCUIT: nothing to refresh, nothing to verify.
   const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
   if (!hasAuthCookie) {
-    if (guarded) return toLogin();
+    if (guarded) return signedOutDestination();
     return response;
   }
 
@@ -110,7 +111,7 @@ export async function updateSession(
   } catch { /* the check itself failed: we could not tell */ }
 
   // Signed out for certain → the login page. Could not tell → the page checks for itself (see above).
-  if (guarded && check === "signed-out") return toLogin();
+  if (guarded && check === "signed-out") return signedOutDestination();
 
   return response;
 }

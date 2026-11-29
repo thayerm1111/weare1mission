@@ -88,10 +88,11 @@ test("Score is never presented as a promised win probability",()=>{
 test("Atlas has direct navigation and a prominent signal button using its own existing generator",()=>{
   const nav=source("src/lib/floor/nav.ts");
   const shell=source("src/components/om/AppShell.tsx");
+  const dock=source("src/components/om/AppDock.tsx");
   const floor=source("src/components/om/floor/AtlasLiveDesk.tsx");
   assert.match(nav,/key: "atlas", label: "Gold Center", href: "\/command-center", hard: true/);
-  assert.match(shell,/key: "atlas" as const, label: "Atlas Command Center".*href: "\/command-center", hard: true/);
-  assert.doesNotMatch(shell,/if \(n\.key === "atlas"\) return <button/);
+  assert.match(dock,/key: "atlas" as const, label: "Atlas Command Center".*href: "\/command-center", hard: true/);
+  assert.doesNotMatch(dock,/if \(n\.key === "atlas"\) return <button/);
   assert.match(shell,/className="om-os-ask".*openAtlas\(\)/);
   assert.match(floor,/href="\/command-center" className="om-terminal-center-link"/);
   assert.match(command,/data-generate-primary="" onClick=\{generate\}/);

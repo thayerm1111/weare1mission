@@ -57,6 +57,8 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     // No cookie at all: nothing to check, and no network call is made.
     assert.equal(where(await go("/portal/floor")), "-> /login?redirect=%2Fportal%2Ffloor");
     assert.equal(where(await go("/")), "page");
+    assert.equal(where(await go("/portal/stream")), "-> /stream");
+    assert.equal(where(await go("/stream")), "page");
     assert.deepEqual(asked, []);
     // Signed in: through.
     assert.equal(where(await go("/portal/floor", sessionCookie())), "page");
@@ -64,6 +66,7 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     // The service says the session is no good: to the login page, as before.
     answer = () => json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
     assert.equal(where(await go("/portal/floor", sessionCookie())), "-> /login?redirect=%2Fportal%2Ffloor");
+    assert.equal(where(await go("/portal/stream", sessionCookie())), "-> /stream");
     answer = () => json({ code: 403, error_code: "session_not_found", msg: "Session from session_id claim in JWT does not exist" }, 403);
     assert.equal(where(await go("/portal", sessionCookie())), "-> /login?redirect=%2Fportal");
     // A cookie that is not a session at all is not "could not tell".
@@ -101,10 +104,10 @@ test("every guarded page checks the sign-in itself, so 'could not tell' opens no
   const portal = code("src/app/portal/layout.tsx");
   assert.ok(portal.includes("const profile = configured ? await getProfile() : null;") && portal.includes('if (configured && !profile) redirect("/login");'));
   const floor = code("src/app/floor-app/page.tsx");
-  assert.ok(floor.includes("const { data: { user } } = await supabase!.auth.getUser();") && floor.includes('if (!user) redirect("/login");'));
+  assert.ok(floor.includes("const { data: { user } } = await supabase.auth.getUser();") && floor.includes('if (!user) redirect("/login");'));
   const lib = code("src/lib/supabase/middleware.ts");
   assert.ok(lib.includes('const guarded = path.startsWith("/portal") || opts?.protect === true;'));
-  assert.ok(lib.includes('if (guarded && check === "signed-out") return toLogin();'));
+  assert.ok(lib.includes('if (guarded && check === "signed-out") return signedOutDestination();'));
   assert.ok(!/if \(guarded && !user\)/.test(lib), "the old rule — empty means signed out — is gone");
   // A `regions` pin was tried on 10-07 and Vercel ran the middleware at the visitor's nearest location
   // regardless (request logs after the deploy). The setting is gone rather than left to claim otherwise.

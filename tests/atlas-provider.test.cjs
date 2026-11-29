@@ -492,7 +492,7 @@ test("header Ask Atlas opens the conversation, while dock Atlas keeps its Comman
   assert.equal(h.navigation.length, 0);
   assert.equal(h.requests.length + h.tools.length + h.scans.length, 0, "Opening the conversation does not generate or execute");
 
-  const dock = harness("src/components/om/AppShell.tsx", "TestDock", {}, "\nexport { AppDock as TestDock };\n");
+  const dock = harness("src/components/om/AppDock.tsx", "AppDock", {});
   const atlas = dock.nodes((node) => node.props?.["data-app"] === "atlas");
   assert.equal(atlas.length, 1, "The dock has one Atlas destination");
   assert.equal(atlas[0].type, "a", "Command Center retains a native navigation link");
@@ -503,6 +503,22 @@ test("header Ask Atlas opens the conversation, while dock Atlas keeps its Comman
   atlas[0].props.onClick({ preventDefault: () => { prevented = true; }, ctrlKey: true });
   assert.equal(prevented, false, "Modified clicks remain normal browser navigation");
   assert.equal(dock.atlasRequests.length, 0, "The specialist dock destination does not open generic chat");
+});
+
+test("the guest dock routes every click and drag destination through member sign-in", () => {
+  const guest = harness("src/components/om/AppDock.tsx", "AppDock", { guest: true });
+  const links = guest.nodes(node => Boolean(node.props?.["data-app"]));
+  assert.equal(links.length, 8);
+  const { NAV } = require("../src/lib/floor/nav.ts");
+  for (const link of links) {
+    const tool = NAV.find(item => item.key === link.props["data-app"]);
+    assert.ok(tool);
+    const target = new URL(link.props.href, "https://weare1mission.com");
+    assert.equal(target.pathname, "/login");
+    assert.equal(target.searchParams.get("redirect"), tool.href);
+    assert.match(link.props["aria-label"], /^Sign in to use /);
+  }
+  assert.equal(guest.requests.length + guest.tools.length + guest.scans.length, 0);
 });
 
 test("switching members restores that member's history and drops another member's delayed chat", async () => {
