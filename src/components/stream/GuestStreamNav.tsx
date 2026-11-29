@@ -1,6 +1,8 @@
+"use client";
+
 import { Suspense } from "react";
 import Link from "next/link";
-import { PlayCircle, Radio, UserRound } from "lucide-react";
+import { Globe, PlayCircle, Radio, UserRound } from "lucide-react";
 import { AppDock } from "@/components/om/AppDock";
 import "../om/os.css";
 import "../om/os-dock.css";
@@ -17,7 +19,13 @@ export function GuestStreamNav() {
               <circle cx="12" cy="14" r="9.6" /><path d="M22.5 24 30.5 5.2c.5-1.2 2.2-1.2 2.7 0l5 12.3c.5 1.2 2.2 1.2 2.7 0l5-12.3c.5-1.2 2.2-1.2 2.7 0L56.8 24" />
             </svg><span>OM OS</span>
           </Link>
-          <Link href="/login?redirect=%2Fstream" className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />Sign in</Link>
+          <div className="guest-stream-actions">
+            <button type="button" data-no-i18n translate="no" aria-label="English / Español"
+              onClick={() => window.dispatchEvent(new Event("om-lang-toggle"))}>
+              <Globe size={16} aria-hidden="true" />EN / ES
+            </button>
+            <Link href="/login?redirect=%2Fstream" className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />Sign in</Link>
+          </div>
         </div>
         <nav className="om-workspace-links" aria-label="Workspace sections">
           <Link href="/login?redirect=%2Fportal%2Ftrading" prefetch={false} title="Sign in to use the trading desk">Trading desk</Link>

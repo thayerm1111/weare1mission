@@ -19,13 +19,18 @@
   padding-top: max(6px, env(safe-area-inset-top, 0px));
 }
 .guest-stream-bar { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.guest-stream-bar a { display: inline-flex; align-items: center; gap: .5rem; min-height: 38px; color: var(--om-text); font-size: .9rem; text-decoration: none; }
+.guest-stream-bar :is(a, button) { display: inline-flex; align-items: center; gap: .5rem; min-height: 38px; color: var(--om-text); font-size: .9rem; text-decoration: none; }
 .guest-stream-brand svg { width: 32px; height: auto; }
 .guest-stream-brand span { color: var(--om-ai); font-weight: 600; }
 .guest-stream-signin { padding: 0 .65rem; }
-.guest-stream-bar a:focus-visible { outline: 2px solid var(--om-ai); outline-offset: 2px; border-radius: 5px; }
+.guest-stream-bar :is(a, button):focus-visible { outline: 2px solid var(--om-ai); outline-offset: 2px; border-radius: 5px; }
 .guest-stream-header .om-workspace-links { border-bottom: 0; }
 .guest-stream-dock-frame { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
 @media(max-width:640px) {
   .guest-stream-frame { width: calc(100% - 24px); }
 }
+
+.guest-stream-actions { display: flex; align-items: center; gap: .75rem; }
+.guest-stream-actions button { color: var(--om-text-2); font-size: .8rem; }
+/* The public stream keeps the language switch in its header, clear of the dock. */
+body:has(.guest-stream-header) > div[data-no-i18n].fixed { display: none; }
