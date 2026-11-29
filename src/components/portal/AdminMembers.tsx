@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Check, Coins, Infinity as InfinityIcon, KeyRound, Loader2, PauseCircle, RotateCcw, Search, ShoppingBag, Star, Trash2, Zap } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { TIERS, TIER_LABELS } from "@/lib/access";
 import { PACK_LABELS, type MemberBilling, type PackKey } from "@/lib/adminBilling";
 import type { NitrousAddonAccess } from "@/lib/nitrous/addon-policy";
@@ -20,6 +19,15 @@ export interface MemberRow {
   conectiv_username: string | null;
   conectiv_id: string | null;
   access_expires_at: string | null;
+}
+
+type MemberAccess = Pick<MemberRow, "status" | "tier" | "is_creator" | "access_expires_at">;
+const ACCESS_FIELDS = ["status", "tier", "is_creator", "access_expires_at"] as const;
+function sameAccessValue(key: string, first: unknown, second: unknown): boolean {
+  if (key === "access_expires_at" && typeof first === "string" && typeof second === "string") {
+    return Date.parse(first) === Date.parse(second);
+  }
+  return Object.is(first, second);
 }
 
 const statusStyle: Record<string, string> = {
@@ -88,15 +96,48 @@ const fmtDay = (iso: string | null) => {
 export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { members: MemberRow[]; billing?: Record<string, MemberBilling>; nitrousAccess?: Record<string, NitrousAddonAccess> | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef<string | null>(null);
+  const [confirmedAccess, setConfirmedAccess] = useState<Record<string, MemberAccess>>({});
+  const [memberMessage, setMemberMessage] = useState("");
+  const [memberError, setMemberError] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
   const [buyers, setBuyers] = useState<BuyerFilter>("all");
   const [nitrousMessage, setNitrousMessage] = useState("");
   const [nitrousError, setNitrousError] = useState("");
 
+  // Keep a confirmed write visible while the refreshed server list catches up.
+  // Only an acknowledgement of those values can retire the temporary overlay.
+  useEffect(() => {
+    setConfirmedAccess(current => {
+      let next: Record<string, MemberAccess> | undefined;
+      for (const member of members) {
+        const confirmed = current[member.id];
+        if (confirmed && ACCESS_FIELDS.every(key => sameAccessValue(key, member[key], confirmed[key]))) {
+          next ??= { ...current };
+          delete next[member.id];
+        }
+      }
+      return next ?? current;
+    });
+  }, [members]);
+  const displayedMembers = useMemo(() => members.map(member => confirmedAccess[member.id]
+    ? { ...member, ...confirmedAccess[member.id] } : member), [members, confirmedAccess]);
+
+  function beginAction(id: string) {
+    if (busyRef.current) return false;
+    busyRef.current = id;
+    setBusy(id);
+    return true;
+  }
+  function finishAction() {
+    busyRef.current = null;
+    setBusy(null);
+  }
+
   async function grantNitrous(userId: string, enabled: boolean) {
-    if (busy) return;
-    setBusy(userId); setNitrousMessage(""); setNitrousError("");
+    if (!beginAction(userId)) return;
+    setNitrousMessage(""); setNitrousError("");
     try {
       const response = await fetch("/api/admin/nitrous-access", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId, enabled }) });
       const result = await response.json().catch(() => null);
@@ -105,22 +146,50 @@ export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { 
         : result.addon?.entitled ? "Complimentary grant removed. Paid Nitrous access remains through the current billing period." : "Complimentary grant removed. This member can add Nitrous for $19.99/month.");
       router.refresh();
     } catch (error) { setNitrousError(error instanceof Error ? error.message : "Unable to update Nitrous access."); }
-    finally { setBusy(null); }
+    finally { finishAction(); }
   }
 
   async function update(id: string, patch: Record<string, unknown>) {
-    const supabase = createClient();
-    if (!supabase) return;
-    setBusy(id);
-    await supabase.from("profiles").update(patch).eq("id", id);
-    setBusy(null);
-    router.refresh();
+    if (!beginAction(id)) return;
+    setMemberMessage(""); setMemberError("");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    try {
+      const response = await fetch("/api/admin/update-member", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, patch }), signal: controller.signal,
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true) {
+        throw new Error(typeof result?.detail === "string" ? result.detail
+          : response.status === 401 ? "Your session expired. Sign in again to manage members."
+            : "This change could not be saved. Please try again.");
+      }
+      const member = result.member as MemberRow | undefined;
+      if (!member || member.id !== id || !ACCESS_FIELDS.every(key => Object.hasOwn(member, key))
+        || !Object.entries(patch).every(([key, value]) => sameAccessValue(key, value, member[key as keyof MemberRow]))) {
+        throw new Error("The member update was not confirmed. Refresh the page and try again.");
+      }
+      setConfirmedAccess(current => ({ ...current, [id]: {
+        status: member.status, tier: member.tier, is_creator: member.is_creator, access_expires_at: member.access_expires_at,
+      } }));
+      setMemberMessage(`Changes saved for ${member.full_name || member.email || "this member"}.`);
+      router.refresh();
+    } catch (error) {
+      setMemberError(controller.signal.aborted
+        ? "We couldn't confirm this change in time. Refresh the page before trying again."
+        : error instanceof Error ? error.message : "This change could not be saved. Please try again.");
+    } finally {
+      clearTimeout(timeout);
+      finishAction();
+    }
   }
 
   // Permanently remove a member (auth user + profile). Admin-only server route.
   async function remove(id: string, label: string) {
+    if (busyRef.current) return;
     if (!window.confirm(`Permanently delete ${label}?\n\nThis removes their account and access and cannot be undone.`)) return;
-    setBusy(id);
+    if (!beginAction(id)) return;
     try {
       const res = await fetch("/api/admin/delete-member", {
         method: "POST",
@@ -134,14 +203,14 @@ export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { 
         window.alert(`Couldn't delete this member: ${d.error || res.status}`);
       }
     } finally {
-      setBusy(null);
+      finishAction();
     }
   }
 
   // SEARCH: one box matches name, email, and Conectiv username/ID, case-insensitive.
   const needle = q.trim().toLowerCase();
   const filtered = useMemo(() => {
-    let list = members;
+    let list = displayedMembers;
     if (buyers === "buyers") list = list.filter((m) => hasBought(billing[m.id]));
     else if (buyers === "subscribers") list = list.filter((m) => hasSub(billing[m.id]));
     else if (buyers === "none") list = list.filter((m) => !hasBought(billing[m.id]) && !hasSub(billing[m.id]));
@@ -150,7 +219,7 @@ export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { 
       [m.full_name, m.email, m.conectiv_username, m.conectiv_id]
         .some((v) => (v ?? "").toLowerCase().includes(needle)),
     );
-  }, [members, needle, buyers, billing]);
+  }, [displayedMembers, needle, buyers, billing]);
 
   // Headline for the page: how many members have paid, and how much of it is packs vs subscriptions.
   const totals = useMemo(() => {
@@ -225,6 +294,8 @@ export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { 
 
       {nitrousMessage && <p role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-navy">{nitrousMessage}</p>}
       {nitrousError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{nitrousError}</p>}
+      {memberMessage && <p role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-navy">{memberMessage}</p>}
+      {memberError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{memberError}</p>}
       {nitrousAccess === null && <p role="status" className="text-sm text-charcoal/60">Nitrous access could not be loaded. Refresh this page before changing add-on grants.</p>}
       {/* WHO BOUGHT WHAT (owner 09-29) — the headline, then the detail sits on every card below. */}
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-charcoal/70">
@@ -334,7 +405,7 @@ function Section({
                 <select
                   id={`tier-${m.id}`}
                   value={m.tier}
-                  disabled={busy === m.id}
+                  disabled={!!busy}
                   onChange={(e) => onUpdate(m.id, { tier: e.target.value })}
                   className="rounded-lg border border-[#E4DCCB] bg-cream px-3 py-2 text-sm outline-none focus:border-primary"
                 >
@@ -342,18 +413,18 @@ function Section({
                 </select>
 
                 {m.status !== "active" ? (
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, approvePatch(m))}
+                  <button type="button" disabled={!!busy} aria-busy={busy === m.id} onClick={() => onUpdate(m.id, approvePatch(m))}
                     className="inline-flex items-center gap-1.5 rounded-full bg-gradient-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-60">
-                    <Check className="h-4 w-4" aria-hidden="true" /> {isPromoMember(m) ? `Approve · ${PROMO_DAYS}d` : "Approve"}
+                    {busy === m.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />} {busy === m.id ? "Saving…" : isPromoMember(m) ? `Approve · ${PROMO_DAYS}d` : "Approve"}
                   </button>
                 ) : (
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, { status: "suspended" })}
+                  <button disabled={!!busy} onClick={() => onUpdate(m.id, { status: "suspended" })}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DCCB] px-4 py-2 text-sm font-semibold text-charcoal/75 hover:border-red-300 hover:text-red-600 disabled:opacity-60">
                     <PauseCircle className="h-4 w-4" aria-hidden="true" /> Suspend
                   </button>
                 )}
                 {m.status === "suspended" && (
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, { status: "active" })}
+                  <button disabled={!!busy} onClick={() => onUpdate(m.id, { status: "active" })}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DCCB] px-4 py-2 text-sm font-semibold text-charcoal/75 hover:border-primary hover:text-primary disabled:opacity-60">
                     <RotateCcw className="h-4 w-4" aria-hidden="true" /> Reactivate
                   </button>
@@ -363,17 +434,17 @@ function Section({
                     +14d/+30d add to whatever time is left (or start from today if lapsed) and
                     reactivate an expired member in the same click. Permanent clears the clock. */}
                 <div className="flex items-center gap-1 rounded-full border border-[#E4DCCB] p-1" role="group" aria-label={`Access grants for ${m.full_name || m.email || "member"}`}>
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, extendPatch(m, 14))}
+                  <button disabled={!!busy} onClick={() => onUpdate(m.id, extendPatch(m, 14))}
                     title="Extend access 14 days"
                     className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-charcoal/75 hover:bg-primary/10 hover:text-primary disabled:opacity-60">
                     <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> +14d
                   </button>
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, extendPatch(m, 30))}
+                  <button disabled={!!busy} onClick={() => onUpdate(m.id, extendPatch(m, 30))}
                     title="Extend access 30 days"
                     className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-charcoal/75 hover:bg-primary/10 hover:text-primary disabled:opacity-60">
                     <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> +30d
                   </button>
-                  <button disabled={busy === m.id} onClick={() => onUpdate(m.id, { status: "active", access_expires_at: null })}
+                  <button disabled={!!busy} onClick={() => onUpdate(m.id, { status: "active", access_expires_at: null })}
                     title="Give permanent access"
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold disabled:opacity-60 ${
                       m.status === "active" && !m.access_expires_at
@@ -392,7 +463,7 @@ function Section({
 
                 {/* Grant / revoke Inner Circle creator access */}
                 <button
-                  disabled={busy === m.id}
+                  disabled={!!busy}
                   onClick={() => onUpdate(m.id, { is_creator: !m.is_creator })}
                   title="Inner Circle creator access"
                   className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
@@ -415,7 +486,7 @@ function Section({
                 {/* Permanently delete a member */}
                 {m.role !== "admin" && (
                   <button
-                    disabled={busy === m.id}
+                    disabled={!!busy}
                     onClick={() => onRemove(m.id, m.full_name || m.email || "this member")}
                     title="Delete member"
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DCCB] px-4 py-2 text-sm font-semibold text-charcoal/75 hover:border-red-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
