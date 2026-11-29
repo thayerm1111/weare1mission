@@ -26,13 +26,10 @@ function media({ configured = true, signingError = false, missingPlaylist = fals
     } },
     "node:path": path,
     "../../../media/one-mission/manifest.json": { assets: emptyManifest ? {} : assets },
-    "@/lib/supabase/admin": { createAdminClient: () => configured ? ({ storage: { from: bucket => {
-      assert.equal(bucket, "member-tutorials");
-      return { createSignedUrl: async (object, seconds) => {
+    "@/lib/mission/storage": { createOverviewStorage: () => configured ? ({ createSignedUrl: async (object, seconds) => {
         issued.push({ object, seconds });
         return signingError ? { error: { message: "Object not found" } } : { data: { signedUrl: "https://storage.example/overview?signature=" + issued.length } };
-      } };
-    } } }) : null },
+      } }) : null },
   };
   const handlers = {};
   new Function("require", "exports", outputText)(id => {

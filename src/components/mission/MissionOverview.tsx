@@ -11,6 +11,7 @@ type Props = { member?: boolean; compact?: boolean };
 export function MissionOverview({ member = false, compact = false }: Props) {
   const id = useId();
   const video = useRef<HTMLVideoElement>(null);
+  const playOverview = useRef<(() => void) | null>(null);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState(false);
   const [needsPlay, setNeedsPlay] = useState(false);
@@ -29,19 +30,61 @@ export function MissionOverview({ member = false, compact = false }: Props) {
     const el = video.current;
     if (!el || !started) return;
     let cancelled = false;
+    let hasPlayed = false;
     let release = () => {};
-    const failed = () => { if (!cancelled) setError(true); };
+    let startupTimeout: ReturnType<typeof setTimeout> | undefined;
+    const clearStartupTimeout = () => {
+      clearTimeout(startupTimeout);
+      startupTimeout = undefined;
+    };
+    const cleanup = () => {
+      if (cancelled) return;
+      cancelled = true;
+      clearStartupTimeout();
+      if (playOverview.current === play) playOverview.current = null;
+      el.removeEventListener("canplay", play);
+      el.removeEventListener("playing", playing);
+      el.removeEventListener("error", failed);
+      release();
+      el.removeAttribute("src");
+      el.load();
+    };
+    const failed = () => {
+      if (cancelled) return;
+      cleanup();
+      setNeedsPlay(false);
+      setError(true);
+    };
+    const playing = () => {
+      if (cancelled) return;
+      hasPlayed = true;
+      clearStartupTimeout();
+    };
+    // Bound initial loading only; a viewer's later pause must not reset playback.
+    const watchStartup = () => {
+      if (!cancelled && !hasPlayed && startupTimeout === undefined) {
+        startupTimeout = setTimeout(failed, 25_000);
+      }
+    };
     const play = () => {
-      void el.play().catch(reason => {
+      if (cancelled) return;
+      watchStartup();
+      void el.play().then(playing).catch(reason => {
         if (!cancelled) {
-          if (reason?.name === "NotAllowedError") setNeedsPlay(true);
-          else if (reason?.name !== "AbortError") setError(true);
+          if (reason?.name === "NotAllowedError") {
+            clearStartupTimeout();
+            setNeedsPlay(true);
+          } else if (reason?.name !== "AbortError") failed();
         }
       });
     };
+    playOverview.current = play;
     setError(false);
     setNeedsPlay(false);
+    watchStartup();
     el.addEventListener("canplay", play, { once: true });
+    el.addEventListener("playing", playing);
+    el.addEventListener("error", failed);
     import("hls.js").then(({ default: Hls }) => {
       if (cancelled) return;
       if (Hls.isSupported()) {
@@ -51,7 +94,6 @@ export function MissionOverview({ member = false, compact = false }: Props) {
         hls.loadSource(MISSION_OVERVIEW.source);
         hls.attachMedia(el);
       } else if (el.canPlayType("application/vnd.apple.mpegurl")) {
-        el.addEventListener("error", failed);
         el.src = MISSION_OVERVIEW.source;
         // The deliberate play click must start native loading; preload="none"
         // cannot reach canplay on its own.
@@ -59,14 +101,7 @@ export function MissionOverview({ member = false, compact = false }: Props) {
         play();
       } else failed();
     }).catch(failed);
-    return () => {
-      cancelled = true;
-      el.removeEventListener("canplay", play);
-      el.removeEventListener("error", failed);
-      release();
-      el.removeAttribute("src");
-      el.load();
-    };
+    return cleanup;
   }, [started, retry]);
 
   function pauseBroadcast() {
@@ -120,7 +155,7 @@ export function MissionOverview({ member = false, compact = false }: Props) {
           {error && <p>The video couldn’t load. Please try again.</p>}
           <button type="button" onClick={() => {
             if (error) setRetry(value => value + 1);
-            else void video.current?.play().catch(() => setError(true));
+            else playOverview.current?.();
           }}>{error ? <RefreshCw size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}{error ? "Retry video" : "Play overview"}</button>
         </div>}
       </div>

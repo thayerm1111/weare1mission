@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createOverviewStorage } from "@/lib/mission/storage";
 import manifest from "../../../media/one-mission/manifest.json";
 
 type OverviewAsset = { sha256: string; size: number; contentType: string };
@@ -26,9 +26,9 @@ export async function serveMissionOverview(request: Request, parts: string[]): P
     } catch { return new Response(null, { status: 503, headers }); }
   }
   if (!Object.hasOwn(assets, name)) return new Response(null, { status: 404, headers });
-  const admin = createAdminClient();
-  if (!admin) return new Response(null, { status: 503, headers });
-  const { data, error } = await admin.storage.from("member-tutorials").createSignedUrl(assets[name].sha256 + "/" + name, 15 * 60);
+  const storage = createOverviewStorage();
+  if (!storage) return new Response(null, { status: 503, headers });
+  const { data, error } = await storage.createSignedUrl(assets[name].sha256 + "/" + name, 15 * 60);
   if (error || !data?.signedUrl) return new Response(null, { status: 503, headers });
   return new Response(null, { status: 307, headers: { ...headers, Location: data.signedUrl } });
 }
