@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, ChevronRight, Copy, Layers3, Play, Radio, RefreshCw, Users, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ClipboardCheck, Copy, Layers3, Play, Radio, RefreshCw } from "lucide-react";
 import { MISSION_OVERVIEW } from "@/lib/mission-overview";
 import "./mission-overview.css";
 
@@ -15,7 +15,6 @@ export function MissionOverview({ member = false, compact = false }: Props) {
   const [error, setError] = useState(false);
   const [needsPlay, setNeedsPlay] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [joinOpen, setJoinOpen] = useState(false);
   const [returnToBroadcast, setReturnToBroadcast] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareError, setShareError] = useState(false);
@@ -94,7 +93,6 @@ export function MissionOverview({ member = false, compact = false }: Props) {
   }
 
   const overviewPath = (member ? "/portal/one-mission" : MISSION_OVERVIEW.publicPath) + referral;
-  const tutorialsPath = member ? "/portal/tutorials" : "/tutorials";
   const Heading = compact ? "h2" : "h1";
 
   return <section className={"mission-overview" + (compact ? " mission-overview--compact" : " mission-overview--page")} aria-labelledby={id + "-title"}>
@@ -133,24 +131,20 @@ export function MissionOverview({ member = false, compact = false }: Props) {
     </div>
 
     {!compact && <>
-      <div className="mission-overview-topics" aria-label="Inside the overview">
-        <div><BookOpen size={20} strokeWidth={1.4} aria-hidden="true" /><span><strong>Learn.</strong><span>Explore the education.</span></span></div>
-        <div><Layers3 size={20} strokeWidth={1.4} aria-hidden="true" /><span><strong>Discover.</strong><span>See the platform.</span></span></div>
-        <div><Users size={20} strokeWidth={1.4} aria-hidden="true" /><span><strong>Connect.</strong><span>Get to know the movement.</span></span></div>
+      <div className="mission-overview-paths">
+        <section className="mission-overview-path" aria-labelledby={id + "-onboarding"}>
+          <ClipboardCheck className="mission-overview-path-icon" size={24} strokeWidth={1.4} aria-hidden="true" />
+          <h2 id={id + "-onboarding"}>Join One Mission.</h2>
+          <p>Fill out the member onboarding form to request access to One Mission.</p>
+          <Link className="mission-overview-primary" href={"/signup" + referral}>Complete member onboarding <ArrowRight size={17} aria-hidden="true" /></Link>
+        </section>
+        <section className="mission-overview-path" aria-labelledby={id + "-platform"}>
+          <Layers3 className="mission-overview-path-icon" size={24} strokeWidth={1.4} aria-hidden="true" />
+          <h2 id={id + "-platform"}>Explore ConeqtX.</h2>
+          <p>Visit ConeqtX to see the platform and explore what it offers.</p>
+          <a className="mission-overview-secondary" href="https://coneqtx.com" target="_blank" rel="noopener noreferrer" aria-label="View ConeqtX platform (opens in a new tab)">View ConeqtX platform <ArrowUpRight size={17} aria-hidden="true" /></a>
+        </section>
       </div>
-      <div className="mission-overview-next">
-        <div><p className="mission-overview-eyebrow">YOUR NEXT MOVE</p><h2>Be part of One Mission.</h2><p>Watch the overview. Explore the tools. Find your next step.</p></div>
-        <div className="mission-overview-actions">
-          <button type="button" className="mission-overview-primary" onClick={() => setJoinOpen(value => !value)} aria-expanded={joinOpen} aria-controls={id + "-join"}>Get started <ArrowRight size={17} aria-hidden="true" /></button>
-          <Link href={tutorialsPath + referral}>Explore the tools <ChevronRight size={16} aria-hidden="true" /></Link>
-        </div>
-      </div>
-      {joinOpen && <div id={id + "-join"} className="mission-overview-join">
-        <button className="mission-overview-join-close" type="button" onClick={() => setJoinOpen(false)} aria-label="Close getting started details"><X size={18} aria-hidden="true" /></button>
-        <h3>Your next step.</h3>
-        <p>Connect with the person who invited you to explore ConeqtX membership and getting started with One Mission.</p>
-        {member ? <Link href="/start-here">Open member onboarding <ArrowRight size={16} aria-hidden="true" /></Link> : <><p className="mission-overview-existing">Already a ConeqtX member?</p><Link href={"/signup" + referral}>Request One Mission access <ArrowRight size={16} aria-hidden="true" /></Link></>}
-      </div>}
       <p className="mission-overview-share-status" role="status">{shareError ? "You can copy this page’s address to share the overview." : copied ? "The public overview link is ready to share." : ""}</p>
     </>}
   </section>;
