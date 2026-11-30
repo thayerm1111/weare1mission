@@ -21,6 +21,7 @@ import { useExperienceMode } from "@/components/om/experience";
 import { PlayDetail } from "@/components/om/plays/PlayDetail";
 import { analysisOf, trackingOf, playPip } from "@/lib/plays/lifecycle";
 import { takeGenerateIntent } from "@/lib/plays/intent";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 import { openAtlas } from "@/lib/atlas/open";
 import { mergeSavedPlays, SIGNALS_UPDATED_EVENT } from "@/lib/atlas/signals";
 import { pairName, priceFor, lotsText } from "@/lib/flow/display";
@@ -141,6 +142,7 @@ export function SignalGenerator() {
   const [result, setResult] = useState<Result | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [recent, setRecent] = useState<Result[]>([]);
+  const [cloudSavedIds, setCloudSavedIds] = useState<Set<string>>(() => new Set());
   const [checking, setChecking] = useState<number | null>(null);
   const [dive, setDive] = useState<Result | null>(null);
   const [updating, setUpdating] = useState<number | null>(null);
@@ -170,8 +172,10 @@ export function SignalGenerator() {
   // An Atlas play is this tool's play too. The browser's storage event does not fire in this same tab.
   useEffect(() => {
     const generated = (event: Event) => {
-      const play = (event as CustomEvent<{ play?: Result }>).detail?.play;
+      const detail = (event as CustomEvent<{ play?: Result; saved?: boolean }>).detail;
+      const play = detail?.play;
       if (play?.id != null && play.signal) setRecent((current) => mergeSavedPlays(current, [play]));
+      if (play?.id != null && detail?.saved === true) setCloudSavedIds((current) => new Set([...current, String(play.id)]));
     };
     window.addEventListener(SIGNALS_UPDATED_EVENT, generated);
     return () => window.removeEventListener(SIGNALS_UPDATED_EVENT, generated);
@@ -239,7 +243,13 @@ export function SignalGenerator() {
   // local cache; these calls fail quietly when offline.
   async function cloudSave(items: Result[]) {
     if (!items.length) return;
-    try { await fetch("/api/signals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signals: items }) }); } catch { /* offline */ }
+    try {
+      const response = await fetch("/api/signals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signals: items }) });
+      const saved = await response.json().catch(() => null);
+      if (response.ok && saved?.ok === true && saved.saved >= items.length) {
+        setCloudSavedIds((current) => new Set([...current, ...items.map((item) => String(item.id))]));
+      }
+    } catch { /* offline — the share control stays disabled until persistence is acknowledged */ }
   }
   async function cloudDelete(id: number) {
     try { await fetch(`/api/signals?id=${encodeURIComponent(String(id))}`, { method: "DELETE" }); } catch { /* offline */ }
@@ -259,6 +269,7 @@ export function SignalGenerator() {
         let local: Result[] = [];
         try { const raw = localStorage.getItem("om_signals"); if (raw) local = JSON.parse(raw); } catch { /* ignore */ }
         if (cancelled) return;
+        setCloudSavedIds((current) => new Set([...current, ...cloud.map((item) => String(item.id))]));
         if (cloud.length) {
           const seen = new Set(cloud.map((r) => r.id));
           const extras = local.filter((r) => r && !seen.has(r.id));
@@ -508,6 +519,11 @@ export function SignalGenerator() {
                 </div>
               ) : result ? (
                 <PlayDetail r={result} key={result.id} madeMs={madeAt(result)}
+                  share={<SendToLiveButton source="plays" sourceId={result.id} saved={cloudSavedIds.has(String(result.id))}
+                    eligible={result.status === "open" && !result.marketClosed && !result.signal.chased && result.signal.status !== "no_trade"
+                      && (result.signal.direction === "LONG" || result.signal.direction === "SHORT")
+                      && numOk(result.signal.entry) && result.signal.entry > 0 && numOk(result.signal.stopLoss) && result.signal.stopLoss > 0
+                      && result.signal.takeProfits?.some((target) => numOk(target) && target > 0)} />}
                   checking={checking === result.id} onCheck={() => checkResult(result)}
                   updating={updating === result.id} onUpdate={() => getUpdate(result)}
                   update={updates[result.id] ? <UpdatePanel u={updates[result.id]} /> : null}
@@ -765,6 +781,11 @@ export function SignalGenerator() {
               {step === "result" && result && (
                 <>
                   <FullCard r={result} onCheck={() => checkResult(result)} checking={checking === result.id} onUpdate={() => getUpdate(result)} updating={updating === result.id} update={updates[result.id]} />
+                  <SendToLiveButton source="plays" sourceId={result.id} saved={cloudSavedIds.has(String(result.id))}
+                    eligible={result.status === "open" && !result.marketClosed && !result.signal.chased && result.signal.status !== "no_trade"
+                      && (result.signal.direction === "LONG" || result.signal.direction === "SHORT")
+                      && numOk(result.signal.entry) && result.signal.entry > 0 && numOk(result.signal.stopLoss) && result.signal.stopLoss > 0
+                      && result.signal.takeProfits?.some((target) => numOk(target) && target > 0)} />
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     <button onClick={() => setDive(result)} className="inline-flex w-full items-center justify-center gap-2 rounded-none border border-gold-light/40 bg-gold-light/10 px-6 py-3 text-[12px] font-medium uppercase tracking-[0.14em] text-gold-light transition-colors hover:bg-gold-light/20"><Sparkles className="h-4 w-4" /> Deep dive <span className="rounded-full bg-gold-light/20 px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal">{CREDIT_COST.deepdive} credit</span></button>
                     <button onClick={reset} className="inline-flex w-full items-center justify-center gap-2 rounded-none border border-white/20 px-6 py-3 text-[12px] font-medium uppercase tracking-[0.14em] text-white transition-colors hover:bg-white/10"><RefreshCw className="h-4 w-4" /> New Signal</button>

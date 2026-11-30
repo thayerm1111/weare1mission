@@ -13,6 +13,7 @@ import { openAtlas, type AtlasContext } from "@/lib/atlas/open";
 import { AtlasSignalChart } from "./AtlasSignalChart";
 import { VisionDirection, VisionLevels, type VisionFact } from "@/components/om/vision/VisionDirection";
 import { decimalsFor } from "@/lib/flow/display";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 import "./atlas-signal.css";
 
 const ExecuteSignal = dynamic(() => import("@/components/portal/SignalGenerator").then((module) => module.ExecuteSignal), {
@@ -153,6 +154,11 @@ export function AtlasSignalCard({ signal, onAsk }: {
           {ticketOpen && <ExecuteSignal key={play ? String(play.id) : gold!.signal_id ?? gold!.asOf} {...execution} />}
         </div>
       </details>}
+
+      <SendToLiveButton source={play ? "plays" : "genx"} sourceId={play?.id ?? gold?.signal_id}
+        saved={signal.saved === "synced"}
+        eligible={!!execution && !waiting && (play ? play.status === "open" && !play.marketClosed : gold?.data_status === "live")
+          && tradeTargets.some((target) => finite(target) && target > 0)} />
 
       {play && <PlayBreakdown signal={play.signal} interval={play.interval} fullReasoning />}
 

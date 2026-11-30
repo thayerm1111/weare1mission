@@ -70,6 +70,7 @@ function harness(component, options = {}) {
   const requireHere = (name) => {
     if (name === "react") return react;
     if (name === "@/components/om/ToolWalkthrough") return { ToolWalkthrough: "ToolWalkthrough" };
+    if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (name === "../simple/MarketStory") return { ...require("../src/components/om/simple/MarketStory.tsx"), MarketStory: "MarketStory" };
     if (name === "lucide-react") return new Proxy({}, { get: (_, key) => `icon:${String(key)}` });

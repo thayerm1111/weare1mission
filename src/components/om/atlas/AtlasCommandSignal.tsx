@@ -12,6 +12,7 @@ import {
 } from "@/lib/atlas/commandSignal";
 import "./atlas-command-signal.css";
 import { useExperienceMode } from "@/components/om/experience";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 
 /** No generation or credit purchase occurs on mount, market change, or response refresh. */
 export function useAtlasCommandSignal({ symbol, disabled = false }: { symbol: string; disabled?: boolean }) {
@@ -126,6 +127,7 @@ export function AtlasCommandSignalPanel({ controller }: { controller: AtlasComma
       {idea.confirmations.length > 0 && <details className="om-atlas-command-checks"><summary>View the engine’s confirmations<ChevronRight size={15} aria-hidden="true" /></summary><ul>{idea.confirmations.map((check, index) => <li key={index} data-confirmed={check.ok}><Check size={14} aria-hidden="true" /><span>{check.label}{check.detail && <small>{check.detail}</small>}</span></li>)}</ul></details>}
       {idea.warnings.length > 0 && <p className="om-atlas-command-note">{idea.warnings.join(" ")}</p>}
       <p className="om-atlas-command-note">{idea.execute.note} This call reflects its generation time; execution eligibility is rechecked in Command Center.</p>
+      <SendToLiveButton source="atlas" sourceId={idea.id} saved={result.saved} eligible={trade && idea.targets.length > 0} />
       <div className="om-atlas-command-actions">
         <button type="button" onClick={() => openAtlas({ question: "Explain this Atlas Command Center gold call, its entry conditions, stop, targets and invalidation. Distinguish a confirmed setup from a conditional idea and use the time of this saved result.", context: atlasCommandSignalContext(result) })}>Explain this signal<ChevronRight size={15} aria-hidden="true" /></button>
         <a href="/command-center">Review in Command Center<ArrowUpRight size={15} aria-hidden="true" /></a>

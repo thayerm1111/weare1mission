@@ -9,6 +9,7 @@ import { GenxFlow, ConfirmHelp } from "./GenxFlow";
 import { useNextShell } from "@/components/om/shell";
 import { GenxHome, type GenxRead } from "@/components/om/genx/GenxHome";
 import { atlasGenxResult, GENX_UPDATED_EVENT } from "@/lib/atlas/signals";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 
 /**
  * GENX — flagship XAUUSD (Gold) decision engine, desktop portal edition.
@@ -444,6 +445,7 @@ export function GenxDesk() {
       <GenxHome
         mode={mode} setMode={setMode} analyze={() => void analyze()} loading={loading} err={err}
         read={g ?? null} readCandles={res?.candles} readInterval={res?.candles_tf} readPrice={res?.price ?? null} readLive={res?.data_status === "live"} readAt={res?.asOf ?? null}
+        readId={res?.signal_id}
         saved={replay} backToCurrent={() => { setRes(null); setReplay(null); setErr(""); }}
         plays={plays} openPlay={(id) => void openPlay(id)}
         tracked={tracked} isTracked={isTracked} hasPlan={hasPlan} track={trackCurrent} untrack={untrack}
@@ -532,6 +534,10 @@ export function GenxDesk() {
 
       {g && (
         <>
+          <SendToLiveButton source="genx" sourceId={res?.signal_id}
+            eligible={res?.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT|STOP)$/.test(g.action)
+              && num(g.entry) != null && num(g.stop_loss) != null && num(g.tp1) != null
+              && g.entry! > 0 && g.stop_loss! > 0 && g.tp1! > 0} />
           <div className={`mt-5 rounded-2xl border ${cardTone} bg-white/[0.02] p-5`}>
             <p className={`text-3xl font-black tracking-tight ${actTone}`}>{actionLabel(g.action)}</p>
             <p className="mt-1 text-sm text-white/60">

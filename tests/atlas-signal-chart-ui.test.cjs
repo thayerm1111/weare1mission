@@ -39,6 +39,7 @@ function harness(signal) {
       if (name.endsWith(".css")) return {};
       if (name === "@/components/om/ProductIcon") return { ProductIcon: "ProductIcon" };
       if (name === "@/components/om/chart/OmChart") return { OmChart: "OmChart" };
+      if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
       const base = name.startsWith("@/") ? path.join(ROOT, "src", name.slice(2)) : name.startsWith(".") ? path.resolve(path.dirname(filename), name) : null;
       if (base) {
         const resolved = [base, `${base}.ts`, `${base}.tsx`].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());

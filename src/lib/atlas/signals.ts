@@ -96,7 +96,7 @@ function notify(name: string, detail?: unknown) {
 }
 
 /** A storage outage must never turn a successful paid read into a second generation. */
-export async function saveAtlasPlay(result: PlayView): Promise<"synced" | "device" | "unavailable"> {
+export async function saveAtlasPlay(result: PlayView, isCurrent: () => boolean = () => true): Promise<"synced" | "device" | "unavailable"> {
   let local = false;
   try {
     const raw = JSON.parse(localStorage.getItem(SIGNALS_STORE_KEY) ?? "[]");
@@ -110,7 +110,10 @@ export async function saveAtlasPlay(result: PlayView): Promise<"synced" | "devic
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signals: [result] }),
     });
     const body = await response.json().catch(() => null);
-    if (response.ok && body?.ok === true && body.saved > 0) return "synced";
+    if (response.ok && body?.ok === true && body.saved > 0) {
+      if (isCurrent()) notify(SIGNALS_UPDATED_EVENT, { play: result, saved: true });
+      return "synced";
+    }
   } catch { /* Return the read with an honest save status; do not retry generation. */ }
   return local ? "device" : "unavailable";
 }
@@ -152,7 +155,7 @@ export async function generateAtlasSignal(request: AtlasSignalRequest, signal?: 
     const result = atlasPlayResult(data);
     if (!result) throw new AtlasSignalError("invalid_result", "The tool did not return a complete signal. Check your saved plays before generating again.");
     notify("credits-updated");
-    const saved = await saveAtlasPlay(result);
+    const saved = await saveAtlasPlay(result, isCurrent);
     void earnMission("signal");
     return { kind: "plays", result, saved };
   }

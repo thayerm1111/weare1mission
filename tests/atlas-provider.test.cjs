@@ -78,6 +78,7 @@ function harness(relative = "src/components/om/atlas/AtlasProvider.tsx", name = 
     "@/components/command-center/voiceBus": { appVoiceBus: bus, voiceBus: { get: () => ({ status: "idle" }), end() {} }, useAppVoiceBus: () => voice, lineOpen: (s) => ["connecting", "awaiting_mic", "listening", "speaking", "muted"].includes(s) },
     "@/components/om/FlowAccount": { useFlowAccount: () => ({ switching: false, ov: { account: { id: "owned-test-account", environment: "demo" } } }) },
     "@/components/om/ProductIcon": { ProductIcon: "ProductIcon" },
+    "@/components/stream/SendToLiveButton": { SendToLiveButton: "SendToLiveButton" },
     "@/components/om/ToolWalkthrough": { ToolWalkthrough: "ToolWalkthrough" },
     "@/components/om/experience": { useExperienceMode: () => ({ mode: options.mode ?? "advanced", isSimple: options.mode === "simple", setMode: (mode) => { options.mode = mode; dirty = true; } }) },
     "@/data/signalAssets": { findAsset, MARKETS: [{ id: "crypto", name: "Crypto", assets: [{ td: "BTC/USD", name: "Bitcoin", symbol: "BTC/USD" }] }] },

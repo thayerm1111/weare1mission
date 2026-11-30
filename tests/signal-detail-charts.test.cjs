@@ -37,6 +37,7 @@ function render(relative, component, props) {
       if (name.endsWith(".css")) return {};
       if (name === "@/components/om/ProductIcon") return { ProductIcon: "ProductIcon" };
       if (name === "@/components/om/chart/OmChart") return { OmChart: "OmChart" };
+      if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
       if (name === "@/components/om/experience") return { useExperienceMode: () => ({ isSimple: false }) };
       if (name === "@/components/om/vision/VisionChart") {
         const { VisionChart } = load(path.join(ROOT, "src/components/om/vision/VisionChart.tsx"));

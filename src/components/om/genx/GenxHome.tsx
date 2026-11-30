@@ -21,6 +21,7 @@ import { openAtlas } from "@/lib/atlas/open";
 import { useExperienceMode } from "@/components/om/experience";
 import { MarketStory } from "../simple/MarketStory";
 import { genxMarketStory, SimpleGenxLevels } from "./SimpleGenxRead";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 import "./genx-workspace.css";
 
 /**
@@ -65,6 +66,8 @@ export type GenxHomeProps = {
   read: GenxRead | null; readCandles: unknown; readPrice: Num; readLive: boolean; readAt: string | null;
   /** The interval explicitly saved with this read's candles, when available. */
   readInterval?: string | null;
+  /** Server-saved identity of this exact generated read. */
+  readId?: string | null;
   saved: { at: string; mode: string | null } | null; backToCurrent: () => void;
   plays: GenxPlay[]; openPlay: (id: string) => void;
   tracked: GenxTracked[]; isTracked: boolean; hasPlan: boolean; track: () => void; untrack: (id: string) => void;
@@ -309,6 +312,9 @@ export function GenxHome(p: GenxHomeProps) {
             targets={subject==="scalp"&&read.scalp?[read.scalp.target]:[read.tp1,read.tp2,read.tp3]}
             symbol="XAUUSD" rr={subject==="scalp"&&read.scalp?read.scalp.rr:null}
             reference={chartReference||!!saved&&shut}/>}
+          <SendToLiveButton source="genx" sourceId={p.readId}
+            eligible={!!read && subject === "main" && p.readLive && /^(BUY|SELL)_(NOW|LIMIT|STOP)$/.test(read.action)
+              && fin(read.entry) && fin(read.stop_loss) && fin(read.tp1) && read.entry > 0 && read.stop_loss > 0 && read.tp1 > 0} />
           {read && hasTradeSide && subject==="main" && <details className="om-vision-genx-steps" hidden={isSimple}>
             <summary>Projected sequence · triggers and invalidation</summary>
             <Steps g={read} price={price} older/>

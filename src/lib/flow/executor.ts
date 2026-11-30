@@ -257,16 +257,16 @@ type PlacedOnAccount = { ok: true; qty: number; orderId: string | null; position
  * any order was attempted carries `noOrderSent: true` (a quote that timed out, say). An error without
  * that mark may have left an order behind. Nothing else about the call or its errors changes.
  */
-async function placeOnAccount(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null): Promise<PlacedOnAccount> {
+async function placeOnAccount(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, sharedIdea?: { preserveTarget: true; limitEntry?: number }): Promise<PlacedOnAccount> {
   let attempted = false;
   try {
-    return await placeOnAccountInner(a, canonical, side, qty, stop, tp, ensureBrackets, risk, maxEntry, tag, notAfterMs, () => { attempted = true; });
+    return await placeOnAccountInner(a, canonical, side, qty, stop, tp, ensureBrackets, risk, maxEntry, tag, notAfterMs, () => { attempted = true; }, sharedIdea);
   } catch (e) {
     if (!attempted && e && typeof e === "object") { try { (e as { noOrderSent?: boolean }).noOrderSent = true; } catch { /* a frozen error stays unmarked: treated as "may have been sent" */ } }
     throw e;
   }
 }
-async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, attempted?: () => void): Promise<PlacedOnAccount> {
+async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, attempted?: () => void, sharedIdea?: { preserveTarget: true; limitEntry?: number }): Promise<PlacedOnAccount> {
   const instRes = await instrumentsFor(a);
   if (!instRes.ok) return { ok: false, error: brokerRefusalMessage(instRes.error) };
   const tl = matchInstrument(canonical, instRes.data);
@@ -289,12 +289,22 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   // nor size the position, so placing blind would open unvalidated/oversized risk.
   const quote = await getQuote(a.env, a.token, a.accNum, tl.tradableInstrumentId, tl.infoRouteId || tl.routeId);
   const quoteAt = Date.now();
-  const price = (quote.ok ? executablePrice(quote.data, side, "entry") : null) ?? await feedPrice(canonical);
+  // A viewer explicitly confirms a live broker quote. Shared ideas fail closed if
+  // that quote disappears; the existing automated/feed fallback is unchanged.
+  const price = (quote.ok ? executablePrice(quote.data, side, "entry") : null) ?? (sharedIdea ? null : await feedPrice(canonical));
   if (price == null || !(price > 0)) return { ok: false, error: "entry_quote_unavailable" };
+  const fixedEntry = sharedIdea?.limitEntry;
+  if (fixedEntry != null && (!(fixedEntry > 0) || (side === "buy" ? price <= fixedEntry : price >= fixedEntry))) {
+    return { ok: false, error: "limit_entry_already_reached" };
+  }
+  if (sharedIdea && fixedEntry != null && tp != null && (side === "buy" ? price >= tp : price <= tp)) {
+    return { ok: false, error: "entry_target_already_crossed" };
+  }
+  const riskEntry = fixedEntry ?? price;
   if (stop != null) {
-    if (!bracketStillValid(side, price, stop, tp)) return { ok: false, error: "entry_bracket_already_crossed" };
+    if (!bracketStillValid(side, riskEntry, stop, tp)) return { ok: false, error: "entry_bracket_already_crossed" };
     if (risk) {
-      const sized = sizeFromRisk({ canonical, entry: price, stop, equity: risk.equity, riskPct: risk.riskPct, floorToMinLot: true });
+      const sized = sizeFromRisk({ canonical, entry: riskEntry, stop, equity: risk.equity, riskPct: risk.riskPct, floorToMinLot: true });
       if (!sized.ok || !(sized.lots > 0)) return { ok: false, error: "entry_size_unavailable" };
       qty = Math.min(qty, sized.lots);
     }
@@ -309,7 +319,10 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   // unlikely. IOC keeps the old semantics: fill now at this price or better, else cancel —
   // nothing rests on the book.
   // Gold enters at 1:1 or better against GENX's own target (owner 11-02); everything else keeps 0.8.
-  const limitPx = entryLimitPrice(side, price, stop, tp, prec, maxEntry, isGold(canonical) ? GOLD_MIN_TARGET_R : ENTRY_FLOOR_RR);
+  const limitPx = fixedEntry ?? entryLimitPrice(side, price, stop, tp, prec, maxEntry, isGold(canonical) ? GOLD_MIN_TARGET_R : ENTRY_FLOOR_RR);
+  if (sharedIdea && fixedEntry == null && (side === "buy" ? price > limitPx : price < limitPx)) {
+    return { ok: false, error: "entry_moved_past_approved_limit" };
+  }
   /*
    * THE SHAPE OF A GOLD TRADE (owner 11-02, goldRules.ts): a stop more than $15 from the entry, or a
    * GENX target nearer than the stop, is not placed — on any path (copy, follower, a member's play).
@@ -332,7 +345,7 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
    * leg moves.
    */
   const brokerTp = (() => {
-    if (tp == null || stop == null || !nearTargetApplies(canonical)) return tp;
+    if (sharedIdea?.preserveTarget || tp == null || stop == null || !nearTargetApplies(canonical)) return tp;
     // Measured from where the order will fill (owner 11-02: the take-profit is at least the stop, from the entry).
     const entryRef = expectedFill(side, price, limitPx);
     if (entryRef == null || !(entryRef > 0)) return tp;
@@ -341,6 +354,7 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   })();
   const norm = normalizeQuantity(canonical, qty, { quantityStep: tl.quantityStep, minQuantity: tl.minQuantity });
   if (!norm.ok || !(norm.qty > 0)) return { ok: false, error: "invalid_broker_quantity" };
+  if (sharedIdea && norm.qty > qty + 1e-9) return { ok: false, error: "broker_minimum_exceeds_reviewed_quantity" };
   const base = {
     accountId: a.accountId, accNum: a.accNum,
     tradableInstrumentId: tl.tradableInstrumentId, routeId: tl.routeId,
@@ -370,7 +384,7 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   const telem = (ok: boolean, orderId: string | null, positionId: string | null, error: string | null) => { if (execContext()) recordExec({ accountId: a.accountId, bid: quote.ok ? quote.data.bid : null, ask: quote.ok ? quote.data.ask : null, quoteAt, limitPrice: limitPx ?? null, qty: norm.qty, riskPct: risk?.riskPct ?? null, equity: risk?.equity ?? null, stop: stop ?? null, target: tp ?? null, submitAt, ackAt, ok, orderId, positionId, error }); };
   let note = "";
   if (!ord.ok && ord.uncertain) throw new Error("order_uncertain: " + ord.error);
-  if (!ord.ok && hasBracket && /take.?profit|bracket/i.test(ord.error)) {
+  if (!ord.ok && !sharedIdea && hasBracket && /take.?profit|bracket/i.test(ord.error)) {
     // Session-closed / rollover / pre-open: the broker won't accept a protected
     // order right now. Do NOT open anything — defer and let the next tick retry
     // once the session reopens. (This is the gold 21:00–22:00 UTC window.)
@@ -487,6 +501,33 @@ export async function placeFixedLotFollower(opts: {
   }
   await logEvent(opts.userId, { symbol: canonical, side: opts.side, qty: r.qty, status: "placed", reason: `${opts.source}${r.note}`.slice(0, 60), order_id: r.orderId, account_id: opts.accountId });
   return { ok: true, orderId: r.orderId, positionId: r.positionId, qty: r.qty };
+}
+
+/** One explicit, already reserved live-stream ticket on one owned account.
+ * Uses FLOW's existing broker pipe and bracket verification, while preserving
+ * the host's exact structural levels. No follower or automatic management is
+ * enabled by taking a shared idea. The caller owns consent and durable dedupe. */
+export async function placeStreamIdeaOrder(opts: {
+  userId: string; ideaId: string; account: ActiveAccount;
+  symbol: string; side: "buy" | "sell"; orderType: "market" | "limit";
+  entry: number; stop: number; target: number; qty: number; riskPct: number;
+  limitPrice: number; tag: string; notAfterMs: number;
+}): Promise<PlacedOnAccount> {
+  const a = opts.account;
+  if (a.equity == null || !(a.equity > 0)) return { ok: false, error: "account_equity_unavailable" };
+  const result = await withBrokerPriority("normal", () => placeOnAccount(
+    a, contractKey(opts.symbol), opts.side, opts.qty, opts.stop, opts.target, true,
+    { equity: a.equity!, riskPct: opts.riskPct }, opts.limitPrice, opts.tag, opts.notAfterMs,
+    { preserveTarget: true, ...(opts.orderType === "limit" ? { limitEntry: opts.entry } : {}) },
+  ));
+  await logEvent(opts.userId, {
+    symbol: contractKey(opts.symbol), side: opts.side, account_id: a.accountId,
+    qty: result.ok ? result.qty : opts.qty, status: result.ok ? "placed" : "error",
+    // "play" keeps recovery/automation from adopting this viewer-clicked order.
+    reason: `play:stream:${opts.ideaId}:${result.ok ? result.note || "accepted" : result.error}`.slice(0, 200),
+    ...(result.ok ? { order_id: result.orderId } : {}), entry: opts.entry, stop: opts.stop, tp: opts.target,
+  });
+  return result;
 }
 
 export type AccountFill = {

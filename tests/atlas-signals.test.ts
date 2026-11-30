@@ -262,6 +262,15 @@ test("saving reports unavailable when both device and server cannot retain a res
   });
 });
 
+test("a late save acknowledgement cannot announce a prior member's play to the new session", async (t) => {
+  let current = true;
+  t.mock.method(globalThis, "fetch", async () => { current = false; return json({ ok: true, saved: 1 }); });
+  await browserMock(async (_, events) => {
+    assert.equal(await saveAtlasPlay(atlasPlayResult(playPayload(), now)!, () => current), "synced");
+    assert.deepEqual(events, [SIGNALS_UPDATED_EVENT], "only the original session's immediate update is sent; no late saved acknowledgement");
+  });
+});
+
 test("a generated read cannot be saved with a different member's later session", async (t) => {
   let current = true;
   const calls: string[] = [];

@@ -47,7 +47,7 @@ const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinit
 const STYLE_WORD: Record<string, string> = { scalp: "Scalp", intraday: "Intraday", swing: "Swing" };
 const METHOD_WORD: Record<string, string> = { best: "Best", smc: "Smart Money", structure: "Structure" };
 
-export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, update, onDive, onAsk, onClose, live, ticket, copy, chat }: {
+export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, update, onDive, onAsk, onClose, live, ticket, copy, chat, share }: {
   r: PlayView;
   /** When the play was made (the generator's own rule). */
   madeMs: number;
@@ -62,6 +62,8 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
   ticket: React.ReactNode | null;
   copy: React.ReactNode | null;
   chat: React.ReactNode | null;
+  /** An explicitly clicked admin publication control, never part of generation or execution. */
+  share?: React.ReactNode;
 }) {
   const { isSimple } = useExperienceMode();
   const s = sanitizePlaySignal(r.signal);
@@ -190,6 +192,8 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
       {!isSimple && hasLevels && copy&&<div className="om-vision-copy">{copy}</div>}
       {!isSimple && <p className="om-play-decision">{decision}</p>}
       {s.chased && r.status === "open" && <p className="om-play-note" role="note"><b>Price has moved past the ideal entry.</b> {s.chase_note}</p>}
+
+      {share}
 
       {ticket && (
         <section className="om-play-next" aria-label="Execute this signal">

@@ -4,11 +4,16 @@ const viewerStorageKey = "om-stream-viewer:v1";
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
 /** A new broadcast gets its own audience, independent of previous sessions. */
-export function streamViewersTopic(playbackUrl: string): string | null {
+export function streamSessionId(playbackUrl: string): string | null {
   try {
     const match = new URL(playbackUrl).pathname.match(/^\/live\/([^/]+)\/index\.m3u8$/);
-    return match && uuid.test(match[1]) ? `stream-viewers:${match[1]}` : null;
+    return match && uuid.test(match[1]) ? match[1].toLowerCase() : null;
   } catch { return null; }
+}
+
+export function streamViewersTopic(playbackUrl: string): string | null {
+  const session = streamSessionId(playbackUrl);
+  return session ? `stream-viewers:${session}` : null;
 }
 
 /** Anonymous and shared across tabs, but rotated for each broadcast. */

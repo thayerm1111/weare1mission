@@ -5,6 +5,7 @@ import { Play, Radio, RefreshCw } from "lucide-react";
 import { StreamChat } from "./StreamChat";
 import { BroadcastStudio } from "./BroadcastStudio";
 import { StreamViewerCount } from "./StreamViewerCount";
+import { StreamLiveIdeas } from "./StreamLiveIdeas";
 
 type Broadcast = { state: "checking" | "offline" | "live" | "unavailable"; url?: string };
 
@@ -149,8 +150,9 @@ export function StreamRoom({ relay, host }: { relay: string | null; host: boolea
     </section>
     <div className="stream-caption"><div className="stream-caption-meta">
       <span className={`stream-status${state.state === "live" ? " stream-now" : ""}`}><i />{state.state === "live" ? "On air" : state.state === "offline" ? "Off air" : "Connecting"}</span>
-      {state.state === "live" && state.url && <StreamViewerCount playbackUrl={state.url} watching={!host && playingUrl === state.url} />}
+      <StreamViewerCount playbackUrl={state.url} live={state.state === "live"} watching={!host && playingUrl === state.url} viewed={state.state === "live" && playingUrl === state.url} />
     </div><span>Free to watch</span></div>
+    <StreamLiveIdeas playbackUrl={state.url} live={state.state === "live"} host={host} />
     </div><StreamChat host={host} /></div>
     {host && <BroadcastStudio enabled={Boolean(relay)} liveElsewhere={state.state === "live"} />}
   </>;

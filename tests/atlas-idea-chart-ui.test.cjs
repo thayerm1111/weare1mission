@@ -54,6 +54,7 @@ function harness(initial, options = {}) {
       if (name === 'lucide-react') return new Proxy({}, { get: (_, key) => `icon:${String(key)}` });
       if (name.endsWith('.css')) return {};
       if (name === '@/components/om/chart/SignalFocusChart') return { SignalFocusChart: 'SignalFocusChart' };
+      if (name === '@/components/stream/SendToLiveButton') return { SendToLiveButton: 'SendToLiveButton' };
       const base = name.startsWith('@/') ? path.join(ROOT, 'src', name.slice(2)) : name.startsWith('.') ? path.resolve(path.dirname(filename), name) : null;
       if (base) {
         const resolved = [base, `${base}.ts`, `${base}.tsx`].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());

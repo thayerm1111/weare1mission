@@ -60,6 +60,7 @@ function harness(initial = {}) {
     if (name === "@/lib/atlas/ideaChart") return {};
     if (name === "@/lib/atlas/open") return {};
     if (name === "@/components/om/experience") return {};
+    if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
     if (name.endsWith(".css")) return {};
     throw new Error("Unexpected hook dependency: " + name);
   });

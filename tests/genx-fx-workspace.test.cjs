@@ -44,6 +44,7 @@ function harness(file, exported, initial = {}, opts = {}) {
     '@/components/om/chart/OmChart': { OmChart: 'OmChart' },
     '@/components/om/ProductIcon': { ProductIcon: 'ProductIcon' },
     '@/components/om/ToolWalkthrough': { ToolWalkthrough: 'ToolWalkthrough' },
+    '@/components/stream/SendToLiveButton': { SendToLiveButton: 'SendToLiveButton' },
     '@/components/om/floor/Floor': { GenxCard: 'GenxCard' },
     '@/components/om/MobileSection': { MobileSection: 'MobileSection' },
     '@/components/portal/SetupLock': { SetupLock: 'SetupLock', SetupTimer: 'SetupTimer' },
