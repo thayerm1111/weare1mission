@@ -16,8 +16,12 @@
 .stream-standby p,.stream-overlay p{color:#c3cddd;margin:8px 0 0;line-height:1.4;font-size:clamp(.85rem,2vw,1rem)}
 .stream-overlay{background:#080c16d9;gap:14px}
 .stream-play-prompt{background:#080c1640}
-.stream-caption{padding:16px 2px 30px;gap:12px;font-size:.875rem;color:#bac6d9}
-.stream-caption span:first-child{display:inline-flex;gap:8px;align-items:center;color:#eff3ff}
+.stream-caption{padding:16px 2px 30px;gap:12px;font-size:.875rem;color:#bac6d9;flex-wrap:wrap}
+.stream-caption-meta{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.stream-caption .stream-status{display:inline-flex;gap:8px;align-items:center;color:#eff3ff;white-space:nowrap}
+.stream-viewers{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.stream-viewers svg{color:#bca5df}
+.stream-viewers strong{font-weight:600;font-variant-numeric:tabular-nums}
 .stream-caption i{display:inline-block;width:8px;height:8px;background:#788599;border-radius:50%}
 .stream-caption .stream-now i{background:#fa6069;box-shadow:0 0 12px #ff585977}
 .stream-studio{margin:0 0 35px;border:1px solid #ffffff25;border-radius:18px;background:#111620;padding:clamp(18px,4vw,32px)}
@@ -56,5 +60,5 @@
 .om-stream--member .stream-heading h1 span { color: var(--om-ai, #2365c0); }
 .om-stream--member .stream-heading p,
 .om-stream--member .stream-caption,
-.om-stream--member .stream-caption span:first-child { color: var(--om-text-2, #4c5263); }
+.om-stream--member .stream-caption .stream-status { color: var(--om-text-2, #4c5263); }
 .om-stream--member .om-member-preview { max-width: none; width: 100%; }
