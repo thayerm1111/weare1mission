@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">One Mission Live Trading</title>
+  <desc id="desc">A dark graphite and lavender preview for the One Mission live trading room. Watch. Learn. Connect. Free to watch.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17141e"/><stop offset=".56" stop-color="#0b0a10"/><stop offset="1" stop-color="#111017"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#a481d4" stop-opacity=".16"/><stop offset="1" stop-color="#a481d4" stop-opacity="0"/></radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#201b2c"/><stop offset="1" stop-color="#111017"/></linearGradient>
+    <linearGradient id="lavender" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e6d4ff"/><stop offset="1" stop-color="#ad89db"/></linearGradient>
+    <linearGradient id="chartFade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c4a1f0" stop-opacity=".14"/><stop offset="1" stop-color="#c4a1f0" stop-opacity="0"/></linearGradient>
+    <clipPath id="screen"><rect x="644" y="146" width="488" height="330" rx="24"/></clipPath>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <ellipse cx="1040" cy="320" rx="550" ry="490" fill="url(#glow)"/>
+  <path d="M64 124H1136" stroke="#ffffff" stroke-opacity=".10"/>
+  <g font-family="Inter, Open Sans, Arial, sans-serif">
+    <text x="64" y="86" fill="#f6f2fc" font-size="38" font-weight="700" letter-spacing="-2">OM</text>
+    <path d="M146 57V88" stroke="#70677d" stroke-opacity=".8"/>
+    <text x="168" y="80" fill="#e7e1f0" font-size="19" font-weight="600" letter-spacing="4">ONE MISSION</text>
+    <text x="1136" y="80" text-anchor="end" fill="#b4a8c6" font-size="15" font-weight="600" letter-spacing="2.5">THE LIVE TRADING ROOM</text>
+
+    <text x="60" y="270" fill="#f5f1fc" font-size="104" font-weight="600" letter-spacing="-5">Live</text>
+    <text x="60" y="378" fill="url(#lavender)" font-size="104" font-weight="600" letter-spacing="-5">Trading.</text>
+    <text x="65" y="438" fill="#b8b0c4" font-size="27" font-weight="400" letter-spacing="-.5">Watch. Learn. Connect.</text>
+
+    <rect x="644" y="146" width="488" height="330" rx="24" fill="url(#panel)" stroke="#736184" stroke-opacity=".5"/>
+    <g clip-path="url(#screen)">
+      <path d="M644 206H1132" stroke="#71617e" stroke-opacity=".25"/>
+      <text x="670" y="184" fill="#b6a9c8" font-size="12" font-weight="600" letter-spacing="2">MARKET ANALYSIS</text>
+      <g fill="none" stroke="#80708e" stroke-opacity=".11">
+        <path d="M670 258H1110M670 312H1110M670 366H1110M670 420H1110"/>
+        <path d="M718 225V450M790 225V450M862 225V450M934 225V450M1006 225V450M1078 225V450"/>
+      </g>
+      <path d="M670 397L701 380L732 387L763 360L794 368L825 340L856 351L887 316L918 329L949 302L980 312L1011 286L1042 300L1073 276L1104 287V456H670Z" fill="url(#chartFade)"/>
+      <g stroke="#c9a5f1" fill="#c9a5f1" stroke-width="2">
+        <path d="M687 365V415"/><rect x="679" y="382" width="16" height="17" rx="2"/>
+        <path d="M741 340V393"/><rect x="733" y="353" width="16" height="27" rx="2"/>
+        <path d="M795 326V383"/><rect x="787" y="337" width="16" height="32" rx="2"/>
+        <path d="M849 303V362"/><rect x="841" y="319" width="16" height="28" rx="2"/>
+        <path d="M903 280V338"/><rect x="895" y="294" width="16" height="24" rx="2"/>
+        <path d="M957 263V323"/><rect x="949" y="278" width="16" height="27" rx="2"/>
+        <path d="M1011 254V310"/><rect x="1003" y="267" width="16" height="22" rx="2"/>
+        <path d="M1065 248V305"/><rect x="1057" y="259" width="16" height="27" rx="2"/>
+      </g>
+      <g stroke="#74657f" fill="#74657f" stroke-width="2">
+        <path d="M714 353V409"/><rect x="706" y="374" width="16" height="20" rx="2"/>
+        <path d="M768 341V398"/><rect x="760" y="357" width="16" height="25" rx="2"/>
+        <path d="M822 321V378"/><rect x="814" y="343" width="16" height="22" rx="2"/>
+        <path d="M876 297V356"/><rect x="868" y="313" width="16" height="27" rx="2"/>
+        <path d="M930 281V344"/><rect x="922" y="303" width="16" height="27" rx="2"/>
+        <path d="M984 276V331"/><rect x="976" y="293" width="16" height="24" rx="2"/>
+        <path d="M1038 261V322"/><rect x="1030" y="282" width="16" height="26" rx="2"/>
+        <path d="M1092 256V313"/><rect x="1084" y="272" width="16" height="26" rx="2"/>
+      </g>
+      <circle cx="888" cy="326" r="70" fill="#15111e" fill-opacity=".45" stroke="#ceb0f5" stroke-opacity=".16"/>
+      <circle cx="888" cy="326" r="48" fill="url(#lavender)"/>
+      <path d="M878 307L906 326L878 345Z" fill="#20162d" stroke="#20162d" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="670" y="448" width="440" height="3" rx="1.5" fill="#665774" fill-opacity=".3"/>
+      <rect x="670" y="448" width="126" height="3" rx="1.5" fill="#bc98e4"/>
+    </g>
+    <path d="M64 518H1136" stroke="#ffffff" stroke-opacity=".10"/>
+    <rect x="64" y="548" width="177" height="38" rx="19" fill="#c7a5ec" fill-opacity=".10" stroke="#b79cd4" stroke-opacity=".27"/>
+    <text x="152.5" y="573" fill="#d6b9f6" text-anchor="middle" font-size="14" font-weight="600" letter-spacing="1.3">FREE TO WATCH</text>
+    <text x="1136" y="575" fill="#a59aac" text-anchor="end" font-size="21" letter-spacing="-.2">weare1mission.com/stream</text>
+  </g>
+</svg>

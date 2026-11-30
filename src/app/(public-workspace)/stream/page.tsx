@@ -1,14 +1,10 @@
-import type { Metadata } from "next";
+import { streamMetadata } from "@/lib/stream-metadata";
 import { redirect } from "next/navigation";
 import { StreamWorkspace } from "@/components/stream/StreamWorkspace";
 import { streamVisitor } from "@/app/stream/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "One Mission Live",
-  description: "Watch the One Mission trading desk live. Free to watch, no membership required.",
-  alternates: { canonical: "/stream" },
-};
+export const metadata = streamMetadata;
 
 export default async function StreamPage() {
   const { member } = await streamVisitor();
