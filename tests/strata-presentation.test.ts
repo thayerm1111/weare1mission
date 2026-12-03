@@ -55,7 +55,7 @@ test("server quote bounds preserve the existing ready gate for later fresh ticks
   assert.ok(output.readyQuoteWindow, "The confirmed setup can qualify when a fresh quote arrives");
   assert.equal(output.readyQuoteWindow.setupId, setup.id);
   for (const price of [3599, 3600.70, 3600.75, 3602, 3603.25, 3603.30, 3610]) {
-    const inWindow = price >= output.readyQuoteWindow.min && price <= output.readyQuoteWindow.max;
+    const inWindow: boolean = price >= output.readyQuoteWindow.min && price <= output.readyQuoteWindow.max;
     assert.equal(inWindow, generate(state({ price }), now, true).tier === "ready", String(price));
   }
 });

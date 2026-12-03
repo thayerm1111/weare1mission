@@ -13,6 +13,8 @@ import {
 } from "@/lib/training/academy-progress";
 import { AcademyPractice } from "./AcademyPractice";
 import { LessonFilm } from "./LessonFilm";
+import { AcademyLevels } from "./AcademyLevels";
+import { useAcademyLearning } from "./useAcademyLearning";
 import "./academy.css";
 
 type LessonMode = "watch" | "practice" | "notes";
@@ -48,6 +50,7 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
   practiceChecks: readonly AcademyPracticeCheck[];
   viewerCode?: string;
 }) {
+  const learning = useAcademyLearning();
   const [activeId, setActiveId] = useState(FIRST);
   const [progress, setProgress] = useState<CourseProgress>(EMPTY_PROGRESS);
   const progressRef = useRef<CourseProgress>(EMPTY_PROGRESS);
@@ -116,24 +119,33 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
     tabButtons.current[destination]?.focus();
   }
 
+  const displayProgress: CourseProgress = learning.learning ? {
+    ...progress,
+    lessons: Object.fromEntries(academyLessons.map(item => {
+      const local = progress.lessons[item.id] ?? EMPTY_LESSON;
+      const verified = learning.learning?.foundation[item.id];
+      return [item.id, verified ? { position: verified.watched ? local.position : (verified.resumePosition ?? 0), watched: verified.watched, practiced: verified.practiced } : { ...local, watched: false, practiced: false }];
+    })),
+  } : progress;
+
   const lesson = academyLessons.find((item) => item.id === activeId) ?? academyLessons[0];
   const film = academyMedia.find((item) => item.lessonId === lesson.id);
   const experience = academyExperience[lesson.id];
   const phase = PHASES.find((item) => item.lessonIds.includes(lesson.id));
-  const current = progress.lessons[lesson.id] ?? EMPTY_LESSON;
-  const watched = academyLessons.filter((item) => progress.lessons[item.id]?.watched).length;
-  const practiced = academyLessons.filter((item) => progress.lessons[item.id]?.practiced).length;
+  const current = displayProgress.lessons[lesson.id] ?? EMPTY_LESSON;
+  const watched = academyLessons.filter((item) => displayProgress.lessons[item.id]?.watched).length;
+  const practiced = academyLessons.filter((item) => displayProgress.lessons[item.id]?.practiced).length;
   const next = academyLessons.find((item) => item.number === lesson.number + 1);
   const minutes = Math.round(academyMedia.reduce((total, item) => total + item.duration, 0) / 60);
   const lastLesson = academyLessons.find((item) => item.id === progress.lastLessonId) ?? academyLessons[0];
-  const lastProgress = progress.lessons[lastLesson.id] ?? EMPTY_LESSON;
+  const lastProgress = displayProgress.lessons[lastLesson.id] ?? EMPTY_LESSON;
   const resumeLesson = !lastProgress.watched || !lastProgress.practiced ? lastLesson
-    : academyLessons.find((item) => item.number > lastLesson.number && (!progress.lessons[item.id]?.watched || !progress.lessons[item.id]?.practiced))
-      ?? academyLessons.find((item) => !progress.lessons[item.id]?.watched || !progress.lessons[item.id]?.practiced)
+    : academyLessons.find((item) => item.number > lastLesson.number && (!displayProgress.lessons[item.id]?.watched || !displayProgress.lessons[item.id]?.practiced))
+      ?? academyLessons.find((item) => !displayProgress.lessons[item.id]?.watched || !displayProgress.lessons[item.id]?.practiced)
       ?? lastLesson;
-  const resumeProgress = progress.lessons[resumeLesson.id] ?? EMPTY_LESSON;
+  const resumeProgress = displayProgress.lessons[resumeLesson.id] ?? EMPTY_LESSON;
   const resumePractice = resumeProgress.watched && !resumeProgress.practiced;
-  const hasStarted = Object.values(progress.lessons).some((item) => item.position > 0 || item.watched || item.practiced);
+  const hasStarted = Object.values(displayProgress.lessons).some((item) => item.position > 0 || item.watched || item.practiced);
   const allComplete = watched === academyLessons.length && practiced === academyLessons.length;
   const resumeLabel = allComplete ? "Revisit a lesson" : resumePractice ? "Continue with practice" : hasStarted ? "Continue learning" : "Start learning";
 
@@ -153,14 +165,16 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
       </div>
     </header>
 
+    <AcademyLevels learning={learning.learning} loading={learning.loading} error={learning.error} onRetry={() => void learning.refresh()} />
+
     <nav className="academy-phases" aria-label="Course phases">
       {PHASES.map((item) => {
         const members = academyLessons.filter((entry) => item.lessonIds.includes(entry.id));
-        const complete = members.filter((entry) => progress.lessons[entry.id]?.watched && progress.lessons[entry.id]?.practiced).length;
+        const complete = members.filter((entry) => displayProgress.lessons[entry.id]?.watched && displayProgress.lessons[entry.id]?.practiced).length;
         const active = item.id === phase?.id;
         return <button key={item.id} type="button" aria-pressed={active} disabled={!hydrated} onClick={() => {
           if (active) return;
-          const target = members.find((entry) => !progress.lessons[entry.id]?.watched || !progress.lessons[entry.id]?.practiced) ?? members[0];
+          const target = members.find((entry) => !displayProgress.lessons[entry.id]?.watched || !displayProgress.lessons[entry.id]?.practiced) ?? members[0];
           if (target) chooseLesson(target.id);
         }}>
           <span className="academy-phase-name">{item.title}{complete === members.length ? <CheckCircle2 size={16} aria-label="Phase completed" /> : null}</span>
@@ -193,9 +207,9 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
         </div>
 
         <div className="academy-mode-panel" role="tabpanel" id="academy-watch-panel" aria-labelledby="academy-watch-tab" hidden={mode !== "watch"} tabIndex={0}>
-          {hydrated ? <LessonFilm key={lesson.id} lesson={lesson} film={film} viewerCode={viewerCode} progress={current} active={mode === "watch"}
+          {hydrated && !learning.loading ? <LessonFilm key={`${lesson.id}:${learning.learning?.authenticated ? "verified" : "guest"}`} lesson={lesson} film={film} viewerCode={viewerCode} progress={current} active={mode === "watch"}
             playRequest={playIntent?.lessonId === lesson.id ? playIntent.request : 0}
-            onProgress={(update) => updateLesson(lesson.id, update)} />
+            onProgress={(update) => updateLesson(lesson.id, update)} onActivity={(value) => learning.activity(lesson.id, value)} />
             : <div className="academy-video-placeholder" role="status" aria-busy="true"><PlayCircle size={28} aria-hidden="true" /><span>Getting your lesson ready…</span></div>}
           <div className="academy-watch-next">
             <div><span className="academy-eyebrow">Make it stick</span><p>{current.practiced ? "Your practice is complete. Revisit it anytime." : "Read the example. Make the call. See why."}</p></div>
@@ -206,7 +220,7 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
         </div>
 
         <div className="academy-mode-panel" role="tabpanel" id="academy-practice-panel" aria-labelledby="academy-practice-tab" hidden={mode !== "practice"} tabIndex={0}>
-          {hydrated ? <AcademyPractice key={lesson.id} check={practiceChecks.find(check => check.lessonId === lesson.id)} practiced={current.practiced} onComplete={() => updateLesson(lesson.id, { practiced: true })} />
+          {hydrated && !learning.loading ? <AcademyPractice key={lesson.id} check={practiceChecks.find(check => check.lessonId === lesson.id)} practiced={current.practiced} onComplete={() => updateLesson(lesson.id, { practiced: true })} onAnswer={(optionId) => learning.practice(lesson.id, optionId)} />
             : <p className="academy-loading" role="status">Getting your practice ready…</p>}
         </div>
 
@@ -244,7 +258,7 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
               <h3 id={"academy-path-" + item.id}>{item.title}</h3>
               <ol>{academyLessons.filter((entry) => item.lessonIds.includes(entry.id)).map((entry) => {
                 const media = academyMedia.find((asset) => asset.lessonId === entry.id);
-                const saved = progress.lessons[entry.id] ?? EMPTY_LESSON;
+                const saved = displayProgress.lessons[entry.id] ?? EMPTY_LESSON;
                 const detail = academyExperience[entry.id];
                 return <li key={entry.id}><button type="button" aria-current={entry.id === lesson.id ? "step" : undefined} aria-controls="academy-current-panel" disabled={!hydrated} onClick={() => chooseLesson(entry.id)}>
                   <span className="academy-lesson-thumb"><img src={detail?.thumbnail ?? media?.poster} alt="" loading="lazy" /><span>{String(entry.number).padStart(2, "0")}</span></span>
@@ -252,7 +266,7 @@ export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewer
                 </button></li>;
               })}</ol>
             </section>)}
-            <p className="academy-storage-note" role={storageAvailable ? undefined : "status"}>{storageAvailable ? "Your watching and practice progress is saved in this browser." : "Progress is saved for this visit. Your browser is blocking local saving."}</p>
+            <p className="academy-storage-note" role={storageAvailable ? undefined : "status"}>{learning.learning ? "Verified completion is saved to your account. Browser marks keep your place; watch and answer while signed in to earn the Advanced unlock." : storageAvailable ? "Your watching and practice progress is saved in this browser. Sign in to record the completion required for Advanced." : "Progress is saved for this visit. Your browser is blocking local saving."}</p>
           </div>
         </details>
       </aside>

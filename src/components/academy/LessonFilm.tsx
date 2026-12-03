@@ -5,8 +5,9 @@ import type { CSSProperties } from "react";
 import { Captions, Pause, Play, RotateCcw } from "lucide-react";
 import { academyTime, type AcademyLesson, type AcademyMedia } from "@/lib/training/academy";
 import type { LessonProgress } from "@/lib/training/academy-progress";
+import type { FilmActivity } from "./useAcademyLearning";
 
-export function LessonFilm({ lesson, film, viewerCode, progress, active, playRequest, onProgress }: {
+export function LessonFilm({ lesson, film, viewerCode, progress, active, playRequest, onProgress, onActivity }: {
   lesson: AcademyLesson;
   film?: AcademyMedia;
   viewerCode?: string;
@@ -14,6 +15,7 @@ export function LessonFilm({ lesson, film, viewerCode, progress, active, playReq
   active: boolean;
   playRequest: number;
   onProgress: (update: Partial<LessonProgress>) => void;
+  onActivity?: (activity: FilmActivity) => void;
 }) {
   const player = useRef<HTMLVideoElement>(null);
   const initialized = useRef(false);
@@ -21,6 +23,8 @@ export function LessonFilm({ lesson, film, viewerCode, progress, active, playReq
   const handledPlayRequest = useRef(0);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
+  const onActivityRef = useRef(onActivity);
+  onActivityRef.current = onActivity;
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -31,13 +35,18 @@ export function LessonFilm({ lesson, film, viewerCode, progress, active, playReq
     const save = () => {
       if (initialized.current && video && Number.isFinite(video.currentTime)) onProgressRef.current({ position: video.currentTime });
     };
-    const onVisibility = () => { if (document.visibilityState === "hidden") save(); };
-    window.addEventListener("pagehide", save);
+    const endVisit = () => {
+      save();
+      if (initialized.current && video) onActivityRef.current?.({ position: video.currentTime, playing: false });
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") endVisit(); };
+    window.addEventListener("pagehide", endVisit);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pagehide", endVisit);
       document.removeEventListener("visibilitychange", onVisibility);
       save();
+      if (video && initialized.current) onActivityRef.current?.({ position: video.currentTime, playing: false });
       video?.pause();
     };
   }, []);
@@ -76,13 +85,15 @@ export function LessonFilm({ lesson, film, viewerCode, progress, active, playReq
           const selected = film.chapters.reduce((value, item, index) => item.start <= video.currentTime ? index : value, 0);
           setChapter((before) => before === selected ? before : selected);
           savePosition(video);
+          if (!video.seeking && !video.paused) onActivityRef.current?.({ position: video.currentTime, playing: true });
         }}
-        onPlay={() => setPlaying(true)}
-        onPause={(event) => { setPlaying(false); savePosition(event.currentTarget, true); }}
-        onSeeked={(event) => savePosition(event.currentTarget, true)}
+        onPlay={(event) => { setPlaying(true); onActivityRef.current?.({ position: event.currentTarget.currentTime, playing: true }); }}
+        onPause={(event) => { setPlaying(false); savePosition(event.currentTarget, true); onActivityRef.current?.({ position: event.currentTarget.currentTime, playing: false }); }}
+        onSeeked={(event) => { savePosition(event.currentTarget, true); onActivityRef.current?.({ position: event.currentTarget.currentTime, playing: !event.currentTarget.paused, seeking: true }); }}
         onEnded={(event) => {
           setPlaying(false);
           if (initialized.current) onProgressRef.current({ position: event.currentTarget.duration, watched: true });
+          onActivityRef.current?.({ position: event.currentTarget.duration, playing: false, ended: true });
         }}
         onError={() => { initialized.current = false; setFailed(true); setLoaded(false); setPlaying(false); }}>
         {film.captions ? <track kind="captions" src={film.captions} srcLang="en" label="English" /> : null}

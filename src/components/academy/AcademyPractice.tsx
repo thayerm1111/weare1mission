@@ -277,8 +277,8 @@ function Illustration({ kind, reveal, stage }: { kind: AcademyPracticeKind; reve
 }
 
 /** Mount with key={lessonId}; progress belongs to the parent, never to a video-ended event. */
-export function AcademyPractice({ check, practiced, onComplete }: {
-  check?: AcademyPracticeCheck; practiced: boolean; onComplete: () => void;
+export function AcademyPractice({ check, practiced, onComplete, onAnswer }: {
+  check?: AcademyPracticeCheck; practiced: boolean; onComplete: () => void; onAnswer?: (optionId: string) => void;
 }) {
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [stage, setStage] = useState(0);
@@ -297,6 +297,7 @@ export function AcademyPractice({ check, practiced, onComplete }: {
   function chooseAnswer(id: string) {
     const assessment = assessPracticeCheck(check, id);
     if (!assessment) return;
+    onAnswer?.(id);
     setAnswerId(id);
     setStage(0);
     if (assessment.correct && !reported.current) {
