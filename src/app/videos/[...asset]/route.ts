@@ -4,6 +4,10 @@ import assets from "../../../../media/tool-guides/manifest.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Signed playback URLs expire. Never reuse a cached Storage signing response,
+// including across deployments where Next's Data Cache can retain an old token.
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 const headers = {
   "Cache-Control": "no-store",

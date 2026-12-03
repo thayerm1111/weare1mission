@@ -91,3 +91,104 @@ test("public media requests cannot expose storage objects outside the release ma
   }
   assert.deepEqual(p.issued, []);
 });
+
+test("Next's production runtime refreshes media signatures even when an expired signing response is already cached", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalAsyncLocalStorage = globalThis.AsyncLocalStorage;
+  globalThis.AsyncLocalStorage ??= require("node:async_hooks").AsyncLocalStorage;
+  const { AppRouteRouteModule } = require("next/dist/compiled/next-server/app-route.runtime.prod.js");
+  const { NextRequest } = require("next/dist/server/web/spec-extension/request");
+  const { IncrementalCache, CacheHandler } = require("next/dist/server/lib/incremental-cache");
+  const { createClient } = require("@supabase/supabase-js");
+
+  // Only the storage transport and cache persistence are test doubles. Next's
+  // route configuration, fetch policy/keying, and the Supabase signing POST run
+  // through their installed production implementations.
+  const entries = new Map();
+  class MemoryStorage extends CacheHandler {
+    async get(key) { return entries.get(key) ?? null; }
+    async set(key, value) { entries.set(key, { value, lastModified: Date.now() }); }
+  }
+  const prerenderManifest = {
+    version: 4, routes: {}, dynamicRoutes: {}, notFoundRoutes: [],
+    preview: { previewModeId: "media-cache-test", previewModeSigningKey: "unused", previewModeEncryptionKey: "unused" },
+  };
+  const incrementalCache = new IncrementalCache({
+    dev: false, appDir: true, fetchCache: true, requestHeaders: {},
+    getPrerenderManifest: () => prerenderManifest, CurCacheHandler: MemoryStorage,
+    experimental: { ppr: false },
+  });
+  let now = Math.floor(Date.now() / 1000);
+  let signedRequests = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    assert.equal(url.origin, "https://storage.example.test");
+    assert.match(url.pathname, /^\/storage\/v1\/object\/sign\/member-tutorials\//);
+    assert.equal(init.method, "POST");
+    const { expiresIn } = JSON.parse(init.body);
+    assert.equal(expiresIn, 900);
+    signedRequests += 1;
+    const token = Buffer.from(JSON.stringify({ iat: now, exp: now + expiresIn, serial: signedRequests })).toString("base64url");
+    return Response.json({ signedURL: url.pathname.replace("/storage/v1", "") + "?token=" + token });
+  };
+
+  try {
+    const userland = {};
+    const dependencies = {
+      "@/lib/mission/media": { serveMissionOverview: () => { throw new Error("Unexpected mission asset"); } },
+      "@/lib/supabase/admin": {
+        createAdminClient: () => createClient("https://storage.example.test", "test-service-key", {
+          auth: { autoRefreshToken: false, persistSession: false },
+        }),
+      },
+      "../../../../media/tool-guides/manifest.json": manifest,
+    };
+    new Function("require", "exports", outputText)(id => { assert.ok(id in dependencies); return dependencies[id]; }, userland);
+    function moduleFor(exports) {
+      return new AppRouteRouteModule({
+        userland: exports, resolvedPagePath: "/app/videos/[...asset]/route.ts",
+        definition: { kind: "APP_ROUTE", page: "/videos/[...asset]/route", pathname: "/videos/[...asset]", filename: "route", bundlePath: "app/videos/[...asset]/route" },
+      });
+    }
+    const asset = academy[0].src.replace(/^\/videos\//, "");
+    async function request(route, method = "GET") {
+      const context = {
+        params: { asset: asset.split("/") }, prerenderManifest,
+        renderOpts: { supportsDynamicResponse: true, originalPathname: "/videos/[...asset]/route", incrementalCache, experimental: { ppr: false } },
+      };
+      const response = await route.handle(new NextRequest("https://example.org/videos/" + asset, { method, headers: { Range: "bytes=0-1" } }), context);
+      await context.renderOpts.waitUntil;
+      assert.equal(response.status, 307);
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      return JSON.parse(Buffer.from(new URL(response.headers.get("location")).searchParams.get("token"), "base64url").toString());
+    }
+
+    // Reproduce the original defect, including a cache entry surviving release:
+    // force-dynamic and a no-store RESPONSE alone did not prevent POST caching.
+    const oldExports = { ...userland };
+    delete oldExports.fetchCache;
+    delete oldExports.revalidate;
+    const oldRoute = moduleFor(oldExports);
+    const original = await request(oldRoute);
+    now += 901;
+    const expired = await request(oldRoute);
+    assert.deepEqual(expired, original);
+    assert.ok(expired.exp < now);
+    assert.equal(signedRequests, 1);
+    assert.ok(entries.size > 0, "the regression harness must exercise the real persistent fetch cache");
+
+    const currentRoute = moduleFor(userland);
+    for (const method of ["GET", "HEAD", "GET"]) {
+      const before = signedRequests;
+      const fresh = await request(currentRoute, method);
+      assert.equal(signedRequests, before + 1, "every media request must reach the signing service");
+      assert.equal(fresh.iat, now);
+      assert.ok(fresh.exp > now, "an expired cached signature must never be reused");
+      now += 901;
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalAsyncLocalStorage === undefined) delete globalThis.AsyncLocalStorage;
+    else globalThis.AsyncLocalStorage = originalAsyncLocalStorage;
+  }
+});
