@@ -97,7 +97,7 @@ type Side = "ones" | "builders";
 /** Keep the desktop admin's classic navigation while retaining the workspace launcher on media pages. */
 export function ClassicMediaDock() {
   const path = usePathname();
-  if (path !== "/portal/tutorials" && path !== "/portal/stream" && path !== "/portal/academy" && path !== "/portal/one-mission" && path !== "/portal/coneqtx") return null;
+  if (path !== "/portal/tutorials" && path !== "/portal/stream" && path !== "/portal/academy" && !path.startsWith("/portal/academy/") && path !== "/portal/one-mission" && path !== "/portal/coneqtx") return null;
   return <div className="om-app om-os om-classic-media-dock"><AppDock /></div>;
 }
 

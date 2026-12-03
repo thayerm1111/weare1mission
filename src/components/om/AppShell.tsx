@@ -158,7 +158,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
   const destination = NAV.find((item) => item.key === here);
   const inTutorials = path === "/portal/tutorials";
   const inStream = path === "/portal/stream";
-  const inAcademy = path === "/portal/academy";
+  const inAcademy = path === "/portal/academy" || path.startsWith("/portal/academy/");
   const inConeqtx = path === "/portal/coneqtx";
   const inMission = path === "/portal/one-mission" || inConeqtx;
   const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : inAcademy ? "Academy" : inConeqtx ? "ConeqtX" : inMission ? "One Mission" : undefined);
@@ -203,7 +203,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
 function AccountPlacement() {
   const path = usePathname() || "";
   const here = activeKey(path, useSearchParams().get("view"));
-  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/academy" || path === "/portal/one-mission" || path === "/portal/coneqtx") return null;
+  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/academy" || path.startsWith("/portal/academy/") || path === "/portal/one-mission" || path === "/portal/coneqtx") return null;
   return <div className="om-account-placement" data-workspace={here} data-mobile-visible={here === "floor" || here === "flow" ? "true" : undefined}><FlowAccountBar /></div>;
 }
 

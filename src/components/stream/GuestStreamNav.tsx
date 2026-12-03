@@ -14,7 +14,7 @@ export function GuestStreamNav() {
   const path = usePathname();
   const inTutorials = path === "/tutorials";
   const inStream = path === "/stream";
-  const inAcademy = path === "/academy";
+  const inAcademy = path === "/academy" || path.startsWith("/academy/");
   const inMission = path === "/one-mission" || path === "/coneqtx";
   return <header className="om-look-graphite guest-stream-header">
     <div className="om-app om-os guest-stream-nav">

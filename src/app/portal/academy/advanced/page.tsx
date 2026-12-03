@@ -4,7 +4,7 @@ import { AdvancedAcademy } from "@/components/academy/AdvancedAcademy";
 import { getProfile } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Advanced Gold Academy | One Mission", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "Advanced Gold Academy | One Mission" }, robots: { index: false, follow: false } };
 
 export default async function AdvancedAcademyPage() {
   const profile = await getProfile();
