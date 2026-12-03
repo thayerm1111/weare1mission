@@ -104,10 +104,10 @@
   {
     "lessonId": "break-and-retest",
     "src": "/videos/tool-guides/academy-04-break-and-retest-v1.mp4",
-    "poster": "/images/academy/04-break-and-retest.jpg",
+    "poster": "/images/academy/covers/break-and-retest.svg",
     "captions": "/videos/tool-guides/academy-04-break-and-retest-v1.vtt",
     "duration": 233.041667,
-    "aspectRatio": "9/16",
+    "aspectRatio": "16/9",
     "chapters": [
       {
         "title": "Choose the setup before the move",

@@ -37,3 +37,7 @@ export const guides: Record<GuideId, VideoGuide> = {
 };
 
 export const guideOrder: readonly GuideId[] = ["atlas", "genx", "strata", "plays", "nitrous", "welcome"];
+
+export function guideFromQuery(value: unknown): GuideId | null {
+  return typeof value === "string" && guideOrder.includes(value as GuideId) ? value as GuideId : null;
+}

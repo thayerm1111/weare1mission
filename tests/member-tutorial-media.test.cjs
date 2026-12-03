@@ -52,7 +52,7 @@ test("all tutorials and academy films use the media route and have public poster
     assert.ok(manifest[film.src.replace(/^\/videos\//, "")], film.src);
     assert.ok(manifest[film.captions.replace(/^\/videos\//, "")], film.captions);
     assert.equal(fs.existsSync(path.join(root, "public", film.poster)), true, film.poster);
-    assert.equal(film.aspectRatio, "9/16");
+    assert.ok(["9/16", "16/9"].includes(film.aspectRatio), `${film.lessonId}: supported native video proportions`);
     assert.equal(film.chapters.length, 6);
     assert.ok(film.chapters.every((chapter, index) => chapter.start >= 0 && chapter.start < film.duration
       && (index === 0 || chapter.start > film.chapters[index - 1].start)), film.lessonId);

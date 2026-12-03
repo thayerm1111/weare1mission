@@ -6,7 +6,7 @@ import { TradingAcademy } from "@/components/academy/TradingAcademy";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Trading Academy | One Mission",
-  description: "Eight guided gold trading lessons, from market structure and price action to TradingView and TradeLocker. Watch the One Mission Trading Academy.",
+  description: "Eight gold trading lessons with visual practice, guided video chapters, and a clear path from chart foundations to TradingView and TradeLocker. Learn in the One Mission Trading Academy.",
   alternates: { canonical: "/academy" },
 };
 
