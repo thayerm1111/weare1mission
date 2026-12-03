@@ -10,13 +10,14 @@ import { openAtlas } from "@/lib/atlas/open";
 import { StrataChart } from "./StrataChart";
 import { priceStructure, type ChartFrame } from "./priceStructure";
 import type { Analysis, Bar, Regime, Scenario } from "@/lib/strata/engine";
-import { generatePossibleEntry, type GeneratedOpportunity } from "@/lib/strata/generate";
+import type { GeneratedOpportunity } from "@/lib/strata/generate";
+import type { StrataPresentation } from "@/lib/strata/presentation";
 import { VisionDirection, VisionLevels, type VisionFact } from "@/components/om/vision/VisionDirection";
 import { MarketStory, storyDirection, type StoryFeed } from "../simple/MarketStory";
 import { useExperienceMode } from "@/components/om/experience";
 import "./strata.css";
 
-type Feed = {
+type Feed = StrataPresentation & {
   ok?: boolean; analysis: Analysis; asOf: string; lastCandleAt: string; price: number;
   quoteSource: "stream" | "delayed" | "candle"; quoteReceivedAt: string | null; quoteProviderAt?: string | null; marketClosed: boolean;
   dataStale: boolean; bars: { m5: Bar[]; m15: Bar[]; h1: Bar[]; h4: Bar[] };
@@ -61,7 +62,10 @@ function validFeed(value: unknown): value is Feed {
     [analysis.regimeLabel, analysis.structure, analysis.momentum, analysis.status].every((item) => typeof item === "string") &&
     [analysis.asOf, analysis.atr, analysis.efficiency].every((item) => num(item) !== null) &&
     !!analysis.range && [analysis.range.high, analysis.range.low, analysis.range.topTouches, analysis.range.bottomTouches].every((item) => num(item) !== null) &&
-    strings(analysis.reasons) && strings(analysis.warnings) && validScenario(analysis.primary) && validScenario(analysis.secondary);
+    strings(analysis.reasons) && strings(analysis.warnings) && validScenario(analysis.primary) && validScenario(analysis.secondary) &&
+    validOpportunity(state.liveIdea) && positive(state.presentationExpiresAt) &&
+    (state.readyQuoteWindow === null || !!state.readyQuoteWindow && typeof state.readyQuoteWindow.setupId === "string" &&
+      positive(state.readyQuoteWindow.min) && positive(state.readyQuoteWindow.max) && state.readyQuoteWindow.min <= state.readyQuoteWindow.max);
 }
 function validOpportunity(value: unknown): value is GeneratedOpportunity {
   if (!value || typeof value !== "object") return false;
@@ -242,16 +246,9 @@ export function StrataWorkspace() {
     (!feed.quoteProviderAt || now - Date.parse(feed.quoteProviderAt) >= -3000 && now - Date.parse(feed.quoteProviderAt) <= 6000);
   const quote = tickFresh ? tick!.price : num(feed?.price);
   const chosen = alternative && analysis?.secondary ? analysis.secondary : analysis?.primary ?? null;
-  // The first screen always maps a defensible CONDITIONAL watch when one exists,
-  // even when the strict auto-execution engine says "NO_SETUP".
-  const liveIdea = useMemo(() => {
-    if (!feed) return null;
-    return generatePossibleEntry({
-      analysis: feed.analysis, bars: feed.bars.m15, price: quote ?? feed.price,
-      generatedAt: now || Date.parse(feed.asOf), marketOpen: !feed.marketClosed,
-      quoteFresh: tickFresh || feedQuoteFresh, dataStale: feed.dataStale || !!error,
-    });
-  }, [feed, quote, now, tickFresh, feedQuoteFresh, error]);
+  // The member-authorized server computes conditional watches. A browser only
+  // renders the returned plan and checks that its snapshot is still current.
+  const liveIdea = feed && !feed.dataStale && !error && now <= feed.presentationExpiresAt ? feed.liveIdea : null;
   const displayedPlan = generated ? generated.scenario : chosen ?? liveIdea?.scenario ?? null;
   const displayFeed = generated && generatedSnapshot ? generatedSnapshot : feed;
   const displayAnalysis = displayFeed?.analysis ?? analysis;
@@ -262,7 +259,9 @@ export function StrataWorkspace() {
     liveIdea?.scenario ? liveIdea.reasons : analysis?.reasons ??
       ["Waiting for a confirmed market structure."];
   const stage = analysis?.status ?? "NO_SETUP";
-  const planReady = !generated && !error && liveIdea?.tier === "ready" && chosen?.id === liveIdea.scenario?.id;
+  const readyWindow = feed?.readyQuoteWindow;
+  const planReady = !generated && !error && !!liveIdea && open && (tickFresh || feedQuoteFresh) &&
+    !!readyWindow && chosen?.id === readyWindow.setupId && quote !== null && quote >= readyWindow.min && quote <= readyWindow.max;
   const reg = analysis?.regime ?? "transition";
   const detectedRegime = analysis && !feed?.dataStale && !error && reg !== "transition"
     ? reg : null;

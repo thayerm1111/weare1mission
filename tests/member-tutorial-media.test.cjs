@@ -25,6 +25,7 @@ function playback() {
     },
   };
   const dependencies = {
+    "@/lib/training/media-access": { mediaAccessDenied: async () => null },
     "@/lib/mission/media": { serveMissionOverview: () => { throw new Error("Tutorial requests must keep their existing media handler."); } },
     "@/lib/supabase/admin": { createAdminClient: () => ({ storage: { from: bucket => { assert.equal(bucket, "member-tutorials"); return storage; } } }) },
     "../../../../media/tool-guides/manifest.json": manifest,
@@ -135,7 +136,8 @@ test("Next's production runtime refreshes media signatures even when an expired 
   try {
     const userland = {};
     const dependencies = {
-      "@/lib/mission/media": { serveMissionOverview: () => { throw new Error("Unexpected mission asset"); } },
+      "@/lib/training/media-access": { mediaAccessDenied: async () => null },
+    "@/lib/mission/media": { serveMissionOverview: () => { throw new Error("Unexpected mission asset"); } },
       "@/lib/supabase/admin": {
         createAdminClient: () => createClient("https://storage.example.test", "test-service-key", {
           auth: { autoRefreshToken: false, persistSession: false },

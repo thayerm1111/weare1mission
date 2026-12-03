@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,6 +25,8 @@ export async function GET() {
   if (!supabase) return json({ error: "not_configured", ticks: [] }, 503);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const now = Date.now();
   if (cached && now - cached.at < TTL_MS)
     return json({ ticks: cached.ticks, serverAt: new Date(now).toISOString() });

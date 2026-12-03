@@ -61,7 +61,7 @@ async function balanceOf(supabase: NonNullable<ReturnType<typeof createClient>>)
 export async function passState(userId: string, supabase: NonNullable<ReturnType<typeof createClient>>): Promise<PassState> {
   const base = { cost: CC_PASS_COST, minutes: CC_PASS_MS / 60_000 };
   const profile = await accessProfile(userId);
-  if (!memberProfileIsActive(profile)) return { ...base, active: false, admin: false, preview: !(await previewInfo(userId)).used, expiresAt: null, balance: null };
+  if (!memberProfileIsActive(profile)) return { ...base, active: false, admin: false, preview: false, expiresAt: null, balance: null };
   if (profile?.role === "admin") return { ...base, active: true, admin: true, expiresAt: null, balance: null };
   const exp = await passExpiry(userId);
   const active = exp != null && exp > Date.now();
@@ -105,7 +105,11 @@ export async function claimPreview(userId: string, token: string): Promise<boole
 
 /** For the entrance only: a paid window, or a free preview claimed in the last few minutes. */
 export async function hasPassOrPreview(userId: string): Promise<{ ok: boolean; preview: boolean }> {
-  if (await hasPass(userId)) return { ok: true, preview: false };
+  // A previously claimed preview never outlives the member's current approval.
+  const profile = await accessProfile(userId);
+  if (!memberProfileIsActive(profile)) return { ok: false, preview: false };
+  const exp = profile?.role === "admin" ? null : await passExpiry(userId);
+  if (profile?.role === "admin" || (exp != null && exp > Date.now())) return { ok: true, preview: false };
   const p = await previewInfo(userId);
   return { ok: p.openUntil != null, preview: p.openUntil != null };
 }

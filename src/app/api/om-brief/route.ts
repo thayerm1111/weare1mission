@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { reserveMarketData } from "@/lib/marketData";
@@ -47,7 +48,11 @@ async function quote(td: string, key: string): Promise<{ price: number; pct: num
 export async function POST(req: NextRequest) {
   void req;
   const supabase = createClient();
-  if (supabase) { const { data: { user } } = await supabase.auth.getUser(); if (!user) return json({ error: "unauthorized" }, 401); }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user: authUser } } = await supabase.auth.getUser();
+  if (!authUser) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, authUser.id);
+  if (denied) return denied;
   const aiKey = process.env.ANTHROPIC_API_KEY;
   const mdKey = process.env.TWELVEDATA_API_KEY;
   if (!aiKey) return json({ notConfigured: "ai" }, 200);

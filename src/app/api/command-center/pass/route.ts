@@ -27,13 +27,13 @@ export async function GET() {
 export async function POST(req: Request) {
   const w = await who();
   if (!w) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(w.supabase, w.user.id);
+  if (denied) return denied;
   // ?preview=1 — the one free look at the entrance. Charges nothing; works once per member.
   if (new URL(req.url).searchParams.get("preview") === "1") {
     const ok = await claimPreview(w.user.id, randomBytes(16).toString("hex"));
     return json({ ok, preview: ok }, ok ? 200 : 409);
   }
-  const denied = await memberAccessDenied(w.supabase, w.user.id);
-  if (denied) return denied;
   const r = await openPass(w.user.id, w.supabase);
   return json(r, r.error === "insufficient" ? 402 : 200);
 }

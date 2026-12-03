@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as adminClient } from "@supabase/supabase-js";
 
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
   if (!supabase) return json({ ok: false, error: "not_configured", tf, bars: [] }, 503);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return json({ ok: false, error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return json({ ok: false, error: "not_configured", tf, bars: [] }, 503);

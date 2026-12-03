@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serveMissionOverview } from "@/lib/mission/media";
+import { mediaAccessDenied } from "@/lib/training/media-access";
 import assets from "../../../../media/tool-guides/manifest.json";
 
 export const runtime = "nodejs";
@@ -10,17 +11,22 @@ export const fetchCache = "force-no-store";
 export const revalidate = 0;
 
 const headers = {
-  "Cache-Control": "no-store",
+  "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-site",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 const bucket = "member-tutorials";
 type Context = { params: { asset: string[] } };
 
 async function serve(request: Request, { params }: Context): Promise<Response> {
   if (params.asset[0] === "one-mission") return serveMissionOverview(request, params.asset.slice(1));
-  // The release manifest is the complete public catalog for this private storage bucket.
+  // Only released assets can be requested; the private bucket is never listed.
   const path = params.asset.join("/");
   if (!Object.hasOwn(assets, path)) return new Response(null, { status: 404, headers });
+  const denied = await mediaAccessDenied(request);
+  if (denied) return denied;
 
   const admin = createAdminClient();
   if (!admin) return new Response(null, { status: 503, headers });

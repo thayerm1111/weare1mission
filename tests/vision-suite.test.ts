@@ -45,7 +45,8 @@ test("Projection requires actual coherent entry, stop and target levels",()=>{
 });
 
 test("STRATA always provides conditional research when defensible without arming FLOW",()=>{
-  assert.match(strata,/generatePossibleEntry/);
+  assert.match(source("src/app/api/strata/route.ts"),/strataPresentation/);
+  assert.doesNotMatch(strata,/generatePossibleEntry/);
   assert.match(strata,/liveIdea/);
   assert.match(strata,/MIXED STRUCTURE · SPECULATIVE SCENARIO ONLY/);
   assert.match(strata,/GENERATE BEST OPPORTUNITY/);

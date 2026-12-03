@@ -1,6 +1,7 @@
 import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { getStrataState, StrataFeedError } from "@/lib/strata/feed";
+import { strataPresentation } from "@/lib/strata/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET() {
   try {
     const state = await getStrataState();
     if (!state) return json({ error: "feed_unavailable", detail: "Confirmed gold candles are unavailable. No setup issued." }, 503);
-    return json({ ok: true, ...state });
+    return json({ ok: true, ...state, ...strataPresentation(state) });
   } catch (error) {
     if (error instanceof StrataFeedError) {
       console.warn("[strata] market data unavailable", { code: error.code, timeframe: error.timeframe });

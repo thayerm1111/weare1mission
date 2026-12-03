@@ -6,9 +6,10 @@ import { Captions, Pause, Play, RotateCcw } from "lucide-react";
 import { academyTime, type AcademyLesson, type AcademyMedia } from "@/lib/training/academy";
 import type { LessonProgress } from "@/lib/training/academy-progress";
 
-export function LessonFilm({ lesson, film, progress, active, playRequest, onProgress }: {
+export function LessonFilm({ lesson, film, viewerCode, progress, active, playRequest, onProgress }: {
   lesson: AcademyLesson;
   film?: AcademyMedia;
+  viewerCode?: string;
   progress: LessonProgress;
   active: boolean;
   playRequest: number;
@@ -61,7 +62,7 @@ export function LessonFilm({ lesson, film, progress, active, playRequest, onProg
 
   return <div className="academy-film" data-orientation={film.aspectRatio === "16/9" ? "landscape" : "portrait"}>
     <div className="academy-video-frame" style={{ "--academy-aspect": film.aspectRatio || "9/16" } as CSSProperties}>
-      <video ref={player} className="academy-video" src={film.src} poster={film.poster} controls playsInline preload="metadata"
+      <video ref={player} className="academy-video" src={film.src} poster={film.poster} controls controlsList="nodownload" playsInline preload="metadata"
         aria-label={`${lesson.title} video lesson`}
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
@@ -85,11 +86,11 @@ export function LessonFilm({ lesson, film, progress, active, playRequest, onProg
         }}
         onError={() => { initialized.current = false; setFailed(true); setLoaded(false); setPlaying(false); }}>
         {film.captions ? <track kind="captions" src={film.captions} srcLang="en" label="English" /> : null}
-        Your browser does not support this video. <a href={film.src}>Open the lesson video</a>.
+        Your browser does not support this video. Please use a current browser to watch this lesson on One Mission.
       </video>
+      <span className="academy-watermark" aria-hidden="true">ONE MISSION{viewerCode ? ` · ${viewerCode}` : " · ACADEMY"}</span>
       {failed ? <div className="academy-video-error" role="status"><p>The video couldn’t load.</p>
         <button type="button" onClick={() => { initialized.current = false; setFailed(false); player.current?.load(); }}><RotateCcw size={16} aria-hidden="true" />Try again</button>
-        <a href={film.src}>Open the video file</a>
       </div> : null}
     </div>
     <div className="academy-watch-guide">

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
 import { BookOpen, Check, CheckCircle2, ChevronDown, Clock3, ExternalLink, MousePointer2, Play, PlayCircle } from "lucide-react";
-import { academyLessons, academyMedia, academyTime } from "@/lib/training/academy";
+import { academyMedia, academyTime, type AcademyLesson } from "@/lib/training/academy";
+import type { AcademyPracticeCheck } from "@/lib/training/academy-practice";
 import { academyExperience, academyPhases } from "@/lib/training/academy-experience";
 import {
   EMPTY_LESSON, EMPTY_PROGRESS, STORAGE_KEY, mergeLessonProgress, readAcademyProgress, serializeAcademyProgress,
@@ -21,7 +22,7 @@ const MODES = [
   { id: "notes", label: "Notes", icon: BookOpen },
 ] as const;
 const PHASES: readonly { id: string; title: string; description: string; lessonIds: readonly string[] }[] = academyPhases;
-const FIRST = academyLessons[0].id;
+const FIRST = academyMedia[0].lessonId;
 
 function scrollToLesson(heading: HTMLHeadingElement | null) {
   if (!heading) return;
@@ -42,7 +43,11 @@ function LessonStatus({ progress }: { progress: LessonProgress }) {
   </span>;
 }
 
-export function TradingAcademy() {
+export function TradingAcademy({ lessons: academyLessons, practiceChecks, viewerCode }: {
+  lessons: AcademyLesson[];
+  practiceChecks: readonly AcademyPracticeCheck[];
+  viewerCode?: string;
+}) {
   const [activeId, setActiveId] = useState(FIRST);
   const [progress, setProgress] = useState<CourseProgress>(EMPTY_PROGRESS);
   const progressRef = useRef<CourseProgress>(EMPTY_PROGRESS);
@@ -188,7 +193,7 @@ export function TradingAcademy() {
         </div>
 
         <div className="academy-mode-panel" role="tabpanel" id="academy-watch-panel" aria-labelledby="academy-watch-tab" hidden={mode !== "watch"} tabIndex={0}>
-          {hydrated ? <LessonFilm key={lesson.id} lesson={lesson} film={film} progress={current} active={mode === "watch"}
+          {hydrated ? <LessonFilm key={lesson.id} lesson={lesson} film={film} viewerCode={viewerCode} progress={current} active={mode === "watch"}
             playRequest={playIntent?.lessonId === lesson.id ? playIntent.request : 0}
             onProgress={(update) => updateLesson(lesson.id, update)} />
             : <div className="academy-video-placeholder" role="status" aria-busy="true"><PlayCircle size={28} aria-hidden="true" /><span>Getting your lesson ready…</span></div>}
@@ -201,7 +206,7 @@ export function TradingAcademy() {
         </div>
 
         <div className="academy-mode-panel" role="tabpanel" id="academy-practice-panel" aria-labelledby="academy-practice-tab" hidden={mode !== "practice"} tabIndex={0}>
-          {hydrated ? <AcademyPractice key={lesson.id} lessonId={lesson.id} practiced={current.practiced} onComplete={() => updateLesson(lesson.id, { practiced: true })} />
+          {hydrated ? <AcademyPractice key={lesson.id} check={practiceChecks.find(check => check.lessonId === lesson.id)} practiced={current.practiced} onComplete={() => updateLesson(lesson.id, { practiced: true })} />
             : <p className="academy-loading" role="status">Getting your practice ready…</p>}
         </div>
 
@@ -252,6 +257,6 @@ export function TradingAcademy() {
         </details>
       </aside>
     </div>
-    <footer className="academy-footer"><p>Learn the process. Practice on demo.</p><span>AI-narrated lessons. Examples are hypothetical and are not live trade signals or a promise of results.</span></footer>
+    <footer className="academy-footer"><p>Learn the process. Practice on demo.</p><span>© One Mission. All rights reserved. For personal learning on One Mission. Redistribution and resale are not permitted.</span><span>AI-narrated lessons. Examples are hypothetical and are not live trade signals or a promise of results.</span></footer>
   </section>;
 }

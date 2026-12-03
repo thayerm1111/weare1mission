@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -29,10 +30,11 @@ function json(o: unknown, s = 200) {
 
 export async function GET() {
   const supabase = createClient();
-  if (supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
-  }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   if (CACHE && Date.now() - CACHE.at < TTL_MS) return json({ ticks: CACHE.ticks, cached: true });
 
   const mdKey = process.env.TWELVEDATA_API_KEY;

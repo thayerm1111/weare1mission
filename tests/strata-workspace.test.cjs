@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 const { generatePossibleEntry } = require("../src/lib/strata/generate.ts");
+const { strataPresentation } = require("../src/lib/strata/presentation.ts");
 const { priceStructure } = require("../src/components/om/strata/priceStructure.ts");
 
 const NOW = Date.parse("2026-11-25T16:04:00Z");
@@ -33,9 +34,10 @@ function fixture(extra = {}) {
     swings: { highs: [], lows: [], hh: false, hl: false, lh: false, ll: false },
     range: { high: 3610, low: 3590, topTouches: 2, bottomTouches: 2 },
     quality: 0, status: "NO_SETUP", primary: null, secondary: null, reasons: ["Mixed market."], warnings: [] };
-  return { ok: true, analysis, bars: { m5: bars, m15: bars, h1: bars, h4: bars }, candles: bars,
+  const state = { ok: true, analysis, bars: { m5: bars, m15: bars, h1: bars, h4: bars }, candles: bars,
     asOf: new Date(NOW).toISOString(), lastCandleAt: new Date(bars.at(-1).t).toISOString(),
     price: 3603, quoteSource: "stream", quoteReceivedAt: new Date(NOW - 1000).toISOString(), marketClosed: false, dataStale: false, ...extra };
+  return { ...state, ...strataPresentation(state, NOW) };
 }
 function generated(state = fixture()) {
   const idea = generatePossibleEntry({ analysis: state.analysis, bars: state.bars.m15, price: state.price,
@@ -49,7 +51,8 @@ function readyFixture(extra = {}) {
     zone: { low: 3599.5, high: 3600.5, kind: "retest", label: "Retest" }, reference: false,
     trigger: "Confirmed", invalidation: "Below 3598", startedAt: state.analysis.asOf,
     checks: [{ label: "Retest", done: true, detail: "Confirmed" }] };
-  return { ...state, analysis: { ...state.analysis, regime: "uptrend", status: "READY", primary: plan } };
+  const ready = { ...state, analysis: { ...state.analysis, regime: "uptrend", status: "READY", primary: plan } };
+  return { ...ready, ...strataPresentation(ready, NOW) };
 }
 
 // Real workspace callbacks and pure generator; all network, clock and DOM effects are isolated.
@@ -93,7 +96,6 @@ function harness(experience = "advanced") {
     if (name === "lucide-react") return new Proxy({}, { get: (_, key) => `icon:${String(key)}` });
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/atlas/open") return { openAtlas: (value) => atlas.push(value) };
-    if (name === "@/lib/strata/generate") return { generatePossibleEntry };
     if (name === "./StrataChart") return { StrataChart: "StrataChart" };
     if (name === "./priceStructure") return require("../src/components/om/strata/priceStructure.ts");
     if (name === "@/components/om/vision/VisionDirection") return { VisionDirection: "VisionDirection", VisionLevels: "VisionLevels" };

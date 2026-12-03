@@ -1,4 +1,3 @@
-import course from "./academy-course.json";
 import media from "./academy-media.json";
 
 export type AcademyScene = {
@@ -35,7 +34,9 @@ export type AcademyMedia = {
   chapters: { title: string; start: number }[];
 };
 
-export const academyLessons = course as AcademyLesson[];
+// Only public lesson identifiers belong in browser bundles. The curriculum is
+// supplied by the rendered page instead of being baked into public JS chunks.
+export const academyLessons = media.map((film, index) => ({ id: film.lessonId, number: index + 1 }));
 export const academyMedia = media as AcademyMedia[];
 
 export function academyTime(seconds: number): string {

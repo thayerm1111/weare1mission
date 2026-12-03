@@ -227,7 +227,18 @@ const noCookies = { getAll: () => [], get: () => undefined, has: () => false, se
 export type Answer = { status: number; json: any; text: string };
 /** `route` is the folder under src/app/api ("floor/setup"); `token` is a member()'s, or null for nobody signed in. */
 export async function call(route: string, method: "GET" | "POST", pathAndQuery: string, token: string | null, body?: unknown): Promise<Answer> {
-  const mod = require(path.join(ROOT, "src/app/api", route, "route.ts"));
+  // Next resolves this marker to its server entry during a production build.
+  // This Node-only harness loads real server routes without Next's bundler;
+  // stub only the marker for that synchronous load and leave every handler,
+  // authorization check, and database/market dependency intact.
+  const nodeModule = require("node:module"), originalLoad = nodeModule._load;
+  let mod: any;
+  try {
+    nodeModule._load = function (this: unknown, name: string, ...args: any[]) {
+      return name === "server-only" ? {} : originalLoad.call(this, name, ...args);
+    };
+    mod = require(path.join(ROOT, "src/app/api", route, "route.ts"));
+  } finally { nodeModule._load = originalLoad; }
   const h = new Headers(token ? { authorization: `Bearer ${token}` } : {});
   if (body !== undefined) h.set("content-type", "application/json");
   const req = new NextRequest(`http://site.invalid${pathAndQuery}`, { method, headers: h, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });

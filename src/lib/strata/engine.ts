@@ -7,6 +7,9 @@
  * changes the past to make a pattern look good. Every suggested number follows
  * from recorded OHLC and ATR; no LLM generates trade prices.
  */
+import { pivotsOf, validBars } from "./chart-primitives";
+export { pivotsOf, validBars } from "./chart-primitives";
+
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 export type Regime = "uptrend" | "downtrend" | "range" | "transition";
 export type Direction = "buy" | "sell";
@@ -30,22 +33,10 @@ export type Analysis = {
   reasons: string[]; warnings: string[];
 };
 type Input = { m5: Bar[]; m15: Bar[]; h1: Bar[]; h4: Bar[]; now: number; open: boolean };
-const ok = (n: number): boolean => Number.isFinite(n);
 const n2 = (n: number) => Math.round(n * 100) / 100;
 const mean = (xs: readonly number[]) => xs.reduce((s, n) => s + n, 0) / Math.max(1, xs.length);
 const abs = (a: number, b: number) => Math.abs(a - b);
 
-/** Never trust candle ordering, duplicate bars, a negative price or inverted wicks. */
-export function validBars(input: readonly Bar[] | null | undefined): Bar[] {
-  const unique = new Map<number, Bar>();
-  for (const bar of Array.isArray(input) ? input : []) {
-    if (!bar || ![bar.t,bar.o,bar.h,bar.l,bar.c].every(ok) || bar.t < 1 ||
-        bar.o <= 0 || bar.c <= 0 || bar.l <= 0 ||
-        bar.h < Math.max(bar.o,bar.c,bar.l) || bar.l > Math.min(bar.o,bar.c,bar.h)) continue;
-    unique.set(bar.t, { t:bar.t,o:bar.o,h:bar.h,l:bar.l,c:bar.c });
-  }
-  return [...unique.values()].sort((a,b) => a.t-b.t);
-}
 export function completedBars(input: readonly Bar[], intervalMs: number, nowMs: number): Bar[] {
   return validBars(input).filter((b) => b.t + intervalMs <= nowMs - 1500);
 }
@@ -57,20 +48,6 @@ export function atrOf(bars: readonly Bar[], len = 14): number {
     range.push(Math.max(b.h-b.l, abs(b.h,p.c), abs(b.l,p.c)));
   }
   return mean(range);
-}
-/** A swing is NEVER known until the confirming right-hand candles close. */
-export function pivotsOf(bars: readonly Bar[], half=2): Pivot[] {
-  const list: Pivot[]=[];
-  for(let i=half;i<bars.length-half;i++) {
-    let high=true,low=true;
-    for(let j=1;j<=half;j++) {
-      if(bars[i].h<=bars[i-j].h || bars[i].h<=bars[i+j].h) high=false;
-      if(bars[i].l>=bars[i-j].l || bars[i].l>=bars[i+j].l) low=false;
-    }
-    if(high) list.push({t:bars[i].t,index:i,price:bars[i].h,side:"high"});
-    if(low) list.push({t:bars[i].t,index:i,price:bars[i].l,side:"low"});
-  }
-  return list.sort((a,b)=>a.index-b.index);
 }
 function efficiency(bars:readonly Bar[],span=20):number {
   if(bars.length<=span) return 0;

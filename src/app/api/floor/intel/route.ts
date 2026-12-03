@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { fetchCalendar } from "@/lib/news/calendar";
 
@@ -57,10 +58,11 @@ function whenLabel(ts: number, now: number): string {
 
 export async function GET() {
   const supabase = createClient();
-  if (supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
-  }
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   if (CACHE && Date.now() - CACHE.at < TTL_MS) return json({ featured: CACHE.featured, events: CACHE.events, cached: true });
 
   const now = Date.now();

@@ -1,9 +1,19 @@
+import { createClient } from "@/lib/supabase/server";
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { replay } from "../../../../../command-center/engines/replay";
 import { replayEndOf, replayFollow, replayIdea } from "../../../../../command-center/engines/ideaReplay";
 import { ideaText } from "../../../../../command-center/engines/idea";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Replays exercise the proprietary engine, so they require the same membership as live tools. */
+async function accessDenied(): Promise<Response | null> {
+  const supabase = createClient();
+  if (!supabase) return memberAccessDenied(null, undefined);
+  const { data: { user } } = await supabase.auth.getUser();
+  return memberAccessDenied(supabase, user?.id);
+}
 
 /**
  * THE REPLAY ENDPOINT — real recorded gold, real engine, no live market.
@@ -13,6 +23,8 @@ export const dynamic = "force-dynamic";
  * banner saying so. It never touches the live tables.
  */
 export async function GET(req: Request) {
+  const denied = await accessDenied();
+  if (denied) return denied;
   try {
     // ?trade=1 attaches a position built from the recorded bars, so Trade Intelligence Mode can be
     // reviewed while the market is shut. It is still a replay and the banner still says so.
@@ -37,6 +49,8 @@ export async function GET(req: Request) {
  * it did on the recorded candles after it. Nothing is stored and nothing can be executed or watched.
  */
 export async function POST(req: Request) {
+  const denied = await accessDenied();
+  if (denied) return denied;
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   try {
     const end = replayEndOf(new URL(req.url).searchParams.get("end"));

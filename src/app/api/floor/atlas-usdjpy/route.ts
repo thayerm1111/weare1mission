@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { series, livePrice, livePriceSane, type Row } from "@/lib/marketData";
 import { isOpen } from "@/lib/cashtrap/marketHours";
@@ -62,6 +63,8 @@ export async function GET(req: Request) {
   if (!supabase) return json({ error: "not_configured" }, 503);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const modeParam = new URL(req.url).searchParams.get("mode");
   const mode: Mode = modeParam === "quick" || modeParam === "swing" ? modeParam : "intraday";
   const old = cache.get(mode);

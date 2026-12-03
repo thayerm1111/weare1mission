@@ -3,9 +3,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCircle2, ChevronRight, RotateCcw } from "lucide-react";
 import {
-  academyPracticeFor, assessAcademyPractice, breakRetestCandles, breakRetestStages,
+  assessPracticeCheck, breakRetestCandles, breakRetestStages,
   calculatePracticeLots, PRACTICE_CONTRACT_EXAMPLE,
-  type AcademyPracticeCandle, type AcademyPracticeKind,
+  type AcademyPracticeCandle, type AcademyPracticeKind, type AcademyPracticeCheck,
 } from "@/lib/training/academy-practice";
 import "./academy-practice.css";
 
@@ -277,10 +277,9 @@ function Illustration({ kind, reveal, stage }: { kind: AcademyPracticeKind; reve
 }
 
 /** Mount with key={lessonId}; progress belongs to the parent, never to a video-ended event. */
-export function AcademyPractice({ lessonId, practiced, onComplete }: {
-  lessonId: string; practiced: boolean; onComplete: () => void;
+export function AcademyPractice({ check, practiced, onComplete }: {
+  check?: AcademyPracticeCheck; practiced: boolean; onComplete: () => void;
 }) {
-  const check = academyPracticeFor(lessonId);
   const [answerId, setAnswerId] = useState<string | null>(null);
   const [stage, setStage] = useState(0);
   const reported = useRef(practiced);
@@ -289,14 +288,14 @@ export function AcademyPractice({ lessonId, practiced, onComplete }: {
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => { if (practiced) reported.current = true; }, [practiced]);
   if (!check) return null;
-  const result = answerId ? assessAcademyPractice(lessonId, answerId) : null;
+  const result = answerId ? assessPracticeCheck(check, answerId) : null;
   const correct = result?.correct === true;
   const sequence = check.kind === "break-retest";
   const sweep = check.kind === "sweep";
   const canReveal = correct && ((sequence && stage < 2) || (sweep && stage < 1));
 
   function chooseAnswer(id: string) {
-    const assessment = assessAcademyPractice(lessonId, id);
+    const assessment = assessPracticeCheck(check, id);
     if (!assessment) return;
     setAnswerId(id);
     setStage(0);

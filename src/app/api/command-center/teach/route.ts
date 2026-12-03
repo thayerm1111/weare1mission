@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { liveMemory } from "../../../../../command-center/engines/live";
 import { saveLesson } from "../../../../../command-center/adapters/db";
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
   if (!supabase) return json({ error: "not_configured" }, 503);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return json({ error: "unauthorized" }, 401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
 
   let body: { lesson?: string };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }

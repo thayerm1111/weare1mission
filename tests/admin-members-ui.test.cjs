@@ -57,7 +57,7 @@ function harness(initialMembers = [member()]) {
     if (name === "next/navigation") return { useRouter: () => ({ refresh: () => { refreshes++; } }) };
     if (name === "lucide-react") return new Proxy({}, { get: (_, key) => "icon:" + String(key) });
     if (name === "@/lib/access") return { TIERS: ["starter", "core", "elite"], TIER_LABELS: { starter: "Starter", core: "Core", elite: "Elite" } };
-    if (name === "@/lib/adminBilling") return { PACK_LABELS: {} };
+    if (name === "@/lib/adminBilling.shared") return { PACK_LABELS: {} };
     throw new Error("Unexpected admin UI dependency: " + name);
   }, mod, mod.exports);
   function expand(node) {

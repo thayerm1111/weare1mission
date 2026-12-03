@@ -16,7 +16,7 @@ export function WalkthroughPlayer({ tool }: { tool: GuideId }) {
   }, []);
 
   return <>
-    <video className="om-guide-video" ref={player} controls playsInline autoPlay preload="metadata" poster={guide.poster}
+    <video className="om-guide-video" ref={player} controls controlsList="nodownload" playsInline autoPlay preload="metadata" poster={guide.poster}
       aria-label={guide.title + " walkthrough"} src={guide.video}
       onLoadedMetadata={() => setCanSeek(true)} onError={() => setFailed(true)}>
       <track kind="captions" src={guide.captions} srcLang="en" label="English" />
@@ -29,6 +29,6 @@ export function WalkthroughPlayer({ tool }: { tool: GuideId }) {
         {guide.chapters.map(chapter => <option key={chapter.start} value={chapter.start}>{chapter.title}</option>)}
       </select>
     </label>}
-    {failed && <p className="om-guide-error" role="status">The player couldn’t load. <a href={guide.video}>Open the video file</a></p>}
+    {failed && <p className="om-guide-error" role="status">The player couldn’t load. <button type="button" onClick={() => { setFailed(false); player.current?.load(); }}>Try again</button></p>}
   </>;
 }

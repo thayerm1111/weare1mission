@@ -1,4 +1,5 @@
-import { pivotsOf, validBars, type Bar, type Direction } from "../../../lib/strata/engine";
+import type { Bar, Direction } from "../../../lib/strata/engine";
+import { pivotsOf, validBars } from "../../../lib/strata/chart-primitives";
 
 export type ChartFrame = "m5" | "m15" | "h1" | "h4";
 export type PriceStructure = {

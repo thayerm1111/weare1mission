@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -80,11 +81,11 @@ function shape(payload: Payload, generatedAt: number, extra: Record<string, unkn
   return json({ ...payload, generatedAt: new Date(generatedAt).toISOString(), ageMinutes, stale, nextRefreshMinutes, ...extra });
 }
 
-async function requireUser(): Promise<boolean> {
+async function accessDenied(): Promise<Response | null> {
   const supabase = createClient();
-  if (!supabase) return true; // no auth layer configured → fail open
+  if (!supabase) return json({ error: "membership_unavailable" }, 503);
   const { data: { user } } = await supabase.auth.getUser();
-  return !!user;
+  return memberAccessDenied(supabase, user?.id);
 }
 
 // ── Generate a fresh shared set. Returns the payload, or an error Response. ──
@@ -168,12 +169,14 @@ async function loadShared(): Promise<Response> {
 }
 
 export async function GET() {
-  if (!(await requireUser())) return json({ error: "unauthorized" }, 401);
+  const denied = await accessDenied();
+  if (denied) return denied;
   return loadShared();
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await requireUser())) return json({ error: "unauthorized" }, 401);
+  const denied = await accessDenied();
+  if (denied) return denied;
   let body: { refresh?: unknown } = {};
   try { body = await req.json(); } catch { /* plain load */ }
   const refresh = body?.refresh === true;

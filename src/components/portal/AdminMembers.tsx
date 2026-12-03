@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Check, Coins, Infinity as InfinityIcon, KeyRound, Loader2, PauseCircle, RotateCcw, Search, ShoppingBag, Star, Trash2, Zap } from "lucide-react";
 import { TIERS, TIER_LABELS } from "@/lib/access";
-import { PACK_LABELS, type MemberBilling, type PackKey } from "@/lib/adminBilling";
+import { PACK_LABELS, type MemberBilling, type PackKey } from "@/lib/adminBilling.shared";
 import type { NitrousAddonAccess } from "@/lib/nitrous/addon-policy";
 
 export interface MemberRow {

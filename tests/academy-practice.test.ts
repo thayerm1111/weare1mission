@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import course from "../src/lib/training/academy-course.json";
+import { academyPracticeChecks, academyPracticeFor, assessAcademyPractice } from "../src/lib/training/academy-practice-content";
 import {
-  academyPracticeChecks, academyPracticeFor, assessAcademyPractice,
   breakRetestCandles, breakRetestStages, calculatePracticeLots, PRACTICE_CONTRACT_EXAMPLE,
 } from "../src/lib/training/academy-practice";
 

@@ -1,7 +1,7 @@
 import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { getStrataState, StrataFeedError } from "@/lib/strata/feed";
-import { generatePossibleEntry } from "@/lib/strata/generate";
+import { generatePossibleEntry, strataPresentation } from "@/lib/strata/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST() {
       quoteFresh: state.quoteSource === "stream",
       dataStale: state.dataStale,
     });
-    return json({ ok: true, idea, state });
+    return json({ ok: true, idea, state: { ...state, ...strataPresentation(state, idea.generatedAt) } });
   } catch (error) {
     if (error instanceof StrataFeedError) {
       console.warn("[strata/generate] market data unavailable", { code: error.code, timeframe: error.timeframe });

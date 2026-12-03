@@ -1,3 +1,4 @@
+import { memberAccessDenied } from "@/lib/memberAccess";
 import { createClient } from "@/lib/supabase/server";
 import { series } from "@/lib/marketData";
 import { isOpen } from "@/lib/cashtrap/marketHours";
@@ -23,6 +24,8 @@ export async function GET(req: Request) {
   if (!supabase) return json({error:"not_configured"},503);
   const {data:{user},error}=await supabase.auth.getUser();
   if (error || !user) return json({error:"unauthorized"},401);
+  const denied = await memberAccessDenied(supabase, user.id);
+  if (denied) return denied;
   const symbol=new URL(req.url).searchParams.get("symbol") ?? "XAUUSD";
   if (!SYMBOLS.includes(symbol as AtlasMarketSymbol)) return json({error:"unsupported_market"},400);
   if (!process.env.TWELVEDATA_API_KEY) return json({error:"marketdata_not_configured"},503);
