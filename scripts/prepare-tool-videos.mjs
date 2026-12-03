@@ -187,4 +187,5 @@ for (const [name, digest] of Object.entries(manifest)) {
   await rm(path.join(repo, "public/videos", name), { force: true });
   if (target) await publish(target, name, digest, content);
 }
-console.log("Verified six member tutorials and their English captions.");
+const videoCount = Object.keys(manifest).filter(name => name.endsWith(".mp4")).length;
+console.log(`Verified ${videoCount} tutorial videos and their English captions.`);

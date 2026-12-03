@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Globe, LineChart, PlayCircle, Radio, UserRound } from "lucide-react";
+import { Compass, Globe, GraduationCap, LineChart, PlayCircle, Radio, UserRound } from "lucide-react";
 import { AppDock } from "@/components/om/AppDock";
 import "../om/os.css";
 import "../om/os-dock.css";
@@ -14,6 +14,7 @@ export function GuestStreamNav() {
   const path = usePathname();
   const inTutorials = path === "/tutorials";
   const inStream = path === "/stream";
+  const inAcademy = path === "/academy";
   const inMission = path === "/one-mission" || path === "/coneqtx";
   return <header className="om-look-graphite guest-stream-header">
     <div className="om-app om-os guest-stream-nav">
@@ -36,6 +37,7 @@ export function GuestStreamNav() {
           <Link href="/login?redirect=%2Fportal%2Ftrading" prefetch={false} title="Sign in to use the trading desk"><LineChart size={16} aria-hidden="true" />Trading desk</Link>
           <Link href="/tutorials" aria-current={inTutorials ? "page" : undefined}><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
           <Link href="/stream" prefetch={false} aria-current={inStream ? "page" : undefined}><Radio size={16} aria-hidden="true" />Stream</Link>
+          <Link href="/academy" aria-current={inAcademy ? "page" : undefined}><GraduationCap size={16} aria-hidden="true" />Academy</Link>
           <Link href="/one-mission" aria-current={inMission ? "page" : undefined}><Compass size={16} aria-hidden="true" />One Mission</Link>
         </nav>
       </div>

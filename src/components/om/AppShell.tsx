@@ -17,7 +17,7 @@ import "./simple/simple-os.css";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Compass, CreditCard, Globe, LifeBuoy, LineChart, LogOut, PlayCircle, Radio, ShieldCheck, SlidersHorizontal, Smartphone, Undo2, User, UserCircle } from "lucide-react";
+import { Compass, CreditCard, Globe, GraduationCap, LifeBuoy, LineChart, LogOut, PlayCircle, Radio, ShieldCheck, SlidersHorizontal, Smartphone, Undo2, User, UserCircle } from "lucide-react";
 import { NotificationsBell } from "@/components/portal/NotificationsBell";
 import { NAV, activeKey } from "@/lib/floor/nav";
 import type { InstallGuide } from "@/lib/floor/app";
@@ -158,9 +158,10 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
   const destination = NAV.find((item) => item.key === here);
   const inTutorials = path === "/portal/tutorials";
   const inStream = path === "/portal/stream";
+  const inAcademy = path === "/portal/academy";
   const inConeqtx = path === "/portal/coneqtx";
   const inMission = path === "/portal/one-mission" || inConeqtx;
-  const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : inConeqtx ? "ConeqtX" : inMission ? "One Mission" : undefined);
+  const screen = destination?.label ?? (inTutorials ? "Tutorials" : inStream ? "Stream" : inAcademy ? "Academy" : inConeqtx ? "ConeqtX" : inMission ? "One Mission" : undefined);
   // THE ONE MISSION APP (lib/floor/app.ts): the browser's own install dialog where it has one, else its steps.
   const { asApp, offer, install: installApp } = useInstall();
   const [guide, setGuide] = useState<InstallGuide | null>(null);
@@ -169,7 +170,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
 
   return (
     <>
-      <div className="om-nav-wrap" data-scrolled={scrolled ? "" : undefined} data-screen={here ?? (inTutorials ? "tutorials" : inStream ? "stream" : inMission ? "one-mission" : "account")}>
+      <div className="om-nav-wrap" data-scrolled={scrolled ? "" : undefined} data-screen={here ?? (inTutorials ? "tutorials" : inStream ? "stream" : inAcademy ? "academy" : inMission ? "one-mission" : "account")}>
         <div className="om-frame">
           <nav className="om-nav" aria-label="Trading platform">
             <Link href="/portal/trading" className="om-brand" aria-label="One Mission — OM OS"><OmMark /><span>One Mission</span></Link>
@@ -187,6 +188,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
             <Link href="/portal/trading" aria-current={here ? "page" : undefined}><LineChart size={16} aria-hidden="true" />Trading desk</Link>
             <Link href="/portal/tutorials" aria-current={inTutorials ? "page" : undefined}><PlayCircle size={16} aria-hidden="true" />Tutorials</Link>
             <Link href="/portal/stream" aria-current={inStream ? "page" : undefined}><Radio size={16} aria-hidden="true" />Stream</Link>
+            <Link href="/portal/academy" aria-current={inAcademy ? "page" : undefined}><GraduationCap size={16} aria-hidden="true" />Academy</Link>
             <Link href="/portal/one-mission" aria-current={inMission ? "page" : undefined}><Compass size={16} aria-hidden="true" />One Mission</Link>
           </nav>}
         </div>
@@ -201,7 +203,7 @@ function Bar({ member, configured, preview, look, onLook }: { member: ShellMembe
 function AccountPlacement() {
   const path = usePathname() || "";
   const here = activeKey(path, useSearchParams().get("view"));
-  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/one-mission" || path === "/portal/coneqtx") return null;
+  if (path === "/portal/tutorials" || path === "/portal/stream" || path === "/portal/academy" || path === "/portal/one-mission" || path === "/portal/coneqtx") return null;
   return <div className="om-account-placement" data-workspace={here} data-mobile-visible={here === "floor" || here === "flow" ? "true" : undefined}><FlowAccountBar /></div>;
 }
 

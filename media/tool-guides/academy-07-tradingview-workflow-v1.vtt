@@ -1,0 +1,330 @@
+WEBVTT
+
+1
+00:00:00.401 --> 00:00:03.848
+Let's turn the analysis into a workflow you
+can repeat.
+
+2
+00:00:03.848 --> 00:00:06.484
+In TradingView, open symbol search and look
+
+3
+00:00:06.484 --> 00:00:09.834
+for X A U U S D.
+
+4
+00:00:09.834 --> 00:00:12.242
+You may see several providers, so don't
+choose
+
+5
+00:00:12.242 --> 00:00:15.334
+a result only because the ticker looks
+familiar.
+
+6
+00:00:15.334 --> 00:00:18.248
+Check the product description and the data
+source.
+
+7
+00:00:18.248 --> 00:00:21.437
+Use a feed that's appropriate for the
+market you're studying,
+
+8
+00:00:21.437 --> 00:00:25.263
+and remember that your execution broker's
+prices may differ.
+
+9
+00:00:25.263 --> 00:00:29.116
+Open a standard candlestick chart and
+confirm the interval.
+
+10
+00:00:29.116 --> 00:00:31.244
+Before drawing anything, you should be able
+
+11
+00:00:31.244 --> 00:00:34.438
+to say exactly which gold chart you're
+looking at.
+
+12
+00:00:34.438 --> 00:00:39.380
+That simple check prevents confusion when
+you later compare it with TradeLocker.
+
+13
+00:00:40.232 --> 00:00:44.932
+Start with the four-hour or hourly view and
+mark the meaningful swings.
+
+14
+00:00:44.932 --> 00:00:49.158
+Add the nearest useful zone above price and
+the nearest one below.
+
+15
+00:00:49.158 --> 00:00:51.782
+Then move to a fifteen-minute or
+five-minute
+
+16
+00:00:51.782 --> 00:00:54.258
+chart to inspect the current approach.
+
+17
+00:00:54.258 --> 00:00:57.058
+Keep the higher-timeframe zones visible.
+
+18
+00:00:57.058 --> 00:00:58.432
+You don't need to fill the screen
+
+19
+00:00:58.432 --> 00:01:00.832
+with indicators to make this useful.
+
+20
+00:01:00.832 --> 00:01:03.532
+The question is whether you can explain the
+direction,
+
+21
+00:01:03.532 --> 00:01:06.398
+location, and condition you're waiting for.
+
+22
+00:01:06.398 --> 00:01:10.722
+Here our example is simple: price is
+approaching a marked area,
+
+23
+00:01:10.722 --> 00:01:14.048
+and we're waiting for the response defined
+in our setup.
+
+24
+00:01:14.048 --> 00:01:18.072
+Until that response appears, the plan stays
+conditional.
+
+25
+00:01:18.922 --> 00:01:21.598
+Use the Long Position or Short Position
+drawing
+
+26
+00:01:21.598 --> 00:01:24.802
+to map a proposed entry, stop, and target.
+
+27
+00:01:24.928 --> 00:01:29.002
+Open its settings and enter exact prices so
+the plan is clear.
+
+28
+00:01:29.002 --> 00:01:32.952
+For our hypothetical long, entry is
+twenty-six fifty-three,
+
+29
+00:01:32.952 --> 00:01:38.102
+the stop is twenty-six forty-eight, and the
+target is twenty-six sixty-three.
+
+30
+00:01:38.102 --> 00:01:41.502
+The drawing shows the relationship between
+those distances.
+
+31
+00:01:41.502 --> 00:01:43.652
+It does not place a broker order.
+
+32
+00:01:43.652 --> 00:01:46.728
+If you use its quantity or account-risk
+estimate,
+
+33
+00:01:46.728 --> 00:01:51.818
+check the account, lot-size, point-value,
+and currency assumptions.
+
+34
+00:01:51.818 --> 00:01:54.818
+A convenient number on a drawing is only
+useful when
+
+35
+00:01:54.818 --> 00:01:59.142
+those inputs match the contract you
+actually intend to trade.
+
+36
+00:01:59.992 --> 00:02:03.767
+For current-market practice, TradingView
+has Paper Trading.
+
+37
+00:02:03.767 --> 00:02:08.042
+In the current interface, open Trade,
+choose Paper Trading, and connect.
+
+38
+00:02:08.042 --> 00:02:11.842
+Confirm that you're using the simulator
+before entering anything.
+
+39
+00:02:11.842 --> 00:02:14.442
+The order ticket lets you practice the
+order type,
+
+40
+00:02:14.442 --> 00:02:17.707
+quantity, and protective levels with
+simulated money.
+
+41
+00:02:17.707 --> 00:02:21.332
+Keep the exercise realistic: use a sensible
+practice
+
+42
+00:02:21.332 --> 00:02:25.107
+balance and record the costs or assumptions
+you're using.
+
+43
+00:02:25.107 --> 00:02:28.707
+A simulator helps you learn the controls
+and your rules,
+
+44
+00:02:28.707 --> 00:02:33.282
+but it doesn't establish that future live
+fills or results will match.
+
+45
+00:02:33.282 --> 00:02:35.957
+The purpose here is to remove uncertainty
+
+46
+00:02:35.957 --> 00:02:39.282
+about the workflow while you build
+consistency.
+
+47
+00:02:40.132 --> 00:02:43.782
+For historical analysis, open Bar Replay
+and select
+
+48
+00:02:43.782 --> 00:02:46.757
+a starting point before the move you want
+to study.
+
+49
+00:02:46.757 --> 00:02:48.807
+Advance one candle at a time
+
+50
+00:02:48.807 --> 00:02:51.557
+and make decisions without seeing the
+future.
+
+51
+00:02:51.557 --> 00:02:56.082
+Here's the distinction to remember:
+ordinary Paper Trading and connected-broker
+
+52
+00:02:56.082 --> 00:03:00.682
+orders still use real-time data while Bar
+Replay is running.
+
+53
+00:03:00.682 --> 00:03:04.107
+If you want simulated orders on the
+historical sequence,
+
+54
+00:03:04.107 --> 00:03:06.607
+use the separate Replay Trading mode.
+
+55
+00:03:06.607 --> 00:03:10.282
+Otherwise, stick to chart drawings for the
+exercise.
+
+56
+00:03:10.282 --> 00:03:15.632
+Before starting Replay Trading, check its
+capital, currency, and commission settings.
+
+57
+00:03:15.632 --> 00:03:17.957
+Keep the session results yourself;
+
+58
+00:03:17.957 --> 00:03:21.857
+the official guide says they aren't saved
+beyond the session.
+
+59
+00:03:22.708 --> 00:03:25.035
+Now run the full process once.
+
+60
+00:03:25.035 --> 00:03:29.243
+Choose the feed, mark the larger structure,
+inspect the lower timeframe,
+
+61
+00:03:29.243 --> 00:03:32.429
+and draw a conditional trade with exact
+prices.
+
+62
+00:03:32.429 --> 00:03:35.236
+Save the chart before revealing the
+outcome.
+
+63
+00:03:35.236 --> 00:03:39.485
+Afterward, note whether the setup appeared,
+whether you followed the rule,
+
+64
+00:03:39.485 --> 00:03:42.266
+and what you would change in the rule
+itself.
+
+65
+00:03:42.266 --> 00:03:45.276
+Don't change a rule just to explain one
+loss;
+
+66
+00:03:45.276 --> 00:03:47.931
+collect enough examples to see a pattern.
+
+67
+00:03:47.931 --> 00:03:52.154
+Your finished chart should tell a clear
+story without a long speech.
+
+68
+00:03:52.154 --> 00:03:54.986
+In the final lesson, we'll carry that plan
+into
+
+69
+00:03:54.986 --> 00:03:59.437
+TradeLocker and check the risk before any
+demo execution.

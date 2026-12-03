@@ -1,0 +1,1455 @@
+[
+  {
+    "id": "gold-foundations",
+    "number": 1,
+    "title": "Read Gold Before You Trade It",
+    "subtitle": "Price, candles, timeframes, and the details that change your risk.",
+    "level": "Foundation",
+    "description": "Build a clear picture of what XAUUSD represents and how a gold chart communicates price. Learn to read candles, compare timeframes, and describe a move without relying on an ambiguous pip convention.",
+    "objectives": [
+      "Explain the XAUUSD quote and distinguish it from the product offered by a broker.",
+      "Identify open, high, low, and close on a candle.",
+      "Describe gold movement in exact price terms and recognize bid/ask differences."
+    ],
+    "takeaways": [
+      "XAUUSD quotes gold against the US dollar; check the actual product and contract with your broker.",
+      "Each candle summarizes one selected time interval.",
+      "A candle shape gains meaning from its location and surrounding price action.",
+      "Use exact prices and the broker's contract specifications before calculating position size."
+    ],
+    "practice": "On a demo chart, identify the symbol and data provider. Pick one completed candle and name its open, high, low, and close. Switch between one hour and five minutes, then describe one move using its exact starting price, ending price, and dollar distance per ounce.",
+    "sources": [
+      {
+        "title": "CME Group — Technical Analysis",
+        "url": "https://www.cmegroup.com/education/courses/trading-and-analysis/technical-analysis"
+      },
+      {
+        "title": "TradeLocker — Instrument details",
+        "url": "https://tradelocker.com/how-to/instrument-details/"
+      },
+      {
+        "title": "TradingView — How Paper Trading profit and loss is calculated",
+        "url": "https://www.tradingview.com/support/solutions/43000719857-how-is-position-profit-and-loss-in-paper-trading-calculated/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "01-orientation",
+        "title": "What are you looking at?",
+        "kicker": "WHAT ARE YOU LOOKING AT?",
+        "narration": "Before we look for an entry, let's make sure the chart makes sense. When you see X A U U S D, you're looking at gold quoted in US dollars. In this example, a price of twenty-six fifty means two thousand six hundred and fifty dollars per ounce. That's a price quote, not the amount you're about to risk. On a retail platform, the product may be a gold contract for difference, often called a C F D, and its contract rules come from the broker. So our first habit is simple: check the symbol, check the provider, and know which product you're viewing. Every price in this lesson is a made-up teaching example.",
+        "visual": {
+          "type": "candles",
+          "description": "Open on a clean moving gold chart. Push in on the XAUUSD symbol, then isolate the quote 2,650.00. Reveal USD per ounce beneath it. Keep a persistent small 'Hypothetical example' label; no live indicator.",
+          "labels": [
+            "XAUUSD",
+            "$2,650.00 per ounce",
+            "Check your broker's product",
+            "Hypothetical example"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "price": 2650
+          }
+        },
+        "callout": "The quote tells you price. Your contract and size determine exposure.",
+        "secondsHint": 43.639208
+      },
+      {
+        "id": "01-candle",
+        "title": "Four prices, one candle",
+        "kicker": "FOUR PRICES, ONE CANDLE",
+        "narration": "Now look at this one candle. It opened at twenty-six fifty, traded as high as twenty-six fifty-four and as low as twenty-six forty-eight, then closed at twenty-six fifty-two. The body runs from the open to the close. The thin lines, or wicks, show the highest and lowest prices reached during that interval. Here the close is above the open, so we've colored it green. A candle that closes lower is red in this example. Your platform's colors may differ. Don't memorize the color alone. Learn where the candle opened, where it finished, and how far it traveled in between.",
+        "visual": {
+          "type": "candles",
+          "description": "Animate one candle from its open through its high and low to its final close. Attach four readable labels to their exact levels, then display the completed candle beside its bearish counterpart.",
+          "labels": [
+            "Open 2,650",
+            "High 2,654",
+            "Low 2,648",
+            "Close 2,652"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "timeframe": "5m",
+            "candles": [
+              {
+                "open": 2650,
+                "high": 2654,
+                "low": 2648,
+                "close": 2652
+              }
+            ]
+          }
+        },
+        "callout": "The body shows open to close. Wicks show the full range.",
+        "secondsHint": 37.961917
+      },
+      {
+        "id": "01-timeframe",
+        "title": "One market, different windows",
+        "kicker": "ONE MARKET, DIFFERENT WINDOWS",
+        "narration": "A five-minute candle summarizes five minutes. A one-hour candle summarizes an hour. That means twelve completed five-minute candles can fit inside one completed hourly candle, when the time windows line up. Watch what happens as we zoom out. A sharp little selloff on the five-minute chart can sit inside an hourly candle that's still moving higher. Neither chart is wrong. They're answering different questions. The higher timeframe helps us understand the broader move. The lower timeframe lets us inspect the detail. Always read the timeframe before deciding that a market has changed direction.",
+        "visual": {
+          "type": "candles",
+          "description": "Display twelve five-minute candles within a highlighted sixty-minute bracket. Collapse them into one hourly OHLC candle, preserving the first open, maximum high, minimum low, and final close. Highlight a local pullback inside the larger upward move.",
+          "labels": [
+            "12 × 5-minute candles",
+            "1 × 1-hour candle",
+            "Same interval · Different detail"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "timeframes": [
+              "5m",
+              "1h"
+            ]
+          }
+        },
+        "callout": "Read the timeframe before reading the direction.",
+        "secondsHint": 37.85
+      },
+      {
+        "id": "01-context",
+        "title": "A candle needs a location",
+        "kicker": "A CANDLE NEEDS A LOCATION",
+        "narration": "You'll hear people call a long wick rejection. That's a useful description, but it isn't a complete trade. This wick tells us price traveled down and recovered before the candle closed. It doesn't tell us who bought, why they bought, or what happens next. Put the same candle at a previously tested level, and we have more context to examine. Put it in the middle of a messy range, and the decision may be much less clear. Start asking two questions together: what did this candle do, and where did it happen? We'll build on that throughout the academy.",
+        "visual": {
+          "type": "zones",
+          "description": "Show the identical long-lower-wick candle twice: once returning above an established support zone and once in the center of a range. Reveal the surrounding candles before any directional annotation. Do not show a buy signal.",
+          "labels": [
+            "Same candle",
+            "At a known zone",
+            "In the middle of a range",
+            "Context changes the question"
+          ]
+        },
+        "callout": "Read the candle and its location together.",
+        "secondsHint": 37.982
+      },
+      {
+        "id": "01-price-distance",
+        "title": "Describe the move precisely",
+        "kicker": "DESCRIBE THE MOVE PRECISELY",
+        "narration": "Here's a small detail that prevents a lot of confusion. If gold moves from twenty-six fifty to twenty-six fifty-five, that's a five-dollar price move per ounce. People sometimes describe gold moves with different pip conventions, so an unexplained pip number can be misleading. Use the actual prices first. Then check your broker's lot size and price increment. Also notice the bid and ask. A buy generally enters at the ask and closes at the bid. That difference is the spread, and it's one reason a new position may start slightly negative. The candle alone doesn't show your entire trading cost.",
+        "visual": {
+          "type": "risk",
+          "description": "Measure vertically from 2,650 to 2,655 with a '$5.00 per ounce' bracket. Transition to two close price lines labeled bid and ask, using example quotes only. Keep position size separate from the price-distance measurement.",
+          "labels": [
+            "2,650 → 2,655",
+            "$5.00 price distance",
+            "Bid",
+            "Ask",
+            "Spread"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "start": 2650,
+            "end": 2655,
+            "priceDistance": 5,
+            "bid": 2650,
+            "ask": 2650.3
+          }
+        },
+        "callout": "Exact price distance is clearer than an undefined pip count.",
+        "secondsHint": 39.475
+      },
+      {
+        "id": "01-practice",
+        "title": "Your first chart check",
+        "kicker": "YOUR FIRST CHART CHECK",
+        "narration": "Before moving on, open a demo chart and do this yourself. Read the symbol and provider, then choose one completed candle. Find its open, high, low, and close. Switch from one hour to five minutes and see how the story changes when you reveal more detail. Finally, choose two prices and calculate the distance between them. You don't need an entry yet. The goal is to describe what you can actually see, without guessing. Once that feels comfortable, you're ready for the next lesson: finding the swings that give the market its structure.",
+        "visual": {
+          "type": "checklist",
+          "description": "Keep a gold chart visible while a short four-step checklist appears one item at a time. End on a clean chart with unlabeled swing highs and lows, teasing lesson two.",
+          "labels": [
+            "Identify symbol + provider",
+            "Read one completed candle",
+            "Compare 1h and 5m",
+            "Measure an exact price move"
+          ]
+        },
+        "callout": "Practice observing before practicing entries.",
+        "secondsHint": 36.341875
+      }
+    ]
+  },
+  {
+    "id": "structure-and-bias",
+    "number": 2,
+    "title": "Find the Market's Structure",
+    "subtitle": "Turn a busy chart into a direction, a level, and a conditional plan.",
+    "level": "Foundation",
+    "description": "Learn to map meaningful swing highs and lows, distinguish trending conditions from a range, and build a top-down bias without treating it as a prediction.",
+    "objectives": [
+      "Map higher highs, higher lows, lower highs, and lower lows.",
+      "Separate an established swing from an unfinished turning point.",
+      "Build a higher-timeframe bias and identify the level that would weaken it."
+    ],
+    "takeaways": [
+      "Structure describes the sequence of meaningful swings on a chosen timeframe.",
+      "A local pullback can exist inside a larger trend.",
+      "Use completed candles and a stated swing/break rule consistently.",
+      "A bias is conditional; keep a clear alternative scenario."
+    ],
+    "practice": "Choose a historical XAUUSD section without revealing the next candles. Mark the latest two meaningful highs and lows on one hour. State whether the sequence is rising, falling, or overlapping. Then inspect fifteen minutes and write one continuation condition and one condition that would make you reassess.",
+    "sources": [
+      {
+        "title": "CME Group — Technical Analysis course",
+        "url": "https://www.cmegroup.com/education/courses/technical-analysis"
+      },
+      {
+        "title": "CME Group — Support and Resistance",
+        "url": "https://www.cmegroup.com/education/courses/technical-analysis/support-and-resistance"
+      },
+      {
+        "title": "TradingView — Bar Replay",
+        "url": "https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "02-swings",
+        "title": "Find the turning points",
+        "kicker": "FIND THE TURNING POINTS",
+        "narration": "If a gold chart feels busy, start by hiding the small details. We want the places where price made a meaningful push, pulled back, and pushed again. Those turning points are our swing highs and swing lows. In this lesson, we'll mark obvious completed turns, using at least two completed candles on each side to help identify a local pivot. That rule is a teaching convention, not a guarantee that the pivot will matter. It also means you can't confirm the newest swing immediately. The candles to its right haven't happened yet. Give the chart time to show you the turn.",
+        "visual": {
+          "type": "structure",
+          "description": "Begin with a full candlestick chart, then softly de-emphasize minor candles. Reveal swing markers only after two subsequent completed bars are visible. Label the newest candidate pivot 'Unconfirmed' until its confirmation bars appear.",
+          "labels": [
+            "Swing high",
+            "Swing low",
+            "Two completed bars each side",
+            "Newest turn: unconfirmed"
+          ]
+        },
+        "callout": "A confirmed swing requires information that arrives later.",
+        "secondsHint": 38.734167
+      },
+      {
+        "id": "02-trend",
+        "title": "Read the sequence",
+        "kicker": "READ THE SEQUENCE",
+        "narration": "Now connect the meaningful turns. In this rising example, price reaches a high, pulls back, then makes a higher high. The next pullback holds above the previous low. That's a sequence of higher highs and higher lows. Reverse the sequence and you get lower highs and lower lows. Notice that a trend still contains moves against its direction. An uptrend doesn't mean every candle closes higher. What matters is whether the broader sequence remains intact. And when the swings overlap without a clear progression, call it mixed or ranging. You don't have to force every chart into a trend.",
+        "visual": {
+          "type": "structure",
+          "description": "Animate a rising swing path over candles with HH/HL labels. Transition to a falling path with LH/LL labels, then an overlapping range. Show no entry arrows; this scene classifies conditions only.",
+          "labels": [
+            "Higher high · Higher low",
+            "Lower high · Lower low",
+            "Overlapping swings: range"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "swings": [
+              {
+                "type": "low",
+                "price": 2640
+              },
+              {
+                "type": "high",
+                "price": 2652
+              },
+              {
+                "type": "low",
+                "price": 2646
+              },
+              {
+                "type": "high",
+                "price": 2660
+              },
+              {
+                "type": "low",
+                "price": 2651
+              }
+            ]
+          }
+        },
+        "callout": "Direction comes from the sequence, not one candle.",
+        "secondsHint": 37.984958
+      },
+      {
+        "id": "02-top-down",
+        "title": "Start wide, then move closer",
+        "kicker": "START WIDE, THEN MOVE CLOSER",
+        "narration": "Let's make that useful. Start with a wider view, such as the four-hour chart, and locate the major swings and nearby levels. Then move to one hour to understand the current leg. Finally, use a fifteen-minute or five-minute chart to inspect a possible setup. Those timeframes are our workflow for this course, not a required formula for every trader. Watch this example: the hourly structure is rising, but five-minute price is pulling lower toward a marked zone. That pullback isn't automatically a sell signal. It may be a smaller move inside the larger structure. The lower timeframe adds detail; it doesn't erase the context.",
+        "visual": {
+          "type": "structure",
+          "description": "Use a synchronized three-panel transition: 4h context, 1h current leg, then 5m pullback. Preserve the same horizontal support zone across views. Highlight the lower-timeframe pullback inside the upward hourly leg.",
+          "labels": [
+            "4h: broad context",
+            "1h: current leg",
+            "15m / 5m: setup detail",
+            "Same marked zone"
+          ]
+        },
+        "callout": "Keep the higher-timeframe context visible as you zoom in.",
+        "secondsHint": 41.375
+      },
+      {
+        "id": "02-break",
+        "title": "What counts as a break?",
+        "kicker": "WHAT COUNTS AS A BREAK?",
+        "narration": "This is where traders can look at the same chart and disagree. One sees a wick through a high and calls it a break. Another waits for a close. For our examples, we'll require a completed candle to close beyond the swing we're tracking. That makes the rule easier to repeat. A wick through the level is recorded separately. A close beyond it gives us new information, but it still doesn't guarantee continuation. Also be precise about which swing broke. A small internal turn and the main hourly swing play different roles in the plan.",
+        "visual": {
+          "type": "structure",
+          "description": "Show a horizontal swing-high line at 2,660. A first candle wicks to 2,662 but closes at 2,659; label it 'Wick through'. A later candle closes at 2,663; label it 'Close beyond'. Keep the small internal pivot and major swing visually distinct.",
+          "labels": [
+            "Tracked swing: 2,660",
+            "Wick through",
+            "Completed close beyond",
+            "Course rule: close required"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "level": 2660,
+            "wickExample": {
+              "high": 2662,
+              "close": 2659
+            },
+            "closeExample": {
+              "high": 2664,
+              "close": 2663
+            }
+          }
+        },
+        "callout": "State the swing, timeframe, and break rule.",
+        "secondsHint": 36.478375
+      },
+      {
+        "id": "02-bias",
+        "title": "Build a conditional bias",
+        "kicker": "BUILD A CONDITIONAL BIAS",
+        "narration": "A bias should sound like a plan you can update. For example: the hourly swings are rising, so I'm interested in a long setup if price returns to this zone and confirms support. If it closes below the swing low supporting that idea, I'll reassess. That is more useful than saying gold has to go up. It gives you a preferred scenario and a reason to change your mind. It also leaves room for no trade. If the lower timeframe is messy, or price is already too far from the planned area, the higher-timeframe bias doesn't mean you have to take a trade.",
+        "visual": {
+          "type": "zones",
+          "description": "Keep the rising hourly structure visible. Show a subtle support zone and two conditional paths: hold and confirm versus close below the supporting swing. Reveal the alternate path without presenting either as a forecast.",
+          "labels": [
+            "Preferred: hold + confirm",
+            "Reassess: close below swing",
+            "No trigger = no entry",
+            "Conditional scenarios"
+          ]
+        },
+        "callout": "A bias guides attention. It does not require a trade.",
+        "secondsHint": 39.47225
+      },
+      {
+        "id": "02-practice",
+        "title": "Say the chart in one sentence",
+        "kicker": "SAY THE CHART IN ONE SENTENCE",
+        "narration": "Pause here and mark the latest two meaningful highs and lows on a historical hourly chart. Keep the future candles hidden. Is the sequence rising, falling, or overlapping? Now move to fifteen minutes and describe where price sits inside that bigger picture. Finish with one sentence: I'm watching this area, I need this behavior, and I'll reassess if this level fails. Use your own words. If you can't explain the structure clearly, simplify the chart or step back to a higher timeframe. In the next lesson, we'll turn those turning points into practical support and resistance zones.",
+        "visual": {
+          "type": "checklist",
+          "description": "Present an unlabeled historical-style chart with future area masked. Three short prompts appear beside it. End by transforming the learner's swing points into broad zone guides for lesson three.",
+          "labels": [
+            "Mark two highs + two lows",
+            "Classify the sequence",
+            "Write a conditional plan",
+            "Keep future candles hidden"
+          ]
+        },
+        "callout": "Describe what would change your view before the next candle.",
+        "secondsHint": 38.72525
+      }
+    ]
+  },
+  {
+    "id": "zones-and-price-action",
+    "number": 3,
+    "title": "Read the Reaction at a Level",
+    "subtitle": "Map useful zones, then watch what price actually does there.",
+    "level": "Core Skills",
+    "description": "Turn significant swing areas into support and resistance zones. Learn to distinguish location from confirmation and recognize when the middle of a range offers an unclear decision.",
+    "objectives": [
+      "Draw a small number of meaningful support and resistance zones.",
+      "Distinguish a price touch, rejection, and acceptance beyond a zone.",
+      "Compare room to a target with distance to invalidation."
+    ],
+    "takeaways": [
+      "A zone is an area to observe, not an automatic entry.",
+      "Use a consistent zone-drawing method and retain the higher-timeframe context.",
+      "A wick describes a price excursion; subsequent closes provide additional information.",
+      "Nearby opposing structure can leave too little room for the intended trade."
+    ],
+    "practice": "On a historical chart, mark one support zone and one resistance zone using visible swing reactions. Hide the next candles and write what would count as a hold, what would count as acceptance beyond the area, and where the next opposing zone sits. Reveal the next candles one at a time.",
+    "sources": [
+      {
+        "title": "CME Group — Support and Resistance",
+        "url": "https://www.cmegroup.com/education/courses/technical-analysis/support-and-resistance"
+      },
+      {
+        "title": "CME Group — Technical Analysis",
+        "url": "https://www.cmegroup.com/education/courses/trading-and-analysis/technical-analysis"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "03-location",
+        "title": "Start with the useful areas",
+        "kicker": "START WITH THE USEFUL AREAS",
+        "narration": "A level becomes useful when it gives you a clear question to ask. In this example, gold has turned higher around twenty-six forty-six to twenty-six forty-eight, and turned lower around twenty-six sixty to twenty-six sixty-two. We'll mark those as zones. Support is the area where we're watching for selling to slow or reverse. Resistance is the area where we're watching for buying to slow or reverse. Neither one is a wall. Price can move straight through. The reason to mark them is to organize your attention: if price gets here, what would I need to see before considering a trade?",
+        "visual": {
+          "type": "zones",
+          "description": "Reveal two restrained translucent zones behind candlesticks: support 2,646–2,648 and resistance 2,660–2,662. Trace prior reactions with small dots, then advance current price toward support without showing an entry.",
+          "labels": [
+            "Support 2,646–2,648",
+            "Resistance 2,660–2,662",
+            "An area to observe",
+            "Hypothetical example"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "support": [
+              2646,
+              2648
+            ],
+            "resistance": [
+              2660,
+              2662
+            ]
+          }
+        },
+        "callout": "The zone tells you where to pay attention.",
+        "secondsHint": 38.355875
+      },
+      {
+        "id": "03-draw",
+        "title": "Keep the map readable",
+        "kicker": "KEEP THE MAP READABLE",
+        "narration": "You don't need twenty rectangles. Start with the nearest meaningful swing area above price and the nearest one below. For this course, we'll use a compact band covering the cluster of visible turns, including their wick extremes. That's our chosen drawing method; other methods exist. Keep it consistent instead of widening a zone after every failure. A higher-timeframe area may be broader than a five-minute area. That's fine, as long as you know which one you're using. If your zones fill the entire screen, step back and ask which areas would actually change the decision in front of you.",
+        "visual": {
+          "type": "zones",
+          "description": "Start with an intentionally cluttered set of neutral zone outlines, then remove all but the two relevant areas. Zoom into a cluster of turning candles to show the selected band's wick boundaries. Lock the boundaries before future candles appear.",
+          "labels": [
+            "Nearest meaningful area above",
+            "Nearest meaningful area below",
+            "Choose boundaries before the test",
+            "Keep the method consistent"
+          ]
+        },
+        "callout": "Draw the zone before you know the outcome.",
+        "secondsHint": 38.2
+      },
+      {
+        "id": "03-reaction",
+        "title": "Watch the response",
+        "kicker": "WATCH THE RESPONSE",
+        "narration": "Now price reaches support. A touch tells us only that it arrived. A lower wick followed by a close back above the zone shows a recovery during that candle. We might then watch for another completed candle to hold above the area or break a nearby high. Compare that with several candles closing beneath the zone. Price is spending time on the other side, which weakens the original support idea. There's no magic candle count that works everywhere. Choose the response your setup requires, write it down, and test it consistently. The goal is a repeatable decision, not a perfect-looking label afterward.",
+        "visual": {
+          "type": "zones",
+          "description": "Animate three labeled mini-sequences at the same support zone: simple touch, wick below with close back above, and repeated closes below. Each sequence uses a separate lane and identical zone boundaries to make the distinction visible.",
+          "labels": [
+            "Touch: arrival only",
+            "Recovery: close back above",
+            "Acceptance below: reassess",
+            "Completed candles"
+          ]
+        },
+        "callout": "Arrival is not confirmation.",
+        "secondsHint": 39.85
+      },
+      {
+        "id": "03-middle",
+        "title": "Recognize the awkward area",
+        "kicker": "RECOGNIZE THE AWKWARD AREA",
+        "narration": "Look at price here, halfway between support and resistance. A bullish candle may look attractive, but where does the idea become wrong? And how much room is left before the next obstacle? If your stop needs to sit below support while your target is close overhead, the trade may offer an awkward balance. Waiting for a clearer location can improve how precisely you define the plan. That doesn't mean buying every range low or selling every range high. A range can break. It means the location should help you explain the trade, rather than force you to invent a reason after entering.",
+        "visual": {
+          "type": "zones",
+          "description": "Place current price at 2,654 inside the established 2,646–2,662 range. Dim the middle area and show the distances to support and resistance. Contrast it with price approaching a boundary while retaining the possibility of a break.",
+          "labels": [
+            "Current price: 2,654",
+            "Where is invalidation?",
+            "Where is the next obstacle?",
+            "Waiting is a decision"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "currentPrice": 2654,
+            "support": [
+              2646,
+              2648
+            ],
+            "resistance": [
+              2660,
+              2662
+            ]
+          }
+        },
+        "callout": "A good-looking candle can still sit in a poor location.",
+        "secondsHint": 39.083375
+      },
+      {
+        "id": "03-role-change",
+        "title": "A level can change its role",
+        "kicker": "A LEVEL CAN CHANGE ITS ROLE",
+        "narration": "Suppose price closes above resistance and later comes back to the same area. Traders often watch for the old resistance to act as support. The important word is watch. We still need to see whether price holds there. If it slips back through and remains below, the attempted breakout may be failing. This is the bridge to our next lesson: break and retest. We'll combine the location, the completed break, the return, and a defined trigger. Notice how each piece answers a different question. The zone gives us the area; the response helps us decide whether our planned behavior is actually appearing.",
+        "visual": {
+          "type": "zones",
+          "description": "Animate a close above the resistance band, then a return from above. Change the zone label to 'Potential support' only after the break. Show two ghosted paths—hold or fall back through—without choosing the outcome yet.",
+          "labels": [
+            "Old resistance",
+            "Completed break",
+            "Potential support",
+            "Response still required"
+          ]
+        },
+        "callout": "A changed role is a scenario to test.",
+        "secondsHint": 39.085375
+      },
+      {
+        "id": "03-practice",
+        "title": "Prepare the question first",
+        "kicker": "PREPARE THE QUESTION FIRST",
+        "narration": "Your practice is to choose one support zone and one resistance zone before revealing the next candles. For each area, write what a hold would look like and what would make you abandon that idea. Then reveal price one candle at a time. Were you watching a simple touch, a recovery, or acceptance beyond the zone? Keep the original markings so you can compare your plan with what happened. Don't redraw the past to make yourself right. A useful review includes the times a zone failed. That's how you learn whether your rules are clear enough to repeat.",
+        "visual": {
+          "type": "checklist",
+          "description": "Show a chart with the future masked and the two zones locked. A compact practice card asks for hold, failure, and next obstacle. Reveal one subsequent candle, then pause with space for the learner to continue.",
+          "labels": [
+            "Mark two zones",
+            "Define hold and failure",
+            "Reveal one candle at a time",
+            "Keep the original markings"
+          ]
+        },
+        "callout": "Keep the original plan visible when you review.",
+        "secondsHint": 38.227375
+      }
+    ]
+  },
+  {
+    "id": "break-and-retest",
+    "number": 4,
+    "title": "Build a Break-and-Retest Plan",
+    "subtitle": "Follow a complete setup, including the version that fails.",
+    "level": "Core Skills",
+    "description": "Combine structure, a marked zone, a completed break, and a retest into a conditional trade plan. Compare a successful hypothetical path with a stopped-out path using the same rules.",
+    "objectives": [
+      "Separate the break, retest, and confirmation stages.",
+      "Define entry, invalidation, target, and planned reward-to-risk before execution.",
+      "Recognize missing triggers and manage a failed example without rewriting the plan."
+    ],
+    "takeaways": [
+      "A breakout alone does not complete a break-and-retest setup.",
+      "Choose the setup's rules before the outcome is visible.",
+      "Risk/reward measures the planned distances; it does not predict win probability.",
+      "A valid setup can lose, and a missed move does not require a chase."
+    ],
+    "practice": "Find a historical break of a clearly marked level. Hide future candles and write your break, retest, and confirmation rules. Record a hypothetical entry, stop, target, and planned R multiple. Reveal the result and keep the failed examples alongside the successful ones.",
+    "sources": [
+      {
+        "title": "CME Group — Support and Resistance",
+        "url": "https://www.cmegroup.com/education/courses/technical-analysis/support-and-resistance"
+      },
+      {
+        "title": "TradingView — Long and short position drawing tools",
+        "url": "https://www.tradingview.com/support/solutions/43000475660-how-to-use-long-and-short-position-drawing-tools/"
+      },
+      {
+        "title": "TradeLocker — Terms and Conditions, execution and slippage",
+        "url": "https://tradelocker.com/terms-and-conditions/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "04-setup",
+        "title": "Choose the setup before the move",
+        "kicker": "CHOOSE THE SETUP BEFORE THE MOVE",
+        "narration": "Let's put the pieces together with a complete example. The broader structure is rising, and we've marked resistance around twenty-six fifty to twenty-six fifty-one. Our plan has three stages: a completed close above the zone, a return that tests it from above, and a bullish response that meets our entry rule. These are the rules for this lesson, not a claim that this setup always works. We'll use a hypothetical chart so you can see every stage clearly. First, notice that the zone and the rules are already on-screen. We aren't waiting for a profitable move and then drawing a setup around it.",
+        "visual": {
+          "type": "structure",
+          "description": "Reveal the pre-marked 2,650–2,651 resistance zone on a rising chart. Keep future candles hidden. Display three small stage indicators: close beyond, retest, confirm. No entry marker appears yet.",
+          "labels": [
+            "Resistance 2,650–2,651",
+            "1. Close beyond",
+            "2. Retest",
+            "3. Confirm",
+            "Hypothetical example"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "timeframe": "5m",
+            "zone": [
+              2650,
+              2651
+            ]
+          }
+        },
+        "callout": "Define the sequence before the next candle.",
+        "secondsHint": 39.484667
+      },
+      {
+        "id": "04-break",
+        "title": "Let the break complete",
+        "kicker": "LET THE BREAK COMPLETE",
+        "narration": "Price pushes through the zone and closes at twenty-six fifty-four. That completes our first stage. We're using the candle close because that was the rule we chose. If price had only wicked above and finished back inside, this stage would remain incomplete. Now comes the part that can feel uncomfortable: waiting. A strong breakout might keep going without a retest. Under this particular plan, that means no entry. There are other ways to study breakout trading, but switching methods halfway through a move makes your results hard to evaluate. Missing a move is allowed. Chasing it changes the trade you planned.",
+        "visual": {
+          "type": "structure",
+          "description": "Animate the breakout candle to a close of 2,654. Check only the first stage indicator. Briefly show a hypothetical continuation-without-retest branch labeled 'No entry under this plan', then return to the main path.",
+          "labels": [
+            "Close: 2,654",
+            "Break confirmed by course rule",
+            "No retest = no setup yet"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "zone": [
+              2650,
+              2651
+            ],
+            "breakClose": 2654
+          }
+        },
+        "callout": "A missing retest is permission to wait.",
+        "secondsHint": 38.875
+      },
+      {
+        "id": "04-retest",
+        "title": "Test the old resistance",
+        "kicker": "TEST THE OLD RESISTANCE",
+        "narration": "Here price returns toward the old resistance. It briefly trades near twenty-six fifty, then recovers. For this example, our confirmation is a completed bullish candle back above the zone and above the previous candle's high. It finishes at twenty-six fifty-three. Now all three stages are present. That doesn't make the outcome certain; it means our defined conditions have appeared. We can finally evaluate an entry. If the return had closed below the zone and stayed there, we'd have no confirmed retest under these rules. Notice how much of this process happens before pressing anything in the order panel.",
+        "visual": {
+          "type": "zones",
+          "description": "Animate the pullback to a 2,649.80 wick low, followed by a recovery candle closing at 2,653 above the previous candle's high. Check stages two and three only as their conditions complete. Highlight the exact confirmation candle.",
+          "labels": [
+            "Retest low: 2,649.80",
+            "Confirmation close: 2,653",
+            "Above zone + previous high",
+            "Conditions met"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "zone": [
+              2650,
+              2651
+            ],
+            "retestLow": 2649.8,
+            "confirmationClose": 2653
+          }
+        },
+        "callout": "Confirmation completes the conditions, not the outcome.",
+        "secondsHint": 39.3
+      },
+      {
+        "id": "04-plan",
+        "title": "Put numbers on the idea",
+        "kicker": "PUT NUMBERS ON THE IDEA",
+        "narration": "Let's assume an illustrative entry at twenty-six fifty-three. The planned stop is twenty-six forty-eight, below the retest low. The target is twenty-six sixty-three, just before the next marked resistance area. That gives us five dollars of price risk and ten dollars of potential reward per ounce: two to one, before costs. We call the planned risk one R, so the target is two R. This ratio does not tell us the chance of winning. It only describes the distances. Position size comes next, using the broker's contract details and our chosen risk budget. We never size the trade from excitement about the target.",
+        "visual": {
+          "type": "risk",
+          "description": "Overlay a clean long-position plan: entry 2,653, stop 2,648, target 2,663, and a resistance band starting at 2,664. Display a five-dollar risk bracket and ten-dollar reward bracket, with 'Before costs' visible.",
+          "labels": [
+            "Entry 2,653",
+            "Stop 2,648",
+            "Target 2,663",
+            "Risk $5 · Reward $10",
+            "Planned 2R before costs"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "entry": 2653,
+            "stop": 2648,
+            "target": 2663,
+            "riskDistance": 5,
+            "rewardDistance": 10,
+            "plannedR": 2
+          }
+        },
+        "callout": "A 2R target is a distance calculation, not a win-rate claim.",
+        "secondsHint": 40.325
+      },
+      {
+        "id": "04-failure",
+        "title": "Keep the losing version",
+        "kicker": "KEEP THE LOSING VERSION",
+        "narration": "Now watch two possible endings. In the first, price holds and reaches the target. In the second, it turns down, loses the zone, and reaches the stop. Both paths began with the same information and the same valid trigger. The second path is a planned loss, not proof that you should have moved the stop farther away. Actual execution can differ from the exact stop price, especially in a fast market, so the final loss can differ from the plan. What we review is whether we followed the conditions, sized correctly, and respected invalidation. We don't erase losing examples from the lesson.",
+        "visual": {
+          "type": "risk",
+          "description": "Split the same setup into two equal panels only after entry: one reaches 2,663 and the other reaches 2,648. Use balanced visual emphasis and label both as hypothetical. Preserve identical pre-entry candles, stop, and target. Show 'Execution may differ' below the loss panel.",
+          "labels": [
+            "Path A: target reached",
+            "Path B: stop reached",
+            "Identical information at entry",
+            "Both hypothetical",
+            "Execution may differ"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "entry": 2653,
+            "stop": 2648,
+            "target": 2663
+          }
+        },
+        "callout": "A valid setup can lose. Review the process and the result.",
+        "secondsHint": 39.080416
+      },
+      {
+        "id": "04-practice",
+        "title": "Replay it without hindsight",
+        "kicker": "REPLAY IT WITHOUT HINDSIGHT",
+        "narration": "For practice, find a historical level and keep the future hidden. Write your rules for the break, the return, and the confirmation. Mark a hypothetical entry, stop, and target only when those rules are met. Then reveal what happened. Save a screenshot before and after, including skipped trades and losses. Over a series of examples, you'll start seeing where the rules are clear and where you're improvising. That's the useful work. In the next lesson, we'll study a different sequence: price moving beyond a prior high or low, then returning through it.",
+        "visual": {
+          "type": "checklist",
+          "description": "Show a simple before-and-after journal view with the original setup chart. Include fields for conditions, planned R, outcome, and whether the rules were followed. Finish with a wick crossing a prior high as a transition to the liquidity lesson.",
+          "labels": [
+            "Rules written first",
+            "Entry · Stop · Target",
+            "Before + after screenshot",
+            "Include losses and skips"
+          ]
+        },
+        "callout": "Judge the rule set across examples, not one attractive chart.",
+        "secondsHint": 35.976584
+      }
+    ]
+  },
+  {
+    "id": "liquidity-and-shifts",
+    "number": 5,
+    "title": "Read Sweeps Without Guessing",
+    "subtitle": "Separate the visible price sequence from the story you attach to it.",
+    "level": "Advanced",
+    "description": "Study moves beyond previous highs and lows, returns through those levels, and subsequent structural changes. Keep inferred order locations distinct from directly observed price behavior.",
+    "objectives": [
+      "Identify a prior high or low before a possible sweep occurs.",
+      "Describe an excursion, reclaim, and opposing structure break separately.",
+      "Build a conditional sweep-and-shift example with clear invalidation."
+    ],
+    "takeaways": [
+      "A chart shows price behavior; it does not reveal every participant's orders or motives.",
+      "A move beyond a high or low can continue instead of reversing.",
+      "For this course, a sweep example requires a move beyond a marked level and a close back through it.",
+      "A lower-timeframe structure shift is evidence to evaluate, not proof of a larger reversal."
+    ],
+    "practice": "Mark a previous high or low before revealing future candles. Record whether price moves beyond it, closes back through it, and then closes beyond an opposing local swing. Save one example with the full sequence and one where price simply continues beyond the original level.",
+    "sources": [
+      {
+        "title": "CME Group — Support and Resistance",
+        "url": "https://www.cmegroup.com/education/courses/technical-analysis/support-and-resistance"
+      },
+      {
+        "title": "CME Group — Technical Analysis",
+        "url": "https://www.cmegroup.com/education/courses/trading-and-analysis/technical-analysis"
+      },
+      {
+        "title": "TradingView — Bar Replay",
+        "url": "https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "05-liquidity",
+        "title": "Be precise about liquidity",
+        "kicker": "BE PRECISE ABOUT LIQUIDITY",
+        "narration": "Smart money concepts often begin with liquidity around previous highs and lows. The idea is that traders may place stops and breakout orders near these obvious reference points. That's a hypothesis about where orders could sit. An ordinary candle chart doesn't show every stop, identify a bank, or tell us why somebody traded. So we'll keep our language precise. We can observe price moving through a prior high. We can observe it returning below. What we can't do from those candles alone is prove who caused the move. That distinction makes the analysis more useful, not less.",
+        "visual": {
+          "type": "zones",
+          "description": "Show a prior high with a faint dashed region above it labeled 'Possible orders — inferred'. Reveal ordinary candles beneath it. Separate a small 'Observed price' label from 'Inferred orders'; never display fabricated order-book quantities.",
+          "labels": [
+            "Prior high",
+            "Possible orders: inferred",
+            "Price behavior: observed",
+            "Hypothetical example"
+          ]
+        },
+        "callout": "A price chart does not identify the participants behind a move.",
+        "secondsHint": 37.3
+      },
+      {
+        "id": "05-sweep",
+        "title": "Define the sequence",
+        "kicker": "DEFINE THE SEQUENCE",
+        "narration": "Here's our example. A previous low sits at twenty-six fifty. Price trades below it to twenty-six forty-seven, then the candle closes back above the old low at twenty-six fifty-one. We'll call that a sweep and reclaim for this course. The definition matters: first an excursion beyond a level we marked in advance, then a completed close back through it. A wick that is still forming hasn't completed that sequence. And a candle that closes below the low may simply be part of a continuation. Don't rename every breakout a sweep because you hoped for a reversal.",
+        "visual": {
+          "type": "structure",
+          "description": "Animate price through a pre-existing low at 2,650 to 2,647, then back to a completed close at 2,651. Trace the excursion and reclaim with one clean arrow each. Do not add an entry marker.",
+          "labels": [
+            "Prior low: 2,650",
+            "Excursion: 2,647",
+            "Close back above: 2,651",
+            "Sweep + reclaim"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "priorLow": 2650,
+            "sweepLow": 2647,
+            "reclaimClose": 2651
+          }
+        },
+        "callout": "Mark the level first. Wait for the reclaim to complete.",
+        "secondsHint": 36.835
+      },
+      {
+        "id": "05-shift",
+        "title": "Look for the next piece",
+        "kicker": "LOOK FOR THE NEXT PIECE",
+        "narration": "The reclaim gets our attention. Now look at the nearby lower high formed during the move down. In our example, it's twenty-six fifty-four. If a later candle closes above that high, the local sequence has changed. Some traders call this a market structure shift or a change of character. Definitions differ, so our working rule is a completed close beyond that opposing local swing. It suggests the immediate selling sequence has weakened. It does not prove that the hourly trend has reversed. Keep the higher-timeframe location in view while you decide whether this smaller change matters.",
+        "visual": {
+          "type": "structure",
+          "description": "Retain the sweep low and reclaim. Highlight the opposing lower high at 2,654, then reveal a later candle closing at 2,655. Label the event 'Local shift by course rule' and show a small hourly context inset.",
+          "labels": [
+            "Opposing local high: 2,654",
+            "Close beyond: 2,655",
+            "Local structure shift",
+            "Check higher-timeframe context"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "priorLow": 2650,
+            "sweepLow": 2647,
+            "opposingSwingHigh": 2654,
+            "shiftClose": 2655
+          }
+        },
+        "callout": "A local shift can matter without being a full trend reversal.",
+        "secondsHint": 38.225
+      },
+      {
+        "id": "05-plan",
+        "title": "Make it a conditional setup",
+        "kicker": "MAKE IT A CONDITIONAL SETUP",
+        "narration": "We now have a location, a reclaim, and a local shift. Before considering an entry, ask where the idea becomes wrong and where the next opposing area sits. One example plan might wait for a controlled pullback after the shift, then require a fresh bullish confirmation. The stop would need to match the chosen invalidation rule, and the position size would need to fit that distance. If the next resistance is too close, the setup may offer little room. Adding more labels doesn't fix that. A sweep is a piece of evidence, not permission to ignore the rest of the plan.",
+        "visual": {
+          "type": "risk",
+          "description": "Keep the three completed events visible on the chart. Add a proposed pullback area, a clearly labeled invalidation reference, and the next resistance. Use dotted lines for the untriggered plan; no executed trade badge.",
+          "labels": [
+            "Location",
+            "Sweep + reclaim",
+            "Local shift",
+            "Room to target?",
+            "Plan still conditional"
+          ]
+        },
+        "callout": "The sequence still needs a workable entry and invalidation.",
+        "secondsHint": 38.715042
+      },
+      {
+        "id": "05-failure",
+        "title": "When the reversal never arrives",
+        "kicker": "WHEN THE REVERSAL NEVER ARRIVES",
+        "narration": "Now compare the failed version. Price trades below the prior low, but closes beneath it and keeps moving lower. There's no reclaim, so our sequence never starts. In another version, it reclaims the low but never breaks the opposing local high. That leaves the setup incomplete. Even when all the conditions appear, a later trade can still lose. These distinctions help your journal: was there no setup, a missed trigger, or a valid trade that failed? Those are different events. Recording them separately gives you something concrete to improve instead of blaming every loss on an invisible market actor.",
+        "visual": {
+          "type": "structure",
+          "description": "Present two concise failed-sequence panels: continuation below the low with no reclaim, and reclaim without an opposing-swing break. Show empty stage indicators rather than red performance scores. Then return to the full sequence for comparison.",
+          "labels": [
+            "No reclaim",
+            "No structure shift",
+            "Incomplete setup",
+            "Valid setups can also lose"
+          ]
+        },
+        "callout": "Distinguish no setup from a losing trade.",
+        "secondsHint": 38.654875
+      },
+      {
+        "id": "05-practice",
+        "title": "Describe only what appeared",
+        "kicker": "DESCRIBE ONLY WHAT APPEARED",
+        "narration": "Your exercise is to mark one previous high or low with the future hidden. Then reveal the chart slowly and describe the events in order. Did price move beyond the level? Did a candle close back through it? Did the opposing local swing break afterward? Write yes or no beside each question. Find a continuation example too, so you're not only collecting reversals. You should be able to explain the whole sequence with prices and completed candles. Next, we'll add two more chart tools people use in this framework: fair value gaps and order-block zones.",
+        "visual": {
+          "type": "checklist",
+          "description": "Show three yes/no practice prompts alongside the chart. Each prompt lights only when the corresponding event appears. End with three enlarged candles prepared for the next lesson's fair value gap explanation.",
+          "labels": [
+            "Beyond the marked level?",
+            "Close back through?",
+            "Opposing swing broken?",
+            "Collect a continuation example"
+          ]
+        },
+        "callout": "Record the observable sequence before interpreting it.",
+        "secondsHint": 37.080083
+      }
+    ]
+  },
+  {
+    "id": "fvg-and-order-blocks",
+    "number": 6,
+    "title": "Fair Value Gaps & Order Blocks",
+    "subtitle": "Define the zones clearly and know what the chart cannot prove.",
+    "level": "Advanced",
+    "description": "Learn a precise three-candle fair value gap definition and a stated order-block convention. Combine these zones with structure and explicit confirmation while recognizing their limits.",
+    "objectives": [
+      "Locate the correct outer-candle boundaries of a bullish and bearish FVG.",
+      "Describe the course's order-block marking convention.",
+      "Define confirmation and failure without assuming institutional orders or guaranteed gap filling."
+    ],
+    "takeaways": [
+      "An FVG is a chart pattern defined here by non-overlapping outer-candle wicks.",
+      "The middle candle traded through the area; it is not proof that no trades occurred there.",
+      "An order-block zone is a chosen price-action reference, not a verified inventory of institutional orders.",
+      "Zones may remain untouched, be crossed, or fail; test an explicit rule set."
+    ],
+    "practice": "Find a bullish three-candle FVG and write the first candle's high and third candle's low. Mark the zone before the return. Record whether it is untouched, partly revisited, fully traversed, or followed by the confirmation your rule requires. Repeat for a bearish example and include failures.",
+    "sources": [
+      {
+        "title": "TrendSpider — Fair Value Gap pattern definition",
+        "url": "https://trendspider.com/learning-center/fair-value-gap-trading-strategy/"
+      },
+      {
+        "title": "CME Group — Technical Analysis",
+        "url": "https://www.cmegroup.com/education/courses/trading-and-analysis/technical-analysis"
+      },
+      {
+        "title": "TradingView — Long and short position drawing tools",
+        "url": "https://www.tradingview.com/support/solutions/43000475660-how-to-use-long-and-short-position-drawing-tools/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "06-fvg",
+        "title": "Start with three candles",
+        "kicker": "START WITH THREE CANDLES",
+        "narration": "Let's slow this pattern down to three candles. The first candle reaches a high of twenty-six fifty. The middle candle moves strongly higher. The third candle's low is twenty-six fifty-three. Because that third low is above the first high, the outer candles don't overlap across this three-dollar band. In this lesson, that's our bullish fair value gap, or FVG. We mark the zone from twenty-six fifty to twenty-six fifty-three. Notice exactly which prices define it: the first candle's high and the third candle's low. We don't use the middle candle's body to draw those boundaries.",
+        "visual": {
+          "type": "zones",
+          "description": "Enlarge three numbered candles. Draw a horizontal guide from candle one's high at 2,650 and another from candle three's low at 2,653. Fill only the band between those guides. Keep the middle candle visible crossing the band.",
+          "labels": [
+            "Candle 1 high: 2,650",
+            "Candle 3 low: 2,653",
+            "Bullish FVG: 2,650–2,653",
+            "Hypothetical example"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "direction": "bullish",
+            "zone": [
+              2650,
+              2653
+            ],
+            "candles": [
+              {
+                "open": 2646,
+                "high": 2650,
+                "low": 2645,
+                "close": 2649
+              },
+              {
+                "open": 2649,
+                "high": 2656,
+                "low": 2648,
+                "close": 2655
+              },
+              {
+                "open": 2655,
+                "high": 2658,
+                "low": 2653,
+                "close": 2657
+              }
+            ]
+          }
+        },
+        "callout": "Use the outer candles' wick boundaries.",
+        "secondsHint": 38.67
+      },
+      {
+        "id": "06-bearish",
+        "title": "Reverse the pattern",
+        "kicker": "REVERSE THE PATTERN",
+        "narration": "For a bearish example, reverse the relationship. The first candle's low is twenty-six sixty. After a strong move down, the third candle's high is twenty-six fifty-seven. The band between twenty-six fifty-seven and twenty-six sixty is the bearish gap under our definition. One important clarification: this doesn't mean nobody traded inside the band. The middle candle moved through it. We're describing a particular non-overlap between the outer candles. That is a chart pattern, not a promise that price must come back. It may revisit the zone, pass through it, or never return during the period you're studying.",
+        "visual": {
+          "type": "zones",
+          "description": "Mirror the three-candle explanation with bearish candles. Shade the 2,657–2,660 band and briefly highlight the middle candle crossing it. Add three small future possibilities—untouched, retested, crossed—without probabilities.",
+          "labels": [
+            "Candle 1 low: 2,660",
+            "Candle 3 high: 2,657",
+            "Bearish FVG: 2,657–2,660",
+            "A return is not guaranteed"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "direction": "bearish",
+            "zone": [
+              2657,
+              2660
+            ],
+            "candles": [
+              {
+                "open": 2664,
+                "high": 2665,
+                "low": 2660,
+                "close": 2661
+              },
+              {
+                "open": 2661,
+                "high": 2662,
+                "low": 2654,
+                "close": 2655
+              },
+              {
+                "open": 2655,
+                "high": 2657,
+                "low": 2652,
+                "close": 2653
+              }
+            ]
+          }
+        },
+        "callout": "A marked gap is not a guaranteed destination.",
+        "secondsHint": 40.134958
+      },
+      {
+        "id": "06-context",
+        "title": "Give the zone a job",
+        "kicker": "GIVE THE ZONE A JOB",
+        "narration": "An FVG becomes part of a plan when you explain why this particular zone matters. Perhaps it formed during a completed break of a meaningful swing, in the direction of the broader structure. You might then watch for a return and a defined confirmation. That's different from buying every bullish rectangle an indicator draws. Choose the context, the trigger, and the failure rule before the revisit. For our practice, a completed close through the far side of the zone cancels that zone's entry idea. That's our testing rule, not a universal definition everyone must use.",
+        "visual": {
+          "type": "zones",
+          "description": "Zoom out from the bullish three-candle pattern to reveal a larger structural break. Keep only the selected FVG visible while other possible gaps are dimmed. Show a dotted return path, a confirmation prompt, and a far-boundary failure line.",
+          "labels": [
+            "Meaningful structural break",
+            "Selected FVG",
+            "Confirmation required",
+            "Course rule: close through far side cancels"
+          ]
+        },
+        "callout": "The zone supports a rule set; it does not replace one.",
+        "secondsHint": 37.725
+      },
+      {
+        "id": "06-order-block",
+        "title": "Define your order-block method",
+        "kicker": "DEFINE YOUR ORDER-BLOCK METHOD",
+        "narration": "Order block is another term with different definitions. For this course, we'll mark the full range of the last opposite-direction candle before a strong move that closes beyond a tracked swing. Before a bullish break, that means the last down candle in that sequence. Before a bearish break, it's the last up candle. We then watch how price responds if it returns. Calling this an order block doesn't verify that a bank still has orders waiting there. It's a chosen price-action reference. The useful question is whether your precise marking and confirmation rules produce a repeatable decision.",
+        "visual": {
+          "type": "zones",
+          "description": "Highlight the last down candle preceding a bullish swing break. Extend its high-to-low range rightward as a zone. Explicitly label this 'Course convention'. Show the analogous last-up-candle bearish example briefly, with no institutional logo or fabricated order data.",
+          "labels": [
+            "Last opposite-direction candle",
+            "Full high-to-low range",
+            "Move closes beyond tracked swing",
+            "Course convention",
+            "Not verified institutional orders"
+          ]
+        },
+        "callout": "State the definition instead of relying on the label.",
+        "secondsHint": 38.075
+      },
+      {
+        "id": "06-limits",
+        "title": "More boxes do not prove an edge",
+        "kicker": "MORE BOXES DO NOT PROVE AN EDGE",
+        "narration": "Sometimes an FVG, an order-block zone, and old support overlap. That can help you focus on an area, but three labels on the same move aren't three independent guarantees. You still need a trigger, an invalidation point, room to a target, and a size that fits the risk budget. Include examples where the zone fails immediately. Include examples where price never returns. And avoid changing the boundaries after you see the outcome. A clean method can be tested. A chart covered in labels that keep moving is much harder to learn from.",
+        "visual": {
+          "type": "risk",
+          "description": "Show three overlapping annotations compressing into one readable area. Display the four remaining questions alongside it: trigger, invalidation, target room, size. Then animate one untouched zone and one failed zone with equal visual emphasis.",
+          "labels": [
+            "One area · Several descriptions",
+            "Trigger",
+            "Invalidation",
+            "Target room",
+            "Position size"
+          ]
+        },
+        "callout": "Several labels can describe the same evidence.",
+        "secondsHint": 36.275
+      },
+      {
+        "id": "06-practice",
+        "title": "Make the boundaries auditable",
+        "kicker": "MAKE THE BOUNDARIES AUDITABLE",
+        "narration": "For practice, find one bullish and one bearish FVG. Write the two exact boundary prices and save the chart before the return. Then classify what happens: untouched, partly revisited, fully crossed, or followed by your defined confirmation. If you're marking order blocks, write your candle-selection rule too. Keep the results, including the uncomfortable ones. You're building a process you can explain and review, not collecting impressive screenshots. Next, we'll take that process into TradingView and build a clean analysis workflow from the symbol search to a saved trade plan.",
+        "visual": {
+          "type": "checklist",
+          "description": "Use a four-column visual journal with the labels untouched, partial revisit, crossed, and confirmed. Keep the exact zone boundary prices visible. End with a clean TradingView workflow title card, without suggesting a live order.",
+          "labels": [
+            "Record both boundary prices",
+            "Save the chart before the return",
+            "Classify the outcome",
+            "Keep failures"
+          ]
+        },
+        "callout": "Clear boundaries make the method reviewable.",
+        "secondsHint": 39.036709
+      }
+    ]
+  },
+  {
+    "id": "tradingview-workflow",
+    "number": 7,
+    "title": "Build Your TradingView Workflow",
+    "subtitle": "Move from a clean gold chart to a plan you can explain and review.",
+    "level": "Platform",
+    "description": "Use TradingView to select the correct gold feed, analyze multiple timeframes, mark a conditional plan, and practice with the appropriate simulation mode.",
+    "objectives": [
+      "Select an XAUUSD feed and check the symbol, provider, and interval.",
+      "Create a clear plan with zones and a long or short position drawing.",
+      "Distinguish chart drawings, Paper Trading, Bar Replay, and Replay Trading."
+    ],
+    "takeaways": [
+      "Check the data provider and product when selecting XAUUSD.",
+      "Long and short position drawings visualize a plan; they do not place an order.",
+      "Paper Trading uses current-market simulation, while historical execution practice uses separate Replay Trading.",
+      "Save the plan before revealing the outcome, then review the same original markings."
+    ],
+    "practice": "In TradingView, select a clearly identified XAUUSD feed, mark the hourly structure and one relevant zone, then inspect a lower timeframe. Add a hypothetical long or short position drawing with exact entry, stop, and target. Save the chart. For historical order practice, explicitly choose Replay Trading rather than normal Paper Trading.",
+    "sources": [
+      {
+        "title": "TradingView — Market data coverage",
+        "url": "https://www.tradingview.com/data-coverage/"
+      },
+      {
+        "title": "TradingView — Long and short position drawing tools",
+        "url": "https://www.tradingview.com/support/solutions/43000475660-how-to-use-long-and-short-position-drawing-tools/"
+      },
+      {
+        "title": "TradingView — Paper Trading",
+        "url": "https://www.tradingview.com/support/solutions/43000516466-paper-trading-main-functionality/"
+      },
+      {
+        "title": "TradingView — Bar Replay and its limitations",
+        "url": "https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/"
+      },
+      {
+        "title": "TradingView — Replay Trading on historical data",
+        "url": "https://www.tradingview.com/support/solutions/43000691889-learn-to-trade-on-historical-data/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "07-symbol",
+        "title": "Choose the right chart",
+        "kicker": "CHOOSE THE RIGHT CHART",
+        "narration": "Let's turn the analysis into a workflow you can repeat. In TradingView, open symbol search and look for X A U U S D. You may see several providers, so don't choose a result only because the ticker looks familiar. Check the product description and the data source. Use a feed that's appropriate for the market you're studying, and remember that your execution broker's prices may differ. Open a standard candlestick chart and confirm the interval. Before drawing anything, you should be able to say exactly which gold chart you're looking at. That simple check prevents confusion when you later compare it with TradeLocker.",
+        "visual": {
+          "type": "platform",
+          "description": "Use an actual current TradingView screen capture or official interface asset. Crop into symbol search, highlight XAUUSD results and the provider field, then show the symbol/provider and interval on the chart. If an illustrative diagram is used instead, label it 'Workflow guide' and do not present it as a live recording.",
+          "labels": [
+            "Search XAUUSD",
+            "Check provider + product",
+            "Standard candlesticks",
+            "Confirm timeframe"
+          ],
+          "example": {
+            "platform": "TradingView",
+            "referenceUrl": "https://www.tradingview.com/data-coverage/"
+          }
+        },
+        "callout": "The same ticker can appear under different data providers.",
+        "secondsHint": 39.857542
+      },
+      {
+        "id": "07-markup",
+        "title": "Build a clean analysis view",
+        "kicker": "BUILD A CLEAN ANALYSIS VIEW",
+        "narration": "Start with the four-hour or hourly view and mark the meaningful swings. Add the nearest useful zone above price and the nearest one below. Then move to a fifteen-minute or five-minute chart to inspect the current approach. Keep the higher-timeframe zones visible. You don't need to fill the screen with indicators to make this useful. The question is whether you can explain the direction, location, and condition you're waiting for. Here our example is simple: price is approaching a marked area, and we're waiting for the response defined in our setup. Until that response appears, the plan stays conditional.",
+        "visual": {
+          "type": "structure",
+          "description": "Use the actual chart interface, with a smooth crop from interval selection to the price area. Show only meaningful swings, two zones, and one short conditional note. Use historical or demo data and label any illustrative prices. Keep UI text large enough for a phone.",
+          "labels": [
+            "1h: structure",
+            "15m / 5m: detail",
+            "Keep key zones",
+            "Waiting for a defined response"
+          ]
+        },
+        "callout": "The chart should make the decision easier to explain.",
+        "secondsHint": 38.689958
+      },
+      {
+        "id": "07-plan-tool",
+        "title": "Draw the proposed trade",
+        "kicker": "DRAW THE PROPOSED TRADE",
+        "narration": "Use the Long Position or Short Position drawing to map a proposed entry, stop, and target. Open its settings and enter exact prices so the plan is clear. For our hypothetical long, entry is twenty-six fifty-three, the stop is twenty-six forty-eight, and the target is twenty-six sixty-three. The drawing shows the relationship between those distances. It does not place a broker order. If you use its quantity or account-risk estimate, check the account, lot-size, point-value, and currency assumptions. A convenient number on a drawing is only useful when those inputs match the contract you actually intend to trade.",
+        "visual": {
+          "type": "platform",
+          "description": "Show an actual TradingView Long Position drawing and its settings, or an official asset from the linked guide. Overlay exact example entry, stop, and target without implying execution. Highlight the drawing's settings rather than a broker order button.",
+          "labels": [
+            "Long / Short Position drawing",
+            "Entry 2,653",
+            "Stop 2,648",
+            "Target 2,663",
+            "Planning only"
+          ],
+          "example": {
+            "platform": "TradingView",
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "entry": 2653,
+            "stop": 2648,
+            "target": 2663,
+            "referenceUrl": "https://www.tradingview.com/support/solutions/43000475660-how-to-use-long-and-short-position-drawing-tools/"
+          }
+        },
+        "callout": "Drawing a trade does not execute it.",
+        "secondsHint": 41.069875
+      },
+      {
+        "id": "07-paper",
+        "title": "Practice with the right account",
+        "kicker": "PRACTICE WITH THE RIGHT ACCOUNT",
+        "narration": "For current-market practice, TradingView has Paper Trading. In the current interface, open Trade, choose Paper Trading, and connect. Confirm that you're using the simulator before entering anything. The order ticket lets you practice the order type, quantity, and protective levels with simulated money. Keep the exercise realistic: use a sensible practice balance and record the costs or assumptions you're using. A simulator helps you learn the controls and your rules, but it doesn't establish that future live fills or results will match. The purpose here is to remove uncertainty about the workflow while you build consistency.",
+        "visual": {
+          "type": "platform",
+          "description": "Use the actual TradingView connection panel or the official Paper Trading guide asset. Highlight Trade → Paper Trading → Connect and the visible simulator/account designation. Never show a real funded account as the practice target.",
+          "labels": [
+            "Trade → Paper Trading → Connect",
+            "Verify simulator",
+            "Practice the order ticket",
+            "Simulation ≠ future live results"
+          ],
+          "example": {
+            "platform": "TradingView",
+            "mode": "Paper Trading",
+            "referenceUrl": "https://www.tradingview.com/support/solutions/43000516466-paper-trading-main-functionality/"
+          }
+        },
+        "callout": "Verify the simulator before practicing an order.",
+        "secondsHint": 40.139875
+      },
+      {
+        "id": "07-replay",
+        "title": "Use historical practice correctly",
+        "kicker": "USE HISTORICAL PRACTICE CORRECTLY",
+        "narration": "For historical analysis, open Bar Replay and select a starting point before the move you want to study. Advance one candle at a time and make decisions without seeing the future. Here's the distinction to remember: ordinary Paper Trading and connected-broker orders still use real-time data while Bar Replay is running. If you want simulated orders on the historical sequence, use the separate Replay Trading mode. Otherwise, stick to chart drawings for the exercise. Before starting Replay Trading, check its capital, currency, and commission settings. Keep the session results yourself; the official guide says they aren't saved beyond the session.",
+        "visual": {
+          "type": "platform",
+          "description": "Show actual Bar Replay controls and the separate Replay Trading panel from current interface capture or official guide assets. Use a clear two-row comparison: Bar Replay + drawings for historical analysis; Replay Trading for historical order simulation. Explicitly mark normal Paper Trading as current-market orders.",
+          "labels": [
+            "Bar Replay: reveal historical candles",
+            "Replay Trading: historical order simulation",
+            "Normal Paper Trading: real-time orders",
+            "Save your session review"
+          ],
+          "example": {
+            "platform": "TradingView",
+            "referenceUrl": "https://www.tradingview.com/support/solutions/43000691889-learn-to-trade-on-historical-data/"
+          }
+        },
+        "callout": "Bar Replay alone does not turn normal orders into historical trades.",
+        "secondsHint": 42.575
+      },
+      {
+        "id": "07-practice",
+        "title": "Save the reasoning, then the result",
+        "kicker": "SAVE THE REASONING, THEN THE RESULT",
+        "narration": "Now run the full process once. Choose the feed, mark the larger structure, inspect the lower timeframe, and draw a conditional trade with exact prices. Save the chart before revealing the outcome. Afterward, note whether the setup appeared, whether you followed the rule, and what you would change in the rule itself. Don't change a rule just to explain one loss; collect enough examples to see a pattern. Your finished chart should tell a clear story without a long speech. In the final lesson, we'll carry that plan into TradeLocker and check the risk before any demo execution.",
+        "visual": {
+          "type": "checklist",
+          "description": "Show a clean saved-chart review with before and after images. Highlight feed, context, trigger, invalidation, target, and review note. End on a TradeLocker lesson transition with a clear demo-practice badge.",
+          "labels": [
+            "Feed",
+            "Structure + zone",
+            "Entry · Stop · Target",
+            "Before + after review",
+            "Next: demo execution"
+          ]
+        },
+        "callout": "Save the plan before the outcome can influence it.",
+        "secondsHint": 38.209417
+      }
+    ]
+  },
+  {
+    "id": "tradelocker-execution",
+    "number": 8,
+    "title": "Execute and Manage the Plan",
+    "subtitle": "Check the contract, size the risk, and practice the complete TradeLocker workflow.",
+    "level": "Platform",
+    "description": "Translate a chart plan into a carefully checked demo order. Verify instrument specifications, calculate conditional gold sizing, confirm protective levels, and manage the position using a written rule.",
+    "objectives": [
+      "Verify the account mode and instrument contract specifications.",
+      "Calculate conditional lot size from risk budget and stop distance.",
+      "Distinguish the Order Panel from the Trades panel and verify a submitted demo position.",
+      "Explain why stops and break-even levels do not guarantee an exact net outcome."
+    ],
+    "takeaways": [
+      "Check the account, symbol, contract size, minimum lot, lot step, and costs before sizing.",
+      "A wider stop requires a smaller position for the same planned price risk.",
+      "Margin is not the same as stop-loss risk or maximum possible loss.",
+      "Confirm the actual filled position and protective orders after a demo execution.",
+      "Manage according to a written rule and include costs and execution differences in the review."
+    ],
+    "practice": "Use a demo account only. Verify instrument details, choose a hypothetical risk budget, calculate size from an exact stop distance, and compare it with TradeLocker's Risk mode. Review and place a demo order with SL/TP, verify the position in the Trades panel, then practice a confirmed modification or close and review its history.",
+    "sources": [
+      {
+        "title": "TradeLocker — Instrument details",
+        "url": "https://tradelocker.com/how-to/instrument-details/"
+      },
+      {
+        "title": "TradeLocker API — Contract, tick, and lot settings",
+        "url": "https://public-api.tradelocker.com/reference/getinstrumentdetails"
+      },
+      {
+        "title": "TradeLocker — Risk calculator",
+        "url": "https://support.tradelocker.com/en/articles/13743708-risk-calculator"
+      },
+      {
+        "title": "TradeLocker — Placing trades",
+        "url": "https://support.tradelocker.com/en/articles/14008576-placing-trades"
+      },
+      {
+        "title": "TradeLocker — Stop Loss and Take Profit on chart",
+        "url": "https://tradelocker.com/how-to/set-sltp-on-chart/"
+      },
+      {
+        "title": "TradeLocker — Break Even",
+        "url": "https://support.tradelocker.com/en/articles/13834857-break-even"
+      },
+      {
+        "title": "TradeLocker — Terms and Conditions, execution and slippage",
+        "url": "https://tradelocker.com/terms-and-conditions/"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "08-account",
+        "title": "Start with the account and contract",
+        "kicker": "START WITH THE ACCOUNT AND CONTRACT",
+        "narration": "For this lesson, use a demo account. First, check the selected account and the exact gold symbol. In TradeLocker, you can right-click an instrument on desktop and choose View Details. On mobile, open the instrument list, long-press the symbol, and choose View Details. Read the lot size, minimum size, size increment, margin requirements, and trading costs. Symbols with different suffixes can have different conditions. Don't carry a lot-size assumption from another broker into this account. The chart gives you the price idea; these contract details tell you what that idea means in money.",
+        "visual": {
+          "type": "platform",
+          "description": "Use actual TradeLocker demo-interface capture or the official instrument-details asset. Highlight the account mode, exact symbol, and View Details fields. Blur or omit personal identifiers. Keep 'Demo practice' visible throughout execution scenes.",
+          "labels": [
+            "Verify demo account",
+            "Exact symbol + suffix",
+            "View Details",
+            "Lot size · Minimum · Increment · Costs"
+          ],
+          "example": {
+            "platform": "TradeLocker",
+            "mode": "demo",
+            "referenceUrl": "https://tradelocker.com/how-to/instrument-details/"
+          }
+        },
+        "callout": "Check the contract before entering a size.",
+        "secondsHint": 39.029958
+      },
+      {
+        "id": "08-size",
+        "title": "Calculate the planned size",
+        "kicker": "CALCULATE THE PLANNED SIZE",
+        "narration": "Here's a simple sizing example. Suppose this contract represents one hundred ounces per lot, the account uses US dollars, and our planned risk budget is ten dollars. The entry-to-stop distance is five dollars per ounce. At one full lot, that move would mean five hundred dollars of price risk. Ten divided by five hundred gives zero point zero two lots. At that size, a five-dollar adverse move represents ten dollars of price loss before costs or execution differences. Those contract assumptions must be verified. Round down to an allowed size increment. If the broker's minimum position is too large for the budget, this trade doesn't fit that budget.",
+        "visual": {
+          "type": "risk",
+          "description": "Animate the equation in three stages: risk budget $10; price distance $5 × 100 ounces per lot; result 0.02 lots. Keep 'Conditional contract example' and 'Before costs / execution differences' legible. Show a separate minimum-lot check.",
+          "labels": [
+            "Risk budget: $10",
+            "Stop distance: $5 per ounce",
+            "Assumed contract: 100 oz / lot",
+            "$10 ÷ ($5 × 100) = 0.02 lots",
+            "Verify the actual contract"
+          ],
+          "example": {
+            "instrument": "XAUUSD",
+            "hypothetical": true,
+            "accountCurrency": "USD",
+            "riskBudget": 10,
+            "stopDistance": 5,
+            "assumedOuncesPerLot": 100,
+            "calculatedLots": 0.02
+          }
+        },
+        "callout": "Size follows risk and stop distance.",
+        "secondsHint": 44.125
+      },
+      {
+        "id": "08-risk-mode",
+        "title": "Check it in the Order Panel",
+        "kicker": "CHECK IT IN THE ORDER PANEL",
+        "narration": "Open the Order Panel for the chosen instrument. On desktop, the shortcut is O. Select the direction and order type, then enable Risk mode if you're using the built-in sizing calculator. Enter the amount or percentage you intend to risk and set the stop. The calculator adjusts size as the stop distance changes. Add the take-profit level and compare the displayed numbers with your plan. You can also use the plus beside the chart's price scale to add stop-loss or take-profit lines. Review margin separately. Margin is the amount needed to support the exposure, not the same thing as your planned loss.",
+        "visual": {
+          "type": "platform",
+          "description": "Use actual TradeLocker Order Panel capture or official risk-calculator assets. Highlight direction, order type, Risk mode, stop, target, calculated size, and margin in that order. Show a wider stop reducing calculated size while the risk budget stays constant.",
+          "labels": [
+            "Order Panel · O",
+            "Direction + order type",
+            "Risk amount or percent",
+            "SL + TP",
+            "Margin ≠ planned loss"
+          ],
+          "example": {
+            "platform": "TradeLocker",
+            "mode": "demo",
+            "referenceUrl": "https://support.tradelocker.com/en/articles/13743708-risk-calculator"
+          }
+        },
+        "callout": "Review the whole order, including the contract and margin.",
+        "secondsHint": 39.078875
+      },
+      {
+        "id": "08-confirm",
+        "title": "Verify what actually happened",
+        "kicker": "VERIFY WHAT ACTUALLY HAPPENED",
+        "narration": "Before confirming the demo order, read back the account, symbol, direction, size, order type, stop, and target. A market order seeks execution at the available market price. A pending order waits for its specified trigger and follows its order-type rules. After submitting, open the Trades panel; desktop shortcut T. Check whether you have an open position or a pending order, then verify the actual fill and protective levels. Don't assume everything matched because you clicked a button. Spreads and execution differences can affect the result, and a normal stop doesn't guarantee an exact exit price in every market condition.",
+        "visual": {
+          "type": "platform",
+          "description": "Show a demo order review with each required field highlighted, then transition to the actual Trades panel. Highlight filled versus pending status, filled size, fill price, SL, and TP. Use an illustrative demo order only; no real live account action.",
+          "labels": [
+            "Read back every field",
+            "Confirm demo order",
+            "Trades panel · T",
+            "Verify status + fill + SL/TP",
+            "Execution can differ"
+          ],
+          "example": {
+            "platform": "TradeLocker",
+            "mode": "demo",
+            "referenceUrl": "https://support.tradelocker.com/en/articles/14008576-placing-trades"
+          }
+        },
+        "callout": "Verify the position after submitting the order.",
+        "secondsHint": 41.179875
+      },
+      {
+        "id": "08-manage",
+        "title": "Manage by a written rule",
+        "kicker": "MANAGE BY A WRITTEN RULE",
+        "narration": "Once the position is open, use the Trades panel to inspect it, modify protective levels, or close it. Confirm any change and check the updated values. If your plan includes moving to break-even, define when that happens before the trade. Moving the stop to entry alone may still leave fees, swaps, or execution differences. TradeLocker offers an option to include fees and swaps in its break-even action. Also remember that a stop moved too soon can be reached during a normal pullback. The right question is whether the adjustment follows the tested rule, not whether it makes the floating profit feel safer.",
+        "visual": {
+          "type": "platform",
+          "description": "Use the actual position-management interface and Break Even dialog when available. Highlight original stop, proposed change, fees/swaps option, confirmation, and updated stop. Show a small chart pullback reaching an early entry-level stop as an illustrative possibility.",
+          "labels": [
+            "Use a defined management rule",
+            "Confirm changes",
+            "Break-even may still involve costs",
+            "Check fees + swaps option"
+          ],
+          "example": {
+            "platform": "TradeLocker",
+            "mode": "demo",
+            "referenceUrl": "https://support.tradelocker.com/en/articles/13834857-break-even"
+          }
+        },
+        "callout": "A management action should have a reason written before the trade.",
+        "secondsHint": 41.044917
+      },
+      {
+        "id": "08-practice",
+        "title": "Complete the whole practice loop",
+        "kicker": "COMPLETE THE WHOLE PRACTICE LOOP",
+        "narration": "Your final exercise is one complete demo trade from start to finish. Verify the contract, write the plan, calculate size, review the order, and check the filled position. Practice one confirmed modification or close, then inspect the history. Record planned risk, actual outcome, costs, and whether you followed the rules. That's the full loop this academy has been building toward. You can read the chart, describe a setup, identify where it fails, and translate it into a checked practice order. Keep repeating that process across different conditions. Confidence should come from understanding what you're doing and reviewing the evidence you collect.",
+        "visual": {
+          "type": "checklist",
+          "description": "Finish with a clean six-step checklist over a subdued demo chart: contract, plan, size, review, verify, journal. Show an original before/after practice record without invented performance totals. End on One Mission Academy branding and the practice checkpoint.",
+          "labels": [
+            "Verify contract",
+            "Write plan",
+            "Calculate size",
+            "Review order",
+            "Verify position",
+            "Review the result"
+          ]
+        },
+        "callout": "Finish the process, including the review.",
+        "secondsHint": 41.930375
+      }
+    ]
+  }
+]

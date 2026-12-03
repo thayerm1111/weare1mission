@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const manifest = require("../media/tool-guides/manifest.json");
+const academy = require("../src/lib/training/academy-media.json");
 
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src/app/videos/[...asset]/route.ts"), "utf8");
@@ -37,13 +38,24 @@ function playback() {
   return { issued, request };
 }
 
-test("all six videos and caption tracks use the media route and have public posters", () => {
+test("all tutorials and academy films use the media route and have public posters", () => {
   const names = Object.keys(manifest);
-  assert.equal(names.filter(name => name.endsWith(".mp4")).length, 6);
+  assert.equal(academy.length, 8);
+  assert.equal(names.filter(name => name.endsWith(".mp4")).length, 6 + academy.length);
   for (const name of names) {
     assert.equal(fs.existsSync(path.join(root, "public/videos", name)), false, name);
+    if (name.startsWith("tool-guides/academy-")) continue;
     const poster = name.startsWith("tool-guides/") ? name.replace(/\.[^.]+$/, ".webp") : "welcome-v1-poster.webp";
     assert.equal(fs.existsSync(path.join(root, "public/videos", poster)), true, poster);
+  }
+  for (const film of academy) {
+    assert.ok(manifest[film.src.replace(/^\/videos\//, "")], film.src);
+    assert.ok(manifest[film.captions.replace(/^\/videos\//, "")], film.captions);
+    assert.equal(fs.existsSync(path.join(root, "public", film.poster)), true, film.poster);
+    assert.equal(film.aspectRatio, "9/16");
+    assert.equal(film.chapters.length, 6);
+    assert.ok(film.chapters.every((chapter, index) => chapter.start >= 0 && chapter.start < film.duration
+      && (index === 0 || chapter.start > film.chapters[index - 1].start)), film.lessonId);
   }
 });
 

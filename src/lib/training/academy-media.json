@@ -1,0 +1,274 @@
+[
+  {
+    "lessonId": "gold-foundations",
+    "src": "/videos/tool-guides/academy-01-gold-foundations-v1.mp4",
+    "poster": "/images/academy/01-gold-foundations.jpg",
+    "captions": "/videos/tool-guides/academy-01-gold-foundations-v1.vtt",
+    "duration": 233.25,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "What are you looking at?",
+        "start": 0
+      },
+      {
+        "title": "Four prices, one candle",
+        "start": 43.639208
+      },
+      {
+        "title": "One market, different windows",
+        "start": 81.601125
+      },
+      {
+        "title": "A candle needs a location",
+        "start": 119.45112499999999
+      },
+      {
+        "title": "Describe the move precisely",
+        "start": 157.433125
+      },
+      {
+        "title": "Your first chart check",
+        "start": 196.90812499999998
+      }
+    ]
+  },
+  {
+    "lessonId": "structure-and-bias",
+    "src": "/videos/tool-guides/academy-02-structure-and-bias-v1.mp4",
+    "poster": "/images/academy/02-structure-and-bias.jpg",
+    "captions": "/videos/tool-guides/academy-02-structure-and-bias-v1.vtt",
+    "duration": 232.77,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Find the turning points",
+        "start": 0
+      },
+      {
+        "title": "Read the sequence",
+        "start": 38.734167
+      },
+      {
+        "title": "Start wide, then move closer",
+        "start": 76.71912499999999
+      },
+      {
+        "title": "What counts as a break?",
+        "start": 118.09412499999999
+      },
+      {
+        "title": "Build a conditional bias",
+        "start": 154.5725
+      },
+      {
+        "title": "Say the chart in one sentence",
+        "start": 194.04475
+      }
+    ]
+  },
+  {
+    "lessonId": "zones-and-price-action",
+    "src": "/videos/tool-guides/academy-03-zones-and-price-action-v1.mp4",
+    "poster": "/images/academy/03-zones-and-price-action.jpg",
+    "captions": "/videos/tool-guides/academy-03-zones-and-price-action-v1.vtt",
+    "duration": 232.802,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Start with the useful areas",
+        "start": 0
+      },
+      {
+        "title": "Keep the map readable",
+        "start": 38.355875000000005
+      },
+      {
+        "title": "Watch the response",
+        "start": 76.555875
+      },
+      {
+        "title": "Recognize the awkward area",
+        "start": 116.405875
+      },
+      {
+        "title": "A level can change its role",
+        "start": 155.48925
+      },
+      {
+        "title": "Prepare the question first",
+        "start": 194.574625
+      }
+    ]
+  },
+  {
+    "lessonId": "break-and-retest",
+    "src": "/videos/tool-guides/academy-04-break-and-retest-v1.mp4",
+    "poster": "/images/academy/04-break-and-retest.jpg",
+    "captions": "/videos/tool-guides/academy-04-break-and-retest-v1.vtt",
+    "duration": 233.041667,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Choose the setup before the move",
+        "start": 0
+      },
+      {
+        "title": "Let the break complete",
+        "start": 39.484667
+      },
+      {
+        "title": "Test the old resistance",
+        "start": 78.35966699999999
+      },
+      {
+        "title": "Put numbers on the idea",
+        "start": 117.659667
+      },
+      {
+        "title": "Keep the losing version",
+        "start": 157.984667
+      },
+      {
+        "title": "Replay it without hindsight",
+        "start": 197.065083
+      }
+    ]
+  },
+  {
+    "lessonId": "liquidity-and-shifts",
+    "src": "/videos/tool-guides/academy-05-liquidity-and-shifts-v1.mp4",
+    "poster": "/images/academy/05-liquidity-and-shifts.jpg",
+    "captions": "/videos/tool-guides/academy-05-liquidity-and-shifts-v1.vtt",
+    "duration": 226.81,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Be precise about liquidity",
+        "start": 0
+      },
+      {
+        "title": "Define the sequence",
+        "start": 37.300000000000004
+      },
+      {
+        "title": "Look for the next piece",
+        "start": 74.13499999999999
+      },
+      {
+        "title": "Make it a conditional setup",
+        "start": 112.36
+      },
+      {
+        "title": "When the reversal never arrives",
+        "start": 151.075042
+      },
+      {
+        "title": "Describe only what appeared",
+        "start": 189.729917
+      }
+    ]
+  },
+  {
+    "lessonId": "fvg-and-order-blocks",
+    "src": "/videos/tool-guides/academy-06-fvg-and-order-blocks-v1.mp4",
+    "poster": "/images/academy/06-fvg-and-order-blocks.jpg",
+    "captions": "/videos/tool-guides/academy-06-fvg-and-order-blocks-v1.vtt",
+    "duration": 229.916667,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Start with three candles",
+        "start": 0
+      },
+      {
+        "title": "Reverse the pattern",
+        "start": 38.67
+      },
+      {
+        "title": "Give the zone a job",
+        "start": 78.804958
+      },
+      {
+        "title": "Define your order-block method",
+        "start": 116.529958
+      },
+      {
+        "title": "More boxes do not prove an edge",
+        "start": 154.60495799999998
+      },
+      {
+        "title": "Make the boundaries auditable",
+        "start": 190.879958
+      }
+    ]
+  },
+  {
+    "lessonId": "tradingview-workflow",
+    "src": "/videos/tool-guides/academy-07-tradingview-workflow-v1.mp4",
+    "poster": "/images/academy/07-tradingview-workflow.jpg",
+    "captions": "/videos/tool-guides/academy-07-tradingview-workflow-v1.vtt",
+    "duration": 240.541667,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Choose the right chart",
+        "start": 0
+      },
+      {
+        "title": "Build a clean analysis view",
+        "start": 39.857542
+      },
+      {
+        "title": "Draw the proposed trade",
+        "start": 78.5475
+      },
+      {
+        "title": "Practice with the right account",
+        "start": 119.617375
+      },
+      {
+        "title": "Use historical practice correctly",
+        "start": 159.75725
+      },
+      {
+        "title": "Save the reasoning, then the result",
+        "start": 202.33225
+      }
+    ]
+  },
+  {
+    "lessonId": "tradelocker-execution",
+    "src": "/videos/tool-guides/academy-08-tradelocker-execution-v1.mp4",
+    "poster": "/images/academy/08-tradelocker-execution.jpg",
+    "captions": "/videos/tool-guides/academy-08-tradelocker-execution-v1.vtt",
+    "duration": 246.389,
+    "aspectRatio": "9/16",
+    "chapters": [
+      {
+        "title": "Start with the account and contract",
+        "start": 0
+      },
+      {
+        "title": "Calculate the planned size",
+        "start": 39.029958
+      },
+      {
+        "title": "Check it in the Order Panel",
+        "start": 83.154958
+      },
+      {
+        "title": "Verify what actually happened",
+        "start": 122.23383299999999
+      },
+      {
+        "title": "Manage by a written rule",
+        "start": 163.41370799999999
+      },
+      {
+        "title": "Complete the whole practice loop",
+        "start": 204.45862499999998
+      }
+    ]
+  }
+]

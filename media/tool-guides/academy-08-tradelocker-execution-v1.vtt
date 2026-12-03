@@ -1,0 +1,342 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:02.875
+For this lesson, use a demo account.
+
+2
+00:00:02.875 --> 00:00:06.575
+First, check the selected account and the
+exact gold symbol.
+
+3
+00:00:06.575 --> 00:00:08.815
+In TradeLocker, you can right-click an
+instrument
+
+4
+00:00:08.815 --> 00:00:11.425
+on desktop and choose View Details.
+
+5
+00:00:11.605 --> 00:00:13.655
+On mobile, open the instrument list,
+
+6
+00:00:13.655 --> 00:00:16.630
+long-press the symbol, and choose View
+Details.
+
+7
+00:00:16.630 --> 00:00:19.580
+Read the lot size, minimum size,
+
+8
+00:00:19.580 --> 00:00:23.665
+size increment, margin requirements, and
+trading costs.
+
+9
+00:00:23.680 --> 00:00:27.255
+Symbols with different suffixes can have
+different conditions.
+
+10
+00:00:27.255 --> 00:00:31.605
+Don't carry a lot-size assumption from
+another broker into this account.
+
+11
+00:00:31.605 --> 00:00:34.230
+The chart gives you the price idea;
+
+12
+00:00:34.230 --> 00:00:38.555
+these contract details tell you what that
+idea means in money.
+
+13
+00:00:39.405 --> 00:00:41.705
+Here's a simple sizing example.
+
+14
+00:00:41.705 --> 00:00:45.730
+Suppose this contract represents one
+hundred ounces per lot, the account
+
+15
+00:00:45.730 --> 00:00:50.130
+uses US dollars, and our planned risk
+budget is ten dollars.
+
+16
+00:00:50.130 --> 00:00:53.630
+The entry-to-stop distance is five dollars
+per ounce.
+
+17
+00:00:53.630 --> 00:00:55.455
+At one full lot, that move would
+
+18
+00:00:55.455 --> 00:00:58.180
+mean five hundred dollars of price risk.
+
+19
+00:00:58.180 --> 00:01:02.780
+Ten divided by five hundred gives zero
+point zero two lots.
+
+20
+00:01:02.780 --> 00:01:06.455
+At that size, a five-dollar adverse move
+represents ten
+
+21
+00:01:06.455 --> 00:01:10.455
+dollars of price loss before costs or
+execution differences.
+
+22
+00:01:10.455 --> 00:01:13.430
+Those contract assumptions must be
+verified.
+
+23
+00:01:13.430 --> 00:01:16.505
+Round down to an allowed size increment.
+
+24
+00:01:16.505 --> 00:01:20.355
+If the broker's minimum position is too
+large for the budget,
+
+25
+00:01:20.355 --> 00:01:22.680
+this trade doesn't fit that budget.
+
+26
+00:01:23.530 --> 00:01:26.255
+Open the Order Panel for the chosen
+instrument.
+
+27
+00:01:26.255 --> 00:01:28.780
+On desktop, the shortcut is O.
+
+28
+00:01:28.780 --> 00:01:30.806
+Select the direction and order type,
+
+29
+00:01:30.806 --> 00:01:34.906
+then enable Risk mode if you're using the
+built-in sizing calculator.
+
+30
+00:01:34.906 --> 00:01:36.681
+Enter the amount or percentage you
+
+31
+00:01:36.681 --> 00:01:38.982
+intend to risk and set the stop.
+
+32
+00:01:38.982 --> 00:01:43.182
+The calculator adjusts size as the stop
+distance changes.
+
+33
+00:01:43.182 --> 00:01:47.357
+Add the take-profit level and compare the
+displayed numbers with your plan.
+
+34
+00:01:47.357 --> 00:01:49.533
+You can also use the plus beside the
+chart's
+
+35
+00:01:49.533 --> 00:01:53.358
+price scale to add stop-loss or take-profit
+lines.
+
+36
+00:01:53.358 --> 00:01:55.433
+Review margin separately.
+
+37
+00:01:55.433 --> 00:01:58.834
+Margin is the amount needed to support the
+exposure,
+
+38
+00:01:58.834 --> 00:02:01.759
+not the same thing as your planned loss.
+
+39
+00:02:02.609 --> 00:02:05.834
+Before confirming the demo order, read back
+the account,
+
+40
+00:02:05.834 --> 00:02:09.974
+symbol, direction, size, order type, stop,
+and target.
+
+41
+00:02:10.179 --> 00:02:14.004
+A market order seeks execution at the
+available market price.
+
+42
+00:02:14.004 --> 00:02:15.379
+A pending order waits for its
+
+43
+00:02:15.379 --> 00:02:18.979
+specified trigger and follows its
+order-type rules.
+
+44
+00:02:18.979 --> 00:02:23.214
+After submitting, open the Trades panel;
+desktop shortcut T.
+
+45
+00:02:23.214 --> 00:02:26.564
+Check whether you have an open position or
+a pending order,
+
+46
+00:02:26.564 --> 00:02:30.089
+then verify the actual fill and protective
+levels.
+
+47
+00:02:30.089 --> 00:02:33.524
+Don't assume everything matched because you
+clicked a button.
+
+48
+00:02:33.539 --> 00:02:37.689
+Spreads and execution differences can
+affect the result, and a normal
+
+49
+00:02:37.689 --> 00:02:42.939
+stop doesn't guarantee an exact exit price
+in every market condition.
+
+50
+00:02:43.789 --> 00:02:46.664
+Once the position is open, use the Trades
+panel
+
+51
+00:02:46.664 --> 00:02:50.699
+to inspect it, modify protective levels, or
+close it.
+
+52
+00:02:50.699 --> 00:02:54.099
+Confirm any change and check the updated
+values.
+
+53
+00:02:54.099 --> 00:02:56.884
+If your plan includes moving to break-even,
+
+54
+00:02:56.884 --> 00:02:59.734
+define when that happens before the trade.
+
+55
+00:02:59.734 --> 00:03:01.659
+Moving the stop to entry alone may
+
+56
+00:03:01.659 --> 00:03:05.859
+still leave fees, swaps, or execution
+differences.
+
+57
+00:03:05.859 --> 00:03:08.169
+TradeLocker offers an option to include
+
+58
+00:03:08.184 --> 00:03:11.259
+fees and swaps in its break-even action.
+
+59
+00:03:11.259 --> 00:03:13.444
+Also remember that a stop moved too
+
+60
+00:03:13.459 --> 00:03:16.459
+soon can be reached during a normal
+pullback.
+
+61
+00:03:16.459 --> 00:03:20.534
+The right question is whether the
+adjustment follows the tested rule,
+
+62
+00:03:20.534 --> 00:03:23.984
+not whether it makes the floating profit
+feel safer.
+
+63
+00:03:24.834 --> 00:03:29.534
+Your final exercise is one complete demo
+trade from start to finish.
+
+64
+00:03:29.534 --> 00:03:33.209
+Verify the contract, write the plan,
+calculate size,
+
+65
+00:03:33.209 --> 00:03:35.909
+review the order, and check the filled
+position.
+
+66
+00:03:35.909 --> 00:03:40.559
+Practice one confirmed modification or
+close, then inspect the history.
+
+67
+00:03:40.559 --> 00:03:45.639
+Record planned risk, actual outcome, costs,
+and whether you followed the rules.
+
+68
+00:03:45.639 --> 00:03:49.039
+That's the full loop this academy has been
+building toward.
+
+69
+00:03:49.039 --> 00:03:51.639
+You can read the chart, describe a setup,
+
+70
+00:03:51.639 --> 00:03:56.239
+identify where it fails, and translate it
+into a checked practice order.
+
+71
+00:03:56.239 --> 00:03:59.714
+Keep repeating that process across
+different conditions.
+
+72
+00:03:59.714 --> 00:04:02.239
+Confidence should come from understanding
+what you're
+
+73
+00:04:02.239 --> 00:04:05.289
+doing and reviewing the evidence you
+collect.

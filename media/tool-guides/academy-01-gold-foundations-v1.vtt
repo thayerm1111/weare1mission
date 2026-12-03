@@ -1,0 +1,334 @@
+WEBVTT
+
+1
+00:00:00.413 --> 00:00:01.904
+Before we look for an entry,
+
+2
+00:00:01.904 --> 00:00:04.454
+let's make sure the chart makes sense.
+
+3
+00:00:04.454 --> 00:00:07.713
+When you see X A U U S D,
+
+4
+00:00:07.713 --> 00:00:10.971
+you're looking at gold quoted in US
+dollars.
+
+5
+00:00:10.971 --> 00:00:14.230
+In this example, a price of twenty-six
+fifty means
+
+6
+00:00:14.230 --> 00:00:17.800
+two thousand six hundred and fifty dollars
+per ounce.
+
+7
+00:00:17.800 --> 00:00:21.455
+That's a price quote, not the amount you're
+about to risk.
+
+8
+00:00:21.455 --> 00:00:24.181
+On a retail platform, the product may be a
+gold
+
+9
+00:00:24.181 --> 00:00:28.318
+contract for difference, often called a C F
+D,
+
+10
+00:00:28.318 --> 00:00:31.407
+and its contract rules come from the
+broker.
+
+11
+00:00:31.407 --> 00:00:34.835
+So our first habit is simple: check the
+symbol,
+
+12
+00:00:34.835 --> 00:00:38.547
+check the provider, and know which product
+you're viewing.
+
+13
+00:00:38.547 --> 00:00:43.138
+Every price in this lesson is a made-up
+teaching example.
+
+14
+00:00:44.017 --> 00:00:45.976
+Now look at this one candle.
+
+15
+00:00:45.976 --> 00:00:50.402
+It opened at twenty-six fifty, traded as
+high as twenty-six fifty-four
+
+16
+00:00:50.402 --> 00:00:55.504
+and as low as twenty-six forty-eight, then
+closed at twenty-six fifty-two.
+
+17
+00:00:55.504 --> 00:00:58.364
+The body runs from the open to the close.
+
+18
+00:00:58.364 --> 00:01:00.090
+The thin lines, or wicks,
+
+19
+00:01:00.090 --> 00:01:03.800
+show the highest and lowest prices reached
+during that interval.
+
+20
+00:01:03.800 --> 00:01:07.356
+Here the close is above the open, so we've
+colored it green.
+
+21
+00:01:07.356 --> 00:01:10.783
+A candle that closes lower is red in this
+example.
+
+22
+00:01:10.783 --> 00:01:12.999
+Your platform's colors may differ.
+
+23
+00:01:12.999 --> 00:01:15.652
+Don't memorize the color alone.
+
+24
+00:01:15.652 --> 00:01:18.415
+Learn where the candle opened, where it
+finished,
+
+25
+00:01:18.415 --> 00:01:21.120
+and how far it traveled in between.
+
+26
+00:01:21.976 --> 00:01:25.101
+A five-minute candle summarizes five
+minutes.
+
+27
+00:01:25.101 --> 00:01:27.826
+A one-hour candle summarizes an hour.
+
+28
+00:01:27.826 --> 00:01:31.301
+That means twelve completed five-minute
+candles can fit inside
+
+29
+00:01:31.301 --> 00:01:35.526
+one completed hourly candle, when the time
+windows line up.
+
+30
+00:01:35.526 --> 00:01:37.851
+Watch what happens as we zoom out.
+
+31
+00:01:37.851 --> 00:01:40.376
+A sharp little selloff on the five-minute
+chart can
+
+32
+00:01:40.376 --> 00:01:43.826
+sit inside an hourly candle that's still
+moving higher.
+
+33
+00:01:43.826 --> 00:01:45.476
+Neither chart is wrong.
+
+34
+00:01:45.476 --> 00:01:47.551
+They're answering different questions.
+
+35
+00:01:47.551 --> 00:01:50.801
+The higher timeframe helps us understand
+the broader move.
+
+36
+00:01:50.801 --> 00:01:53.876
+The lower timeframe lets us inspect the
+detail.
+
+37
+00:01:53.876 --> 00:01:58.976
+Always read the timeframe before deciding
+that a market has changed direction.
+
+38
+00:01:59.837 --> 00:02:02.989
+You'll hear people call a long wick
+rejection.
+
+39
+00:02:02.989 --> 00:02:06.854
+That's a useful description, but it isn't a
+complete trade.
+
+40
+00:02:06.854 --> 00:02:08.873
+This wick tells us price traveled
+
+41
+00:02:08.873 --> 00:02:12.163
+down and recovered before the candle
+closed.
+
+42
+00:02:12.163 --> 00:02:13.794
+It doesn't tell us who bought,
+
+43
+00:02:13.794 --> 00:02:17.084
+why they bought, or what happens next.
+
+44
+00:02:17.084 --> 00:02:20.126
+Put the same candle at a previously tested
+level,
+
+45
+00:02:20.126 --> 00:02:22.891
+and we have more context to examine.
+
+46
+00:02:22.891 --> 00:02:25.214
+Put it in the middle of a messy range,
+
+47
+00:02:25.214 --> 00:02:28.200
+and the decision may be much less clear.
+
+48
+00:02:28.200 --> 00:02:30.799
+Start asking two questions together:
+
+49
+00:02:30.799 --> 00:02:33.923
+what did this candle do, and where did it
+happen?
+
+50
+00:02:33.923 --> 00:02:36.937
+We'll build on that throughout the academy.
+
+51
+00:02:37.808 --> 00:02:41.158
+Here's a small detail that prevents a lot
+of confusion.
+
+52
+00:02:41.158 --> 00:02:45.008
+If gold moves from twenty-six fifty to
+twenty-six fifty-five,
+
+53
+00:02:45.008 --> 00:02:47.983
+that's a five-dollar price move per ounce.
+
+54
+00:02:47.983 --> 00:02:51.933
+People sometimes describe gold moves with
+different pip conventions,
+
+55
+00:02:51.933 --> 00:02:55.158
+so an unexplained pip number can be
+misleading.
+
+56
+00:02:55.158 --> 00:02:57.383
+Use the actual prices first.
+
+57
+00:02:57.383 --> 00:03:00.783
+Then check your broker's lot size and price
+increment.
+
+58
+00:03:00.783 --> 00:03:03.033
+Also notice the bid and ask.
+
+59
+00:03:03.033 --> 00:03:06.808
+A buy generally enters at the ask and
+closes at the bid.
+
+60
+00:03:06.808 --> 00:03:09.058
+That difference is the spread, and it's one
+
+61
+00:03:09.058 --> 00:03:12.483
+reason a new position may start slightly
+negative.
+
+62
+00:03:12.483 --> 00:03:16.433
+The candle alone doesn't show your entire
+trading cost.
+
+63
+00:03:17.286 --> 00:03:21.502
+Before moving on, open a demo chart and do
+this yourself.
+
+64
+00:03:21.502 --> 00:03:25.385
+Read the symbol and provider, then choose
+one completed candle.
+
+65
+00:03:25.385 --> 00:03:28.665
+Find its open, high, low, and close.
+
+66
+00:03:28.665 --> 00:03:30.902
+Switch from one hour to five minutes and
+see
+
+67
+00:03:30.902 --> 00:03:34.347
+how the story changes when you reveal more
+detail.
+
+68
+00:03:34.347 --> 00:03:38.615
+Finally, choose two prices and calculate
+the distance between them.
+
+69
+00:03:38.615 --> 00:03:40.466
+You don't need an entry yet.
+
+70
+00:03:40.466 --> 00:03:44.966
+The goal is to describe what you can
+actually see, without guessing.
+
+71
+00:03:44.966 --> 00:03:48.822
+Once that feels comfortable, you're ready
+for the next lesson:
+
+72
+00:03:48.822 --> 00:03:52.139
+finding the swings that give the market its
+structure.

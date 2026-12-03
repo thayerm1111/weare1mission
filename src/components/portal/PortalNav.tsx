@@ -34,6 +34,7 @@ const REG: Record<string, Item> = {
   results: { href: "/portal/community", label: "Results", icon: BarChart3 },
   tutorials: { href: "/portal/tutorials", label: "Tutorials", icon: Video },
   stream: { href: "/portal/stream", label: "Stream", icon: Radio },
+  academy: { href: "/portal/academy", label: "Academy", icon: GraduationCap },
   mission: { href: "/portal/one-mission", label: "One Mission", icon: Compass },
   trading: { href: "/portal/trading", label: "The Floor", icon: LineChart },
   schedule: { href: "/portal/schedule", label: "What's On", icon: CalendarClock },
@@ -56,10 +57,10 @@ const REG: Record<string, Item> = {
 // links. Items archived from the customer menu (still reachable by URL, code
 // intact): 1M Experiences, Community Results, Leaderboard, and the extra Floor
 // tools (OM Scalp / OM Charts / OM Strategy Scanner / The Room / xGhost).
-const ONES_PRIMARY = ["startHere", "schedule", "trading", "tutorials", "stream", "mission", "leadership", "updates", "collection"];
+const ONES_PRIMARY = ["startHere", "schedule", "trading", "tutorials", "stream", "academy", "mission", "leadership", "updates", "collection"];
 const ONES_UTILITY = ["getApp", "account", "support"];
 const ONES = [...ONES_PRIMARY, ...ONES_UTILITY];
-const BUILDERS = ["training", "tutorials", "stream", "mission", "getApp", "omai", "prospects", "team", "compPlan", "schedule", "leadership", "resources", "updates", "account", "support", "results", "leaderboard"];
+const BUILDERS = ["training", "tutorials", "stream", "academy", "mission", "getApp", "omai", "prospects", "team", "compPlan", "schedule", "leadership", "resources", "updates", "account", "support", "results", "leaderboard"];
 const BUILDERS_ONLY = ["team", "prospects", "training", "resources", "compPlan"];
 const ONES_ONLY = ["trading", "genx", "genfx", "signals", "xaughost", "charts", "command", "scanner", "scalp", "auric"];
 
@@ -96,7 +97,7 @@ type Side = "ones" | "builders";
 /** Keep the desktop admin's classic navigation while retaining the workspace launcher on media pages. */
 export function ClassicMediaDock() {
   const path = usePathname();
-  if (path !== "/portal/tutorials" && path !== "/portal/stream" && path !== "/portal/one-mission" && path !== "/portal/coneqtx") return null;
+  if (path !== "/portal/tutorials" && path !== "/portal/stream" && path !== "/portal/academy" && path !== "/portal/one-mission" && path !== "/portal/coneqtx") return null;
   return <div className="om-app om-os om-classic-media-dock"><AppDock /></div>;
 }
 
@@ -165,7 +166,7 @@ export function PortalNav({ isAdmin = false, isOwner = false }: { isAdmin?: bool
   // and items, organized under monospaced micro-headers for product clarity.
   // Mobile keeps the existing flat list — the mobile experience is untouched.
   const ONES_GROUPS: { label: string; keys: string[] }[] = [
-    { label: "Trading", keys: ["trading", "tutorials", "stream"] },
+    { label: "Trading", keys: ["trading", "tutorials", "stream", "academy"] },
     { label: "Performance", keys: ["results", "schedule"] },
     { label: "One Mission", keys: ["mission", "startHere", "leadership"] },
     { label: "Build", keys: ["updates"] },

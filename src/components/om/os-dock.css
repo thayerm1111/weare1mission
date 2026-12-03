@@ -255,10 +255,12 @@
   html.om-shell:has(.om-workspace-links) { scroll-padding-top: calc(106px + env(safe-area-inset-top, 0px)); }
 }
 @media (max-width: 600px) {
-  .om-os .om-workspace-links { gap: 0; }
+  /* Keep all five labels readable; only the tab row scrolls on narrow phones. */
+  .om-os .om-workspace-links { gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .om-os .om-workspace-links::-webkit-scrollbar { display: none; }
   .om-os .om-workspace-links a {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 1 0 auto;
+    min-width: 64px;
     min-height: 52px;
     flex-direction: column;
     gap: 3px;
