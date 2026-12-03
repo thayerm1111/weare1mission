@@ -1,0 +1,431 @@
+{
+  "version": 1,
+  "keyEnv": "ACADEMY_RELEASE_KEY_V1",
+  "modules": [
+    "gold-market-mechanics",
+    "macro-regime-news",
+    "market-structure",
+    "liquidity-auction",
+    "displacement-fvg",
+    "order-blocks-location",
+    "break-retest",
+    "risk-position-sizing",
+    "execution-quality",
+    "trade-management",
+    "research-expectancy",
+    "professional-capstone"
+  ],
+  "assets": [
+    {
+      "name": "gold-market-mechanics.mp4.enc",
+      "kind": "film",
+      "moduleId": "gold-market-mechanics",
+      "objectKey": "advanced-v1/gold-market-mechanics/8ec99b485905bb0c1c1a643dddd01f04ea7b0d626afa7a83df532a87b40971a3.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16061150,
+      "sha256": "8ec99b485905bb0c1c1a643dddd01f04ea7b0d626afa7a83df532a87b40971a3",
+      "encryptedSha256": "78a9666f7e26e6691fb462e4f6c8d0f2e27c2de9cd368c874851587c34345bb7",
+      "parts": [
+        "gold-market-mechanics.mp4.enc/000.part",
+        "gold-market-mechanics.mp4.enc/001.part",
+        "gold-market-mechanics.mp4.enc/002.part",
+        "gold-market-mechanics.mp4.enc/003.part",
+        "gold-market-mechanics.mp4.enc/004.part",
+        "gold-market-mechanics.mp4.enc/005.part",
+        "gold-market-mechanics.mp4.enc/006.part",
+        "gold-market-mechanics.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "gold-market-mechanics.vtt.enc",
+      "kind": "captions",
+      "moduleId": "gold-market-mechanics",
+      "objectKey": "advanced-v1/gold-market-mechanics/35cfa0526c743851e9e1e57343fb25024f1e28f356c4f0e79fe34fe0e74c749d.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13183,
+      "sha256": "35cfa0526c743851e9e1e57343fb25024f1e28f356c4f0e79fe34fe0e74c749d",
+      "encryptedSha256": "1073daed6ddc9d2fee415eaa492602fcc58ed55db77bd5ebe8af069ba9b4f237",
+      "parts": [
+        "gold-market-mechanics.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "macro-regime-news.mp4.enc",
+      "kind": "film",
+      "moduleId": "macro-regime-news",
+      "objectKey": "advanced-v1/macro-regime-news/3f5c89ca0ed5a79ce9c72a03d00cbe9701cfad9f67b0b46d329302e84ecd34e7.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16855220,
+      "sha256": "3f5c89ca0ed5a79ce9c72a03d00cbe9701cfad9f67b0b46d329302e84ecd34e7",
+      "encryptedSha256": "5e15b06e6b231266b7b603990bb15c99cd368b879194fb092deb7dcfe78d0ec6",
+      "parts": [
+        "macro-regime-news.mp4.enc/000.part",
+        "macro-regime-news.mp4.enc/001.part",
+        "macro-regime-news.mp4.enc/002.part",
+        "macro-regime-news.mp4.enc/003.part",
+        "macro-regime-news.mp4.enc/004.part",
+        "macro-regime-news.mp4.enc/005.part",
+        "macro-regime-news.mp4.enc/006.part",
+        "macro-regime-news.mp4.enc/007.part",
+        "macro-regime-news.mp4.enc/008.part"
+      ]
+    },
+    {
+      "name": "macro-regime-news.vtt.enc",
+      "kind": "captions",
+      "moduleId": "macro-regime-news",
+      "objectKey": "advanced-v1/macro-regime-news/b50078e4c2aa44e5ad25b60c444d608bd2209f9e3a65f77a8b4cc41cf66b5e3b.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13275,
+      "sha256": "b50078e4c2aa44e5ad25b60c444d608bd2209f9e3a65f77a8b4cc41cf66b5e3b",
+      "encryptedSha256": "691354c601d172f05d7dda54be3da7311ba2c09b22e76b00b405fc56e6ae8a20",
+      "parts": [
+        "macro-regime-news.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "market-structure.mp4.enc",
+      "kind": "film",
+      "moduleId": "market-structure",
+      "objectKey": "advanced-v1/market-structure/b134b2269d1aa035871bb2d7aefb0b83fc8b135ea7b86870da8b5c38f208029c.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16309566,
+      "sha256": "b134b2269d1aa035871bb2d7aefb0b83fc8b135ea7b86870da8b5c38f208029c",
+      "encryptedSha256": "afbe9fb26badb45b2f4b108667cec77190a3df4c2c11830605184f700cc4ba68",
+      "parts": [
+        "market-structure.mp4.enc/000.part",
+        "market-structure.mp4.enc/001.part",
+        "market-structure.mp4.enc/002.part",
+        "market-structure.mp4.enc/003.part",
+        "market-structure.mp4.enc/004.part",
+        "market-structure.mp4.enc/005.part",
+        "market-structure.mp4.enc/006.part",
+        "market-structure.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "market-structure.vtt.enc",
+      "kind": "captions",
+      "moduleId": "market-structure",
+      "objectKey": "advanced-v1/market-structure/c8edf05f64f190f993eede40c89a38ea5019efa6fdd34fee1810b8711b0dcbcb.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12976,
+      "sha256": "c8edf05f64f190f993eede40c89a38ea5019efa6fdd34fee1810b8711b0dcbcb",
+      "encryptedSha256": "53fe6f8925b4ad7632451e66afebb34925065000360a09a1b75647b85c813e05",
+      "parts": [
+        "market-structure.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "liquidity-auction.mp4.enc",
+      "kind": "film",
+      "moduleId": "liquidity-auction",
+      "objectKey": "advanced-v1/liquidity-auction/7d57671b6dab99416c940023bf29740d30f640345cdc57798bd8bb89b78211ff.mp4",
+      "contentType": "video/mp4",
+      "bytes": 15964548,
+      "sha256": "7d57671b6dab99416c940023bf29740d30f640345cdc57798bd8bb89b78211ff",
+      "encryptedSha256": "a6fe182c963d2ba74784a10f9e81913c446ae2d8e07a8948581d3548b0ac3d07",
+      "parts": [
+        "liquidity-auction.mp4.enc/000.part",
+        "liquidity-auction.mp4.enc/001.part",
+        "liquidity-auction.mp4.enc/002.part",
+        "liquidity-auction.mp4.enc/003.part",
+        "liquidity-auction.mp4.enc/004.part",
+        "liquidity-auction.mp4.enc/005.part",
+        "liquidity-auction.mp4.enc/006.part",
+        "liquidity-auction.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "liquidity-auction.vtt.enc",
+      "kind": "captions",
+      "moduleId": "liquidity-auction",
+      "objectKey": "advanced-v1/liquidity-auction/678a791419419e22b68c6ac78c2be3c4fc9e21787532136760fd452aa1935310.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12725,
+      "sha256": "678a791419419e22b68c6ac78c2be3c4fc9e21787532136760fd452aa1935310",
+      "encryptedSha256": "7b49f94c093e2bc2f6246e3eddff57121b54146dbb93c8cb233648b04eae91fc",
+      "parts": [
+        "liquidity-auction.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "displacement-fvg.mp4.enc",
+      "kind": "film",
+      "moduleId": "displacement-fvg",
+      "objectKey": "advanced-v1/displacement-fvg/e47e8b337484d03a934b840a24bbf5a21f946fb1381e726b7dd5e06aa609fb33.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16092223,
+      "sha256": "e47e8b337484d03a934b840a24bbf5a21f946fb1381e726b7dd5e06aa609fb33",
+      "encryptedSha256": "a183a073d5efb2b4249dcb74890200beb69ae2885ef1a156e2c40027c34fc95b",
+      "parts": [
+        "displacement-fvg.mp4.enc/000.part",
+        "displacement-fvg.mp4.enc/001.part",
+        "displacement-fvg.mp4.enc/002.part",
+        "displacement-fvg.mp4.enc/003.part",
+        "displacement-fvg.mp4.enc/004.part",
+        "displacement-fvg.mp4.enc/005.part",
+        "displacement-fvg.mp4.enc/006.part",
+        "displacement-fvg.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "displacement-fvg.vtt.enc",
+      "kind": "captions",
+      "moduleId": "displacement-fvg",
+      "objectKey": "advanced-v1/displacement-fvg/5e08b88e0b71aeaf5780428874ea228c3e14ec3d8607a9261bc4c348c77fd1b0.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12453,
+      "sha256": "5e08b88e0b71aeaf5780428874ea228c3e14ec3d8607a9261bc4c348c77fd1b0",
+      "encryptedSha256": "ae79a90786554fd515aa37b4948b7ae5f012c9db0f6458b3a615f01552107467",
+      "parts": [
+        "displacement-fvg.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "order-blocks-location.mp4.enc",
+      "kind": "film",
+      "moduleId": "order-blocks-location",
+      "objectKey": "advanced-v1/order-blocks-location/bd6c9f69d445ca327b5c12c6f3d195968be8bc407b4ee8dcfecbe55db6f916c2.mp4",
+      "contentType": "video/mp4",
+      "bytes": 15868510,
+      "sha256": "bd6c9f69d445ca327b5c12c6f3d195968be8bc407b4ee8dcfecbe55db6f916c2",
+      "encryptedSha256": "dfd88e5a195dea570d3ab96671458135da44b0b6834de313151e1332f8fbab80",
+      "parts": [
+        "order-blocks-location.mp4.enc/000.part",
+        "order-blocks-location.mp4.enc/001.part",
+        "order-blocks-location.mp4.enc/002.part",
+        "order-blocks-location.mp4.enc/003.part",
+        "order-blocks-location.mp4.enc/004.part",
+        "order-blocks-location.mp4.enc/005.part",
+        "order-blocks-location.mp4.enc/006.part",
+        "order-blocks-location.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "order-blocks-location.vtt.enc",
+      "kind": "captions",
+      "moduleId": "order-blocks-location",
+      "objectKey": "advanced-v1/order-blocks-location/9b6eb5e65ab9a3b9cf1e6e64d9f132df73cee5008056fa3a1d7f6d11e67078b7.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12470,
+      "sha256": "9b6eb5e65ab9a3b9cf1e6e64d9f132df73cee5008056fa3a1d7f6d11e67078b7",
+      "encryptedSha256": "683374fc2f157845d625b0f2d8242abb82c424d84a5f51c61ab4e2d63dbf5bc0",
+      "parts": [
+        "order-blocks-location.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "break-retest.mp4.enc",
+      "kind": "film",
+      "moduleId": "break-retest",
+      "objectKey": "advanced-v1/break-retest/3b97dfdd361424fa6ead792771ab0a1fdcffcb8b35c3eb2e343faff0adf4520e.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16762167,
+      "sha256": "3b97dfdd361424fa6ead792771ab0a1fdcffcb8b35c3eb2e343faff0adf4520e",
+      "encryptedSha256": "9996aa9b9fedbc040a7e13bc16285167aea553f1415b9e2d4edda99c13b5af7b",
+      "parts": [
+        "break-retest.mp4.enc/000.part",
+        "break-retest.mp4.enc/001.part",
+        "break-retest.mp4.enc/002.part",
+        "break-retest.mp4.enc/003.part",
+        "break-retest.mp4.enc/004.part",
+        "break-retest.mp4.enc/005.part",
+        "break-retest.mp4.enc/006.part",
+        "break-retest.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "break-retest.vtt.enc",
+      "kind": "captions",
+      "moduleId": "break-retest",
+      "objectKey": "advanced-v1/break-retest/e750b14b4a4ff8655442ed91e48e37ecdd1697d68f0b5e8beddf07f433735346.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12289,
+      "sha256": "e750b14b4a4ff8655442ed91e48e37ecdd1697d68f0b5e8beddf07f433735346",
+      "encryptedSha256": "9a5bce38d5b5fc559fa7f1f7904043590e2bd4caa26405adcd2c933fc5af91ff",
+      "parts": [
+        "break-retest.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "risk-position-sizing.mp4.enc",
+      "kind": "film",
+      "moduleId": "risk-position-sizing",
+      "objectKey": "advanced-v1/risk-position-sizing/354bebb64236f66b37e1a40793032e027ae838c7350a3dc6157e4b22d38e5328.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16113659,
+      "sha256": "354bebb64236f66b37e1a40793032e027ae838c7350a3dc6157e4b22d38e5328",
+      "encryptedSha256": "adbde660f3d34a256491904e6f391e55f6bc2cf59d26e947a125464693a9075a",
+      "parts": [
+        "risk-position-sizing.mp4.enc/000.part",
+        "risk-position-sizing.mp4.enc/001.part",
+        "risk-position-sizing.mp4.enc/002.part",
+        "risk-position-sizing.mp4.enc/003.part",
+        "risk-position-sizing.mp4.enc/004.part",
+        "risk-position-sizing.mp4.enc/005.part",
+        "risk-position-sizing.mp4.enc/006.part",
+        "risk-position-sizing.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "risk-position-sizing.vtt.enc",
+      "kind": "captions",
+      "moduleId": "risk-position-sizing",
+      "objectKey": "advanced-v1/risk-position-sizing/30eac5fc81172f9e923dd46e297f2c37fa19d3f96a3e6b54c6f324f6a2ff2e3a.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13288,
+      "sha256": "30eac5fc81172f9e923dd46e297f2c37fa19d3f96a3e6b54c6f324f6a2ff2e3a",
+      "encryptedSha256": "5cfb6c69c149da297387625af8c01842133091137239cb7690232af7db06c929",
+      "parts": [
+        "risk-position-sizing.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "execution-quality.mp4.enc",
+      "kind": "film",
+      "moduleId": "execution-quality",
+      "objectKey": "advanced-v1/execution-quality/44c97034fb958bde4057d9ec2f33154f1611348909436dd623051905f782d7f8.mp4",
+      "contentType": "video/mp4",
+      "bytes": 16156412,
+      "sha256": "44c97034fb958bde4057d9ec2f33154f1611348909436dd623051905f782d7f8",
+      "encryptedSha256": "fdc7a69380f21d7912ade308c8e8e07eee3e075d0953d4a5016a9f2e8ccf2bd1",
+      "parts": [
+        "execution-quality.mp4.enc/000.part",
+        "execution-quality.mp4.enc/001.part",
+        "execution-quality.mp4.enc/002.part",
+        "execution-quality.mp4.enc/003.part",
+        "execution-quality.mp4.enc/004.part",
+        "execution-quality.mp4.enc/005.part",
+        "execution-quality.mp4.enc/006.part",
+        "execution-quality.mp4.enc/007.part"
+      ]
+    },
+    {
+      "name": "execution-quality.vtt.enc",
+      "kind": "captions",
+      "moduleId": "execution-quality",
+      "objectKey": "advanced-v1/execution-quality/f521e52d2b80e2ec9a96a81e8c4ce8ef555b2cb8b63fe912fb3b4dbd7fb8cf3c.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13233,
+      "sha256": "f521e52d2b80e2ec9a96a81e8c4ce8ef555b2cb8b63fe912fb3b4dbd7fb8cf3c",
+      "encryptedSha256": "e0f17f4408053ab3967d4bca84f54653e40c05e5442695a8acabb926a9a584c8",
+      "parts": [
+        "execution-quality.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "trade-management.mp4.enc",
+      "kind": "film",
+      "moduleId": "trade-management",
+      "objectKey": "advanced-v1/trade-management/17a194e1e710919b4760ad66e3a6dafe2d75613f8ab7aafdeed211422a35b5f1.mp4",
+      "contentType": "video/mp4",
+      "bytes": 17087280,
+      "sha256": "17a194e1e710919b4760ad66e3a6dafe2d75613f8ab7aafdeed211422a35b5f1",
+      "encryptedSha256": "7de8ce1041f9c3c3a935ad2ab3f7d73d1b1c75de2b458afc951245e19fd39c36",
+      "parts": [
+        "trade-management.mp4.enc/000.part",
+        "trade-management.mp4.enc/001.part",
+        "trade-management.mp4.enc/002.part",
+        "trade-management.mp4.enc/003.part",
+        "trade-management.mp4.enc/004.part",
+        "trade-management.mp4.enc/005.part",
+        "trade-management.mp4.enc/006.part",
+        "trade-management.mp4.enc/007.part",
+        "trade-management.mp4.enc/008.part"
+      ]
+    },
+    {
+      "name": "trade-management.vtt.enc",
+      "kind": "captions",
+      "moduleId": "trade-management",
+      "objectKey": "advanced-v1/trade-management/34620c1ac8a955b36c267624d053ef973399e22201a8f51986614ad18431be96.vtt",
+      "contentType": "text/vtt",
+      "bytes": 12803,
+      "sha256": "34620c1ac8a955b36c267624d053ef973399e22201a8f51986614ad18431be96",
+      "encryptedSha256": "2f201a569fe30151b60b90e066dc15d3a733e71d029857815bd571b2d01aff05",
+      "parts": [
+        "trade-management.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "research-expectancy.mp4.enc",
+      "kind": "film",
+      "moduleId": "research-expectancy",
+      "objectKey": "advanced-v1/research-expectancy/e88080f1b0bebdf5fb4798bea73e623d4a499c881a8d43be974ae94cec2e6ae5.mp4",
+      "contentType": "video/mp4",
+      "bytes": 17774107,
+      "sha256": "e88080f1b0bebdf5fb4798bea73e623d4a499c881a8d43be974ae94cec2e6ae5",
+      "encryptedSha256": "770f86242f853067488ce348aa51f0d79e60f59150e952ca9bdcb33adde39707",
+      "parts": [
+        "research-expectancy.mp4.enc/000.part",
+        "research-expectancy.mp4.enc/001.part",
+        "research-expectancy.mp4.enc/002.part",
+        "research-expectancy.mp4.enc/003.part",
+        "research-expectancy.mp4.enc/004.part",
+        "research-expectancy.mp4.enc/005.part",
+        "research-expectancy.mp4.enc/006.part",
+        "research-expectancy.mp4.enc/007.part",
+        "research-expectancy.mp4.enc/008.part"
+      ]
+    },
+    {
+      "name": "research-expectancy.vtt.enc",
+      "kind": "captions",
+      "moduleId": "research-expectancy",
+      "objectKey": "advanced-v1/research-expectancy/5b7d4cecb4ee099bc452eeb573ee129e65f8ba5d62841d1448fd89689bdccdf6.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13294,
+      "sha256": "5b7d4cecb4ee099bc452eeb573ee129e65f8ba5d62841d1448fd89689bdccdf6",
+      "encryptedSha256": "2181141dd41f547be2ab9eee774a5a55a233a7fbd3898a3d590bd243fcf72b29",
+      "parts": [
+        "research-expectancy.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "professional-capstone.mp4.enc",
+      "kind": "film",
+      "moduleId": "professional-capstone",
+      "objectKey": "advanced-v1/professional-capstone/aab805569706cfab896a19560df722fe1ecdcccafae00fb80e87af562c3e50d5.mp4",
+      "contentType": "video/mp4",
+      "bytes": 17561900,
+      "sha256": "aab805569706cfab896a19560df722fe1ecdcccafae00fb80e87af562c3e50d5",
+      "encryptedSha256": "b4ff6963ca29dea3f1b60185b7cacab1e66f276e28d5dc657423cc3f1d9e4e9d",
+      "parts": [
+        "professional-capstone.mp4.enc/000.part",
+        "professional-capstone.mp4.enc/001.part",
+        "professional-capstone.mp4.enc/002.part",
+        "professional-capstone.mp4.enc/003.part",
+        "professional-capstone.mp4.enc/004.part",
+        "professional-capstone.mp4.enc/005.part",
+        "professional-capstone.mp4.enc/006.part",
+        "professional-capstone.mp4.enc/007.part",
+        "professional-capstone.mp4.enc/008.part"
+      ]
+    },
+    {
+      "name": "professional-capstone.vtt.enc",
+      "kind": "captions",
+      "moduleId": "professional-capstone",
+      "objectKey": "advanced-v1/professional-capstone/6dc95691b8b7b121aad01147f30503502856489e18e611950c86d299102b93d1.vtt",
+      "contentType": "text/vtt",
+      "bytes": 13705,
+      "sha256": "6dc95691b8b7b121aad01147f30503502856489e18e611950c86d299102b93d1",
+      "encryptedSha256": "e4b200f5d900ef2c417929d0b59e08ac8ed78d16853f5d103feb82dfbe374159",
+      "parts": [
+        "professional-capstone.vtt.enc/000.part"
+      ]
+    },
+    {
+      "name": "course.json.enc",
+      "kind": "course",
+      "contentType": "application/json",
+      "bytes": 194818,
+      "sha256": "8278dfce8e4cd39c58b264fb827945d4a34675ceca10d900d45c3d849397c0a6",
+      "encryptedSha256": "1103996608a66117cce9e982e32dd78f4edd3bd6548fc99c45db0748556b187a",
+      "parts": [
+        "course.json.enc/000.part"
+      ]
+    }
+  ]
+}
