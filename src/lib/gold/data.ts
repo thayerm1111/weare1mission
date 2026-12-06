@@ -152,8 +152,11 @@ export async function loadGoldMarket(): Promise<GoldAnalyzeInput> {
 export async function loadGoldResearchFrames(): Promise<GoldAnalyzeInput["frames"]> {
   const now = Date.now();
   if (researchCache && now - researchCache.at < 300_000) return researchCache.frames;
-  const frames = { m5: await readFrame("m5", 5000, true), m15: await readFrame("m15", 2000, true),
-    h1: await readFrame("h1", 1200, true), h4: await readFrame("h4", 600, true) };
+  const [m5, m15, h1, h4] = await Promise.all([
+    readFrame("m5", 5000, true), readFrame("m15", 2000, true),
+    readFrame("h1", 1200, true), readFrame("h4", 600, true),
+  ]);
+  const frames = { m5, m15, h1, h4 };
   researchCache = { at: now, frames };
   return frames;
 }

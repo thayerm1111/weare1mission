@@ -332,6 +332,11 @@ Run the dedicated worker with:
 npm run gold-worker
 ```
 
+On Railway the dedicated service must explicitly use `npm run gold-worker` as its
+runtime start command. Set `npm run test:gold` as its pre-deploy check, because the
+repository's legacy root build configuration can override the build command. Verify
+the runtime logs identify `gold-paper` before considering the rollout complete.
+
 Required server configuration is `NEXT_PUBLIC_SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY`, and `TWELVEDATA_API_KEY`. Keep service credentials in
 provider secrets. The worker also needs outbound HTTPS access to Twelve Data, the

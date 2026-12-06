@@ -113,6 +113,7 @@ function swingBias(swings: GoldSwing[], tolerance = 0): GoldBias {
 
 function structure(frame: Frame, tf: GoldTimeframe, cfg: GoldConfig): GoldStructure {
   const bars = frame.bars, ms = GOLD_FRAME_MS[tf], swings: GoldSwing[] = [];
+  const latestByKind: Partial<Record<GoldSwing["kind"], GoldSwing>> = {};
   for (let i = cfg.swingLeft; i < bars.length - cfg.swingRight; i++) {
     const b = bars[i], around = bars.slice(i - cfg.swingLeft, i + cfg.swingRight + 1);
     if (around.some((a, j) => j > 0 && a.t !== around[j - 1].t + ms)) continue;
@@ -120,21 +121,36 @@ function structure(frame: Frame, tf: GoldTimeframe, cfg: GoldConfig): GoldStruct
       const price = kind === "high" ? b.h : b.l;
       const extreme = around.every(a => a.t === b.t || (kind === "high" ? a.h < price : a.l > price));
       if (!extreme) continue;
-      const prior = swings.filter(s => s.kind === kind).at(-1);
+      const prior = latestByKind[kind];
       const label: GoldSwing["label"] = !prior ? kind === "high" ? "H" : "L"
         : Math.abs(price - prior.price) <= 0.01 ? kind === "high" ? "EQH" : "EQL"
         : kind === "high" ? price > prior.price ? "HH" : "LH" : price > prior.price ? "HL" : "LL";
-      swings.push({ kind, label, price: round(price), at: b.t, knownAt: bars[i + cfg.swingRight].t + ms });
+      const swing: GoldSwing = { kind, label, price: round(price), at: b.t, knownAt: bars[i + cfg.swingRight].t + ms };
+      swings.push(swing);
+      latestByKind[kind] = swing;
     }
   }
   const events: GoldStructureEvent[] = [], broken = new Set<string>();
+  // knownAt is ordered by the confirmation candle. Advance through it once, retaining
+  // only the same last two confirmed highs/lows that swingBias() previously filtered
+  // from the full history on every bar. This bounded, call-local memo cannot leak
+  // future pivots, persist revised provider bars, or change the resulting structure.
+  let knownIndex = 0;
+  let earlierHigh: GoldSwing | undefined, latestHigh: GoldSwing | undefined;
+  let earlierLow: GoldSwing | undefined, latestLow: GoldSwing | undefined;
   for (let i = 1; i < bars.length; i++) {
     const b = bars[i], prev = bars[i - 1];
     if (b.t - prev.t !== ms) continue;
-    const known = swings.filter(s => s.knownAt <= b.t);
-    const priorBias = swingBias(known);
+    while (knownIndex < swings.length && swings[knownIndex].knownAt <= b.t) {
+      const known = swings[knownIndex++];
+      if (known.kind === "high") { earlierHigh = latestHigh; latestHigh = known; }
+      else { earlierLow = latestLow; latestLow = known; }
+    }
+    const priorBias: GoldBias = !earlierHigh || !latestHigh || !earlierLow || !latestLow ? "unknown"
+      : latestHigh.price > earlierHigh.price && latestLow.price > earlierLow.price ? "bullish"
+      : latestHigh.price < earlierHigh.price && latestLow.price < earlierLow.price ? "bearish" : "range";
     for (const side of ["buy", "sell"] as const) {
-      const p = known.filter(s => s.kind === (side === "buy" ? "high" : "low")).at(-1);
+      const p = side === "buy" ? latestHigh : latestLow;
       if (!p) continue;
       const key = `${side}:${p.at}`, d = direction(side);
       if (broken.has(key) || d * (prev.c - p.price) > 0 || d * (b.c - p.price) <= 0) continue;
