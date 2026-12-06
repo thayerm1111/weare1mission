@@ -1,6 +1,6 @@
 import { GOLD_FRAME_MS, GOLD_TIMEFRAMES, goldConfig } from "./config";
 import type {
-  GoldAnalyzeInput, GoldBar, GoldBias, GoldCandidate, GoldConfig, GoldLiquidityLevel,
+  GoldAnalyzeInput, GoldBar, GoldBias, GoldCandidate, GoldConfig, GoldLiquidityLevel, GoldMacro, GoldMacroFeed,
   GoldNewsInput, GoldNewsState, GoldPlan, GoldRule, GoldSession, GoldSide, GoldSnapshot,
   GoldStrategy, GoldStructure, GoldStructureEvent, GoldSwing, GoldTimeframe, GoldZone,
 } from "./types";
@@ -15,6 +15,34 @@ const direction = (side: GoldSide) => side === "buy" ? 1 : -1;
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const rule = (id: string, label: string, passed: boolean, detail: string): GoldRule => ({ id, label, passed, detail });
 const dateStart = (now: number) => Math.floor(now / DAY) * DAY;
+
+/** Macro observations are display context only. Their validity never becomes an entry rule. */
+export function normalizeGoldMacro(input: GoldMacro | undefined, now: number): GoldMacro {
+  const validTime = (at: unknown): at is number => finite(at) && at > 0 && at <= now;
+  const fallback: GoldMacro = { available: false, observedAt: null,
+    note: "Verified macro observations have not been provided. They are not inferred from gold candles." };
+  // observedAt is the legacy aggregate fetch/check time, not a substitute for either observation's time.
+  if (!finite(now) || !input || !validTime(input.observedAt)) return fallback;
+  const dollarValid = finite(input.dollarIndex) && input.dollarIndex > 30 && input.dollarIndex < 200
+    && validTime(input.dollarIndexAt) && now - input.dollarIndexAt < 4 * DAY;
+  const yieldValid = finite(input.realYield10y) && input.realYield10y > -20 && input.realYield10y < 30
+    && validTime(input.realYieldAt) && now - input.realYieldAt < 10 * DAY;
+  const text = (value: unknown, max: number): string | undefined => typeof value === "string" ? value.slice(0, max) : undefined;
+  const feed = (value: GoldMacroFeed | undefined, observationValid: boolean): GoldMacroFeed | undefined => {
+    if (!value || !["observed", "cached", "unavailable"].includes(value.status)) return undefined;
+    return { status: observationValid ? value.status : "unavailable",
+      source: text(value.source, 200) ?? "", sourceUrl: text(value.sourceUrl, 2_048) ?? "",
+      checkedAt: validTime(value.checkedAt) ? value.checkedAt : null,
+      ...(value.error !== undefined ? { error: value.error === null ? null : text(value.error, 1_000) ?? null } : {}) };
+  };
+  const dollarIndexFeed = feed(input.dollarIndexFeed, dollarValid), realYieldFeed = feed(input.realYieldFeed, yieldValid);
+  return { available: dollarValid || yieldValid, observedAt: input.observedAt,
+    dollarIndex: dollarValid ? input.dollarIndex : null, dollarIndexAt: dollarValid ? input.dollarIndexAt : null,
+    realYield10y: yieldValid ? input.realYield10y : null, realYieldAt: yieldValid ? input.realYieldAt : null,
+    ...(typeof input.source === "string" ? { source: text(input.source, 500) } : {}),
+    ...(typeof input.note === "string" ? { note: text(input.note, 2_000) } : {}),
+    ...(dollarIndexFeed ? { dollarIndexFeed } : {}), ...(realYieldFeed ? { realYieldFeed } : {}) };
+}
 
 function clockParts(format: Intl.DateTimeFormat, now: number): Record<string, string> {
   return Object.fromEntries(format.formatToParts(now).filter(p => p.type !== "literal").map(p => [p.type, p.value]));
@@ -431,8 +459,7 @@ export function analyzeGold(input: GoldAnalyzeInput): GoldSnapshot {
   const last = frames.m5.bars.at(-1);
   const overallBias: GoldBias = structures.h4.bias === structures.h1.bias ? structures.h1.bias
     : structures.h4.bias === "unknown" || structures.h1.bias === "unknown" ? "unknown" : "range";
-  const macro = input.macro?.available && finite(input.macro.observedAt) && input.macro.observedAt <= now
-    ? { ...input.macro } : { available: false, observedAt: null, note: "Verified macro observations have not been provided. They are not inferred from gold candles." };
+  const macro = normalizeGoldMacro(input.macro, now);
   return { version: cfg.version, symbol: "XAUUSD", asOf: now, mode: "paper",
     status: blockers.length ? "blocked" : candidates.some(c => c.status === "ready") ? "ready" : "waiting",
     price: last ? round(last.c) : null, priceAt: last ? last.t + GOLD_FRAME_MS.m5 : null, overallBias,

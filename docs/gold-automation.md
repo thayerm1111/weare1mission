@@ -186,9 +186,26 @@ does not predict unscheduled news or guarantee quiet market conditions.
 
 Macro observations are displayed as context only:
 
-- DXY: a completed Twelve Data hourly observation, with its observation timestamp.
-- Ten-year real yield: daily FRED `DFII10`, with its observation date; it is not a
-  live yield tick. Source: <https://fred.stlouisfed.org/series/DFII10>.
+- DXY: Yahoo Finance's published `DX-Y.NYB` ICE US Dollar Index quote, verified
+  against the response's exact symbol and index metadata. The panel labels it a
+  delayed reference quote and preserves `regularMarketTime`; it is not claimed to
+  be a completed hourly candle. Source: <https://finance.yahoo.com/quote/DX-Y.NYB/>.
+- Ten-year real yield: the U.S. Treasury's daily 10-year TIPS real constant-maturity
+  yield, with Federal Reserve/FRED `DFII10` as an independent source. The latest
+  valid observation date wins, with Treasury preferred on equal dates. A previous
+  month Treasury lookup covers month/year boundaries when neither principal feed
+  has data. It is a daily publication, not a live yield tick. Sources:
+  <https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve>
+  and <https://fred.stlouisfed.org/series/DFII10>.
+
+The two feeds refresh independently: DXY every five minutes and real yield every
+fifteen minutes after success, with ten-second request deadlines. Failures retry
+after one minute and retain the last valid in-process observation with its original
+date and a cached status. An older response cannot overwrite a newer observation.
+DXY expires after four days and daily real yields after ten days, including while
+cached. Engine validation independently enforces those age limits. Both Simple
+and Advanced views show per-source provenance, observation dates, and separately
+labeled source-check times; an unavailable source cannot hide the other one.
 
 Missing values remain unavailable. Neither series is invented, inferred from gold
 price, or used as an entry trigger in this version. No macro-news sentiment model
@@ -302,7 +319,8 @@ enable broker execution. This release contains no live activation path.
 |---|---|
 | Pure deterministic engine | `src/lib/gold/engine.ts` |
 | Versioned parameters/types | `src/lib/gold/config.ts`, `src/lib/gold/types.ts` |
-| Market/calendar/macro adapters | `src/lib/gold/data.ts` |
+| Market/calendar adapters | `src/lib/gold/data.ts` |
+| DXY and real-yield adapters | `src/lib/gold/macro.ts` |
 | Paper accounting and replay | `src/lib/gold/paper.ts`, `src/lib/gold/research.ts` |
 | Scanner and storage | `src/lib/gold/scanner.ts`, `src/lib/gold/store.ts` |
 | Dedicated worker | `gold/worker/index.ts` |
@@ -340,7 +358,7 @@ the runtime logs identify `gold-paper` before considering the rollout complete.
 Required server configuration is `NEXT_PUBLIC_SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY`, and `TWELVEDATA_API_KEY`. Keep service credentials in
 provider secrets. The worker also needs outbound HTTPS access to Twelve Data, the
-calendar feed, and FRED. Its quote feed depends on the existing reference-stream
+calendar feed, Yahoo Finance, U.S. Treasury, and FRED. Its quote feed depends on the existing reference-stream
 publisher maintaining `market_live_ticks`. A missing publisher blocks forward
 paper entries instead of fabricating a current quote.
 

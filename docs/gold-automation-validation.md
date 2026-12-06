@@ -63,3 +63,29 @@ list, metrics, Monte Carlo output and diagnostic counts were deeply equal.
 Historical timeframe requests now run concurrently, with each request retaining
 its twelve-second timeout. These changes reduce server timeout risk without
 changing trading rules or modeled outcomes.
+
+## Macro observation repair — December 6, 2026
+
+The prior DXY request used a Twelve Data symbol already recorded as unavailable
+on this project's plan. The real-yield adapter also cached a failed read as null
+for fifteen minutes and replaced a previously valid value after a failed refresh.
+Both failures were hidden behind a generic aggregate unavailable state.
+
+The repaired adapter successfully read these public observations at approximately
+22:00 UTC on December 6:
+
+| Observation | Value | Original observation time/date | Selected source |
+|---|---:|---|---|
+| ICE US Dollar Index | 104.945 | December 4, 2026, 21:59:59 UTC | Yahoo Finance `DX-Y.NYB` |
+| Ten-year TIPS real yield | 2.95% | December 3, 2026 | U.S. Treasury daily real-yield curve |
+
+FRED `DFII10` independently returned the same real-yield date and value. These are
+published reference observations, not fabricated current-time ticks. The selected
+provider, original observation date, latest check time, and any retained-cache
+status are now stored independently for each feed.
+
+All 72 Gold tests pass, including 23 new regression cases for source identity,
+missing and malformed fields, freshness boundaries, source failures and recovery,
+independent cache intervals, prior-month/year rollover, and original-date retention.
+A ready breakout fixture produces identical candidates, plans, blockers, and bias
+with valid, missing, and rejected macro inputs. Macro remains display context.
