@@ -12,7 +12,7 @@
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   align-items: end;
   gap: 4px;
   width: min(760px, calc(100% - 32px));
@@ -81,6 +81,7 @@
 .om-os .om-os-dock .om-product-icon > svg { width: 75%; height: 75%; }
 .om-os .om-product-floor { color: var(--om-text-2); }
 .om-os .om-product-genx { color: var(--om-gold, #cfb174); }
+.om-os .om-product-gold { color: var(--om-gold, #cfb174); }
 .om-os .om-os-dock .om-product-genx { filter: drop-shadow(0 1px 5px rgb(var(--om-gold-rgb) / .25)); }
 .om-os .om-os-dock .om-product-plays,
 .om-os .om-os-dock .om-product-pulse,
@@ -217,6 +218,9 @@
   filter: drop-shadow(0 0 7px rgb(var(--om-boost-glow) / .65));
 }
 .om-app.om-os:is([data-nitrous-live], :has(.nitrous[data-boost="live"])) .om-dock-live-word { display: inline; }
+@media (max-width: 600px) {
+  .om-app.om-os:is([data-nitrous-live], :has(.nitrous[data-boost="live"])) .om-dock-live-word { display: block; font-size: 7px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .om-app.om-os:is([data-nitrous-live], :has(.nitrous[data-boost="live"])) .om-os-dock .om-product-nitrous {
     animation: om-nitrous-ignite 650ms ease-out both;

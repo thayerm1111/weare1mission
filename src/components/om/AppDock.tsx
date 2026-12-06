@@ -16,6 +16,7 @@ const APPS = [
   { key: "pulse" as const, label: "Pulse", dockLabel: "Pulse", href: "/portal/trading?view=pulse", hard: false },
   { key: "flow" as const, label: "FLOW", dockLabel: "FLOW", href: "/portal/trading?view=flow", hard: false },
   { key: "nitrous" as const, label: "Nitrous · Slow Drip", dockLabel: "Nitrous", href: "/portal/nitrous", hard: false },
+  { key: "gold" as const, label: "Gold Automation", dockLabel: "Gold", href: "/portal/gold", hard: false },
 ];
 
 /** One persistent launcher on every screen, with the same destinations on desktop and phone. */

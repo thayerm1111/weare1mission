@@ -509,8 +509,9 @@ test("header Ask Atlas opens the conversation, while dock Atlas keeps its Comman
 test("the guest dock routes every click and drag destination through member sign-in", () => {
   const guest = harness("src/components/om/AppDock.tsx", "AppDock", { guest: true });
   const links = guest.nodes(node => Boolean(node.props?.["data-app"]));
-  assert.equal(links.length, 8);
   const { NAV } = require("../src/lib/floor/nav.ts");
+  assert.equal(links.length, NAV.length);
+  assert.deepEqual(new Set(links.map(link => link.props["data-app"])), new Set(NAV.map(item => item.key)));
   for (const link of links) {
     const tool = NAV.find(item => item.key === link.props["data-app"]);
     assert.ok(tool);

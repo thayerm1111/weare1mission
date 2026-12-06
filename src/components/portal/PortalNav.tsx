@@ -21,6 +21,7 @@ const REG: Record<string, Item> = {
   training: { href: "/portal/training", label: "Affiliate Academy", icon: GraduationCap },
   compPlan: { href: "/portal/comp-plan", label: "The Comp Plan", icon: Trophy },
   genx: { href: "/portal/genx", label: "GENX", icon: Gem },
+  gold: { href: "/portal/gold", label: "Gold Automation", icon: Gem },
   genfx: { href: "/portal/genfx", label: "GEN FX", icon: ArrowLeftRight },
   omai: { href: "/portal/om-ai", label: "OM AI", icon: Sparkles },
   signals: { href: "/portal/signals", label: "OM AI Plays", icon: Zap },
@@ -81,6 +82,7 @@ const FLOOR_CHILDREN: FloorChild[] = [
   { kind: "view", view: "flow", label: "FLOW", icon: Link2 },
   { kind: "view", view: "rapid", label: "Rapid", icon: Timer },
   { kind: "page", key: "genx" },
+  { kind: "page", key: "gold" },
   { kind: "page", key: "genfx" },   // GEN FX — the GENX engine on EUR/USD and GBP/JPY (owner 10-02)
   { kind: "view", view: "cashtrap", label: "Cashtrap", icon: Target },   // binary CALL/PUT signals — a Floor tab (owner 10-23)
   { kind: "page", key: "xaughost" },
