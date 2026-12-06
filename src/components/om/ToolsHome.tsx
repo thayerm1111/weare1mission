@@ -38,6 +38,13 @@ export function ToolsHome() {
       </ol>
     </section>
 
+    <Link href="/portal/gold" className="om-tools-atlas" style={{ margin: "0 0 18px", display: "flex", gap: 13, alignItems: "center", padding: 20, borderRadius: 16, border: "1px solid var(--om-edge)", background: "rgb(var(--om-ai-rgb) / .065)", textDecoration: "none" }}>
+      <ProductIcon kind="gold" size="md" />
+      <span style={{ flex: "1 1 auto" }}><span className="om-label">NEW · XAUUSD</span><strong style={{ display: "block", fontSize: 20, marginTop: 3, color: "var(--om-text)" }}>Gold Automation</strong>
+        <small style={{ display: "block", color: "var(--om-text-2)", marginTop: 4 }}>Three systematic strategies. Live structure, liquidity, news controls, and continuous paper trading.</small>
+      </span><ChevronRight aria-hidden="true" />
+    </Link>
+
     <Link href="/portal/strata" className="om-tools-atlas" style={{ margin: "0 0 18px", display: "flex", gap: 13, alignItems: "center", padding: "18px", borderRadius: 16, border: "1px solid var(--om-edge)", background: "rgb(var(--om-ai-rgb) / .065)", textDecoration: "none" }}>
       <ProductIcon kind="strata" size="md" />
       <span style={{ flex: "1 1 auto" }}><span className="om-label">NEW · PRICE ACTION AI</span><strong style={{ display:"block",fontSize:18,marginTop:3,color:"var(--om-text)" }}>STRATA</strong>
