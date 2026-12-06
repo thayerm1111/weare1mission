@@ -1,6 +1,8 @@
 import { series, type Row } from "../marketData";
 import { createAdminClient } from "../supabase/admin";
-import type { GoldAnalyzeInput, GoldBar, GoldMacro, GoldNewsInput, GoldNewsEvent, GoldTimeframe } from "./types";
+import type { GoldAnalyzeInput, GoldBar, GoldNewsInput, GoldNewsEvent, GoldTimeframe } from "./types";
+import { readGoldMacro } from "./macro";
+export { readGoldMacro, latestRealYield, GOLD_REAL_YIELD_URL } from "./macro";
 
 const MINUTE = 60_000;
 export const GOLD_FRAMES = {
@@ -10,13 +12,11 @@ export const GOLD_FRAMES = {
   h4: { interval: "4h", ms: 240 * MINUTE, count: 160, refreshMs: 60_000 },
 } as const;
 export const GOLD_CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json";
-export const GOLD_REAL_YIELD_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10";
 const calendarSource = "Forex Factory calendar via Fair Economy";
 type CachedFrame = { at: number; bars: GoldBar[] };
 const frameCache = new Map<string, CachedFrame>();
 const inFlight = new Map<string, Promise<GoldBar[]>>();
 let calendarCache: { at: number; value: GoldNewsInput } | null = null;
-let macroCache: { at: number; value: GoldMacro } | null = null;
 let researchCache: { at: number; frames: GoldAnalyzeInput["frames"] } | null = null;
 
 /** The cutoff is fixed before the request. A cached forming candle cannot become confirmed during I/O. */
@@ -94,50 +94,6 @@ export async function readGoldNews(): Promise<GoldNewsInput> {
     // Keep the original checkedAt on cached data; failure cannot refresh stale news.
     return calendarCache?.value ?? { available: false, checkedAt: null, events: [], source: calendarSource };
   }
-}
-
-export function latestRealYield(csv: string, now: number): { value: number; at: number } | null {
-  const lines = csv.trim().split(/\r?\n/);
-  if (!/^(observation_date|DATE),DFII10$/i.test(lines[0]?.trim() ?? "")) return null;
-  for (let i = lines.length - 1; i > 0; i--) {
-    const [date, text] = lines[i].split(",");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") || !text?.trim() || text === ".") continue;
-    const value = Number(text), at = Date.parse(date + "T00:00:00Z");
-    if (Number.isFinite(value) && value > -20 && value < 30 && at <= now && now - at < 10 * 86_400_000) return { value, at };
-  }
-  return null;
-}
-
-export async function readGoldMacro(): Promise<GoldMacro> {
-  const now = Date.now();
-  if (macroCache && now - macroCache.at < 900_000) return macroCache.value;
-  const results = await Promise.allSettled([
-    (async () => {
-      const key = process.env.TWELVEDATA_API_KEY;
-      if (!key) return null;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const rows = await Promise.race([series("DXY", "1h", 24, key, false, "UTC"),
-          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("macro_timeout")), 6_000); })]);
-        if (!Array.isArray(rows)) return null;
-        const bar = goldRows(rows, 3_600_000, now - 35_000).at(-1);
-        return bar && Number.isFinite(bar.c) && bar.c > 30 && bar.c < 200 && now - bar.t < 4 * 86_400_000 ? bar : null;
-      } finally { if (timer) clearTimeout(timer); }
-    })(),
-    (async () => {
-      const response = await fetch(GOLD_REAL_YIELD_URL, { cache: "no-store", signal: AbortSignal.timeout(6_000) });
-      return response.ok ? latestRealYield(await response.text(), now) : null;
-    })(),
-  ]);
-  const dollar = results[0].status === "fulfilled" ? results[0].value : null;
-  const real = results[1].status === "fulfilled" ? results[1].value : null;
-  const value: GoldMacro = { available: Boolean(dollar || real), observedAt: now,
-    dollarIndex: dollar?.c ?? null, dollarIndexAt: dollar?.t ?? null,
-    realYield10y: real?.value ?? null, realYieldAt: real?.at ?? null,
-    source: "Twelve Data DXY · Federal Reserve/FRED DFII10",
-    note: "Dollar index: completed hourly observation. Real yield: daily publication, shown by observation date. Context only; neither value is an entry trigger." };
-  macroCache = { at: now, value };
-  return value;
 }
 
 export async function loadGoldMarket(): Promise<GoldAnalyzeInput> {

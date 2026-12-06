@@ -10,10 +10,16 @@ export type GoldNewsInput = {
   /** Explicit provider coverage is required to interpret an empty event list as clear. */
   coverageStart?: number | null; coverageEnd?: number | null; source?: string;
 };
+export type GoldMacroFeed = {
+  status: "observed" | "cached" | "unavailable";
+  source: string; sourceUrl: string; checkedAt: number | null; error?: string | null;
+};
 export type GoldMacro = {
+  /** Legacy field: last source check, not the date of either observation. */
   available: boolean; observedAt: number | null; source?: string;
   dollarIndex?: number | null; realYield10y?: number | null; note?: string;
   dollarIndexAt?: number | null; realYieldAt?: number | null;
+  dollarIndexFeed?: GoldMacroFeed; realYieldFeed?: GoldMacroFeed;
 };
 export type GoldRule = { id: string; label: string; passed: boolean; detail: string };
 export type GoldSwing = {
