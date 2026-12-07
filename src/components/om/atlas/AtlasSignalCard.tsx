@@ -14,6 +14,7 @@ import { AtlasSignalChart } from "./AtlasSignalChart";
 import { VisionDirection, VisionLevels, type VisionFact } from "@/components/om/vision/VisionDirection";
 import { decimalsFor } from "@/lib/flow/display";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { genxStreamDraft, playsStreamDraft } from "@/lib/stream-tool-drafts";
 import "./atlas-signal.css";
 
 const ExecuteSignal = dynamic(() => import("@/components/portal/SignalGenerator").then((module) => module.ExecuteSignal), {
@@ -117,6 +118,9 @@ export function AtlasSignalCard({ signal, onAsk }: {
   const tradeTargets=play?play.signal.takeProfits??[]:gold?[gold.genx.tp1,gold.genx.tp2,gold.genx.tp3]:[];
   const engineQuality=gold?.genx.confidence_score??play?.signal.gate_score??null;
   const precision=decimalsFor(symbol,play?.price??gold?.price??0);
+  const shareDraft = play ? playsStreamDraft(play) : genxStreamDraft(gold?.genx, { symbol, generatedAt: gold?.asOf });
+  const shareSaved = signal.saved === "synced" && !!execution && !waiting &&
+    (play ? play.status === "open" && !play.marketClosed && !play.signal.chased && !("gate_decision" in play.signal && play.signal.gate_decision === "NO_TRADE") : gold?.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT)$/.test(gold.genx.action));
   return (
     <article className="om-atlas-signal" aria-label={(play ? "OM AI Play" : "GENX read") + " for " + symbol} data-state={waiting ? "waiting" : "ready"} data-side={execution?.direction === "LONG" ? "buy" : execution?.direction === "SHORT" ? "sell" : undefined}>
       <header className="om-atlas-signal-head">
@@ -156,9 +160,7 @@ export function AtlasSignalCard({ signal, onAsk }: {
       </details>}
 
       <SendToLiveButton source={play ? "plays" : "genx"} sourceId={play?.id ?? gold?.signal_id}
-        saved={signal.saved === "synced"}
-        eligible={!!execution && !waiting && (play ? play.status === "open" && !play.marketClosed : gold?.data_status === "live")
-          && tradeTargets.some((target) => finite(target) && target > 0)} />
+        draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
 
       {play && <PlayBreakdown signal={play.signal} interval={play.interval} fullReasoning />}
 

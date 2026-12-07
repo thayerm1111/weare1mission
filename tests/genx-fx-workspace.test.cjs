@@ -45,6 +45,7 @@ function harness(file, exported, initial = {}, opts = {}) {
     '@/components/om/ProductIcon': { ProductIcon: 'ProductIcon' },
     '@/components/om/ToolWalkthrough': { ToolWalkthrough: 'ToolWalkthrough' },
     '@/components/stream/SendToLiveButton': { SendToLiveButton: 'SendToLiveButton' },
+    '@/lib/stream-tool-drafts': require('../src/lib/stream-tool-drafts.ts'),
     '@/components/om/floor/Floor': { GenxCard: 'GenxCard' },
     '@/components/om/MobileSection': { MobileSection: 'MobileSection' },
     '@/components/portal/SetupLock': { SetupLock: 'SetupLock', SetupTimer: 'SetupTimer' },
@@ -272,6 +273,27 @@ test('elementary FX price labels use each currency pair precision without Gold r
   assert.match(text(eur.value()), /Entry price1\.08432Protection stop1\.08282First target1\.08682/);
   const jpy = harness('src/components/om/genx/SimpleGenxRead.tsx', 'SimpleGenxLevels', { entry: 201.457, stop: 201.307, target: 201.707, dec: 3, reference: true });
   assert.match(text(jpy.value()), /Entry price201\.457Protection stop201\.307First target201\.707/);
+});
+
+test('FX stream sharing preserves conditional pair levels and uses the saved identity only for actionable reads', () => {
+  const props = homeProps('GBPJPY');
+  const h = harness('src/components/om/genx/GenFxHome.tsx', 'GenFxHome', props);
+  let share = h.find((n) => n.type === 'SendToLiveButton');
+  assert.equal(share.length, 1);
+  assert.equal(share[0].props.source, 'genfx');
+  assert.equal(share[0].props.eligible, true);
+  assert.equal(share[0].props.draft.symbol, 'GBPJPY');
+  assert.equal(share[0].props.draft.entry, props.response.genfx.entry);
+  assert.equal(share[0].props.draft.stop, props.response.genfx.stop_loss);
+  assert.equal(share[0].props.draft.generatedAt, props.response.asOf);
+  assert.match(share[0].props.draft.entryCondition, /Conditional.*completed bullish rejection/);
+  h.render({ response: { ...props.response, signal_id: 'saved-fx-call', genfx: { ...props.response.genfx, action: 'BUY_NOW' } } });
+  share = h.find((n) => n.type === 'SendToLiveButton');
+  assert.equal(share.length, 1);
+  assert.equal(share[0].props.sourceId, 'saved-fx-call');
+  assert.equal(share[0].props.draft, undefined);
+  assert.equal(h.requests.filter(r => r.init?.method === 'POST').length, 0);
+  h.unmount();
 });
 
 test('Gold still sends its original priced request and no pair field is injected', () => {

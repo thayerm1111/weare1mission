@@ -17,6 +17,8 @@ import type { ChartLevel } from "@/lib/floor/chart";
 import type { Resp, PlayRow, Tracked, SetupLevels } from "@/components/portal/floor/GenFxDesk";
 import { MarketStory } from "../simple/MarketStory";
 import { genxMarketStory, SimpleGenxLevels } from "./SimpleGenxRead";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { genxStreamDraft } from "@/lib/stream-tool-drafts";
 import "./genx-workspace.css";
 
 type Live = { symbol?: string; g?: unknown; locked?: { stage?: string } | null; candles?: unknown; candlesTz?: unknown; price?: unknown; asOf?: string; error?: string };
@@ -89,6 +91,8 @@ export function GenFxHome(p: GenFxHomeProps) {
   }), [mode, read, p.saved, p.response, current]);
   const action = read ? actionWords(read.action) : null;
   const reference = !read || !action?.side || !!action.waiting || !!p.saved;
+  const shareDraft = genxStreamDraft(read, { symbol: p.pair, generatedAt: p.response?.asOf ?? p.saved?.at, label: "GenX FX" });
+  const shareSaved = !!read && !!p.response?.signal_id && p.response.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT)$/.test(read.action);
   const levels: ChartLevel[] = [];
   if (read) {
     const add = (kind: ChartLevel["kind"], value: unknown, label: string) => { if (finite(value)) levels.push({ kind, price: value, label }); };
@@ -159,6 +163,8 @@ export function GenFxHome(p: GenFxHomeProps) {
       {isSimple && controls}
       {read && (isSimple ? <SimpleGenxLevels entry={action?.side ? read.entry : null} stop={action?.side ? read.stop_loss : null} target={action?.side ? read.tp1 : null} dec={instrument.dec} reference={reference}/> :
         <VisionLevels symbol={p.pair} dec={instrument.dec} entry={action?.side ? read.entry : null} stop={action?.side ? read.stop_loss : null} targets={action?.side ? [read.tp1, read.tp2, read.tp3] : []} reference={reference}/>)}
+      <SendToLiveButton source="genfx" sourceId={p.response?.signal_id}
+        draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
       <div className="om-genfx-decision">
         <details className="om-simple-fold" open={!isSimple}><summary>Entry rules</summary>
         {read ? <>

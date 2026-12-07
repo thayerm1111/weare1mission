@@ -13,6 +13,7 @@ import {
 import "./atlas-command-signal.css";
 import { useExperienceMode } from "@/components/om/experience";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { atlasStreamDraft } from "@/lib/stream-tool-drafts";
 
 /** No generation or credit purchase occurs on mount, market change, or response refresh. */
 export function useAtlasCommandSignal({ symbol, disabled = false }: { symbol: string; disabled?: boolean }) {
@@ -93,6 +94,7 @@ export function AtlasCommandSignalPanel({ controller }: { controller: AtlasComma
   if (!controller.supported || (!busy && !result && !error && !access)) return null;
   const trade = !!idea && idea.kind !== "stand_aside" && !!idea.entry && !!idea.stop;
   const insufficient = access?.balance != null && access.balance < access.cost;
+  const shareDraft = atlasStreamDraft(idea, result?.generatedAt);
   return <section className="om-atlas-command-signal" aria-label="Atlas Command Center signal" data-atlas-command-signal="">
     <header className="om-atlas-command-heading">
       <div><span>ATLAS COMMAND CENTER · GOLD</span><h3>{busy ? "Atlas is reading the market" : idea ? idea.headline : "Generate with Atlas"}</h3></div>
@@ -127,7 +129,7 @@ export function AtlasCommandSignalPanel({ controller }: { controller: AtlasComma
       {idea.confirmations.length > 0 && <details className="om-atlas-command-checks"><summary>View the engine’s confirmations<ChevronRight size={15} aria-hidden="true" /></summary><ul>{idea.confirmations.map((check, index) => <li key={index} data-confirmed={check.ok}><Check size={14} aria-hidden="true" /><span>{check.label}{check.detail && <small>{check.detail}</small>}</span></li>)}</ul></details>}
       {idea.warnings.length > 0 && <p className="om-atlas-command-note">{idea.warnings.join(" ")}</p>}
       <p className="om-atlas-command-note">{idea.execute.note} This call reflects its generation time; execution eligibility is rechecked in Command Center.</p>
-      <SendToLiveButton source="atlas" sourceId={idea.id} saved={result.saved} eligible={trade && idea.targets.length > 0} />
+      <SendToLiveButton source="atlas" sourceId={idea.id} draft={result.saved && idea.id ? undefined : shareDraft ?? undefined} eligible={trade && !!shareDraft} />
       <div className="om-atlas-command-actions">
         <button type="button" onClick={() => openAtlas({ question: "Explain this Atlas Command Center gold call, its entry conditions, stop, targets and invalidation. Distinguish a confirmed setup from a conditional idea and use the time of this saved result.", context: atlasCommandSignalContext(result) })}>Explain this signal<ChevronRight size={15} aria-hidden="true" /></button>
         <a href="/command-center">Review in Command Center<ArrowUpRight size={15} aria-hidden="true" /></a>

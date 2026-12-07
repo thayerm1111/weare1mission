@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 /**
  * MFX GHOST — deep single-instrument desk. Renders the deterministic v3 engine
  * output (TRADE READY / DEVELOPING / WATCHLIST / NO TRADE + data states). Every
@@ -51,6 +54,12 @@ export function XauGhost() {
   const [error, setError] = useState("");
   const [needCredits, setNeedCredits] = useState(false);
   const symLabel = INSTRUMENTS.find((i) => i.td === symbol)?.label ?? symbol;
+  const shareRead = res?.read;
+  const shareTrade = shareRead?.status === READY ? shareRead : shareRead?.provisional_trade;
+  const shareDraft = toolStreamDraft({ symbol: res?.symbol ?? shareRead?.instrument, side: shareRead?.status === READY ? shareRead.dir_side ?? shareRead.direction : shareTrade?.direction ?? shareRead?.dir_side,
+    entry: shareTrade?.entry?.price, stop: shareTrade?.stop_loss?.price, targets: shareTrade?.take_profits, generatedAt: res?.asOf,
+    orderType: shareRead?.order_type, headline: `MFX Ghost · ${shareRead?.status === READY ? "Generated call" : "Provisional setup"}`,
+    entryCondition: [shareRead?.status !== READY ? "Conditional reference. " : "", ...(shareRead?.what_next ?? []), shareRead?.trigger?.recheckInstruction].filter(Boolean).join(" ") });
 
   useEffect(() => {
     try { const raw = localStorage.getItem(`om_mfxghost:${symbol}`); setRes(raw ? JSON.parse(raw) : null); } catch { setRes(null); }
@@ -102,7 +111,7 @@ export function XauGhost() {
         </div>
       )}
 
-      {res && <GhostResult res={res} />}
+      {res && <><GhostResult res={res} /><SendToLiveButton source="ghost" draft={shareDraft ?? undefined} eligible={!!shareDraft} /></>}
     </div>
   );
 }

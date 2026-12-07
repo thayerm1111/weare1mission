@@ -43,6 +43,7 @@ function harness(initial = {}) {
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name === "lucide-react") return new Proxy({}, { get: (_, key) => `icon:${String(key)}` });
+    if (name === "@/lib/stream-ideas") return require("../src/lib/stream-ideas.ts");
     if (name.endsWith(".css")) return {};
     throw new Error("Unexpected share control dependency: " + name);
   }, mod, mod.exports);
@@ -105,4 +106,47 @@ test("leaving a signal aborts its requests and ignores a late publication reply"
   const h = harness(); await h.reply(h.requests[0], live); h.click(); const publication = h.requests[1];
   h.unmount(); assert.equal(publication.init.signal.aborted, true);
   await h.reply(publication, { sent: true, idea: { id: "published-idea" } }); assert.equal(h.lateUpdates, 0);
+});
+
+const reference = {
+  symbol: "EURUSD", side: "buy", entry: 1.123456, stop: 1.120001,
+  targets: [{ label: "TP1", price: 1.127777 }, { label: "TP2", price: 1.130009 }],
+  headline: "Wait for the retest", entryCondition: "Confirm the next close above support.",
+  generatedAt: "2026-12-06T23:00:00.000Z",
+};
+
+test("tools without persisted IDs can deliberately share their exact displayed snapshot", async () => {
+  for (const source of ["strata", "pulse", "scanner", "ghost", "xghost", "market-command", "nitrous", "gold", "genfx"]) {
+    const h = harness({ source, sourceId: null, saved: false, draft: reference });
+    await h.reply(h.requests[0], live);
+    assert.equal(h.button().props.disabled, false, source);
+    assert.equal(h.requests.length, 1, "viewing the call does not publish");
+    h.click(); h.click();
+    const publications = h.requests.filter(request => request.init.method === "POST");
+    assert.equal(publications.length, 1, source);
+    const body = JSON.parse(publications[0].init.body);
+    assert.equal(body.source, source);
+    assert.match(body.sourceId, /^snapshot:[a-f0-9]{16}$/);
+    assert.deepEqual(body.draft, reference, "all prices and conditions stay intact");
+    h.unmount();
+  }
+});
+
+test("snapshot retry identity is repeatable and separate from a saved main call or another scalp", async () => {
+  const sent = async draft => {
+    const h = harness({ source: "genx", sourceId: "shared-main-id", draft });
+    await h.reply(h.requests[0], live); h.click();
+    const body = JSON.parse(h.requests[1].init.body); h.unmount(); return body.sourceId;
+  };
+  const first = await sent(reference);
+  assert.equal(await sent({ ...reference }), first);
+  assert.notEqual(first, "shared-main-id");
+  assert.notEqual(await sent({ ...reference, stop: 1.1199 }), first);
+});
+
+test("incomplete snapshot levels never expose a publish action", () => {
+  for (const draft of [{ ...reference, stop: 2 }, { ...reference, targets: [] }, { ...reference, entry: NaN }]) {
+    const h = harness({ source: "strata", sourceId: "scenario", draft });
+    assert.equal(h.requests.length, 0); assert.equal(h.button(), undefined); h.unmount();
+  }
 });

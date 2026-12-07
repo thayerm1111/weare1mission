@@ -22,6 +22,7 @@ import { useExperienceMode } from "@/components/om/experience";
 import { MarketStory } from "../simple/MarketStory";
 import { genxMarketStory, SimpleGenxLevels } from "./SimpleGenxRead";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { genxStreamDraft } from "@/lib/stream-tool-drafts";
 import "./genx-workspace.css";
 
 /**
@@ -206,6 +207,8 @@ export function GenxHome(p: GenxHomeProps) {
   const tf = chart.tf;
   const liveAt = typeof live?.asOf === "string" ? live.asOf : null;
   const readIso = p.readAt ?? saved?.at ?? null;
+  const shareDraft = genxStreamDraft(read, { symbol: "XAUUSD", generatedAt: readIso, scalp: subject === "scalp" });
+  const shareSaved = !!read && subject === "main" && !!p.readId && p.readLive && /^(BUY|SELL)_(NOW|LIMIT)$/.test(read.action);
   const fresh = chart.snapshot ? `${chart.priceLabel} · ${whenText(readIso)}`
     : liveFailed ? "Last market read · refresh unavailable"
       : shut ? "Gold market closed" : liveAt ? `Market read · ${ageText(liveAt, now)}` : "Market read";
@@ -313,8 +316,7 @@ export function GenxHome(p: GenxHomeProps) {
             symbol="XAUUSD" rr={subject==="scalp"&&read.scalp?read.scalp.rr:null}
             reference={chartReference||!!saved&&shut}/>}
           <SendToLiveButton source="genx" sourceId={p.readId}
-            eligible={!!read && subject === "main" && p.readLive && /^(BUY|SELL)_(NOW|LIMIT|STOP)$/.test(read.action)
-              && fin(read.entry) && fin(read.stop_loss) && fin(read.tp1) && read.entry > 0 && read.stop_loss > 0 && read.tp1 > 0} />
+            draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
           {read && hasTradeSide && subject==="main" && <details className="om-vision-genx-steps" hidden={isSimple}>
             <summary>Projected sequence · triggers and invalidation</summary>
             <Steps g={read} price={price} older/>

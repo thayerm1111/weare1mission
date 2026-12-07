@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, ChevronDown, Crosshair, Minus, Radio, RefreshCw, ShieldCheck, Zap } from "lucide-react";
 import { OmChart } from "../chart/OmChart";
@@ -63,6 +66,9 @@ export function NitrousMarketDesk({ data, loading, error, fresh, now, accountNow
   const opportunity = story.opportunity;
   const marketFresh = opportunity.kind !== "stale";
   const plan = opportunity.plan;
+  const shareDraft = toolStreamDraft({ symbol: "XAUUSD", side: plan?.side, entry: plan?.refEntry, stop: plan?.stop, targets: plan ? [plan.target] : [],
+    generatedAt: data?.generatedAt ?? data?.asOf, expiresAt: plan?.expiresAt, headline: `Nitrous · ${plan ? familyName(plan.family) : "Setup"} · Reference plan`,
+    entryCondition: plan ? [opportunity.trigger, ...plan.conditionsPending, opportunity.invalidationText].filter(Boolean).join(" ") : null });
   const aggressivePlan = plan?.capability === "aggressive";
   const strategyMessage = aggressivePlan ? aggressiveAccountMessage(account, accountNow > 0)
     : plan?.family === "sweep_reclaim" ? sweepAccountMessage(account, accountNow > 0) : null;
@@ -161,6 +167,7 @@ export function NitrousMarketDesk({ data, loading, error, fresh, now, accountNow
       {!simple && strategyMessage && <p className="nt-detail-note" style={{fontSize:13,lineHeight:1.6,margin:"10px 0 14px"}} role="status">{strategyMessage}</p>}
       <div className="nt-confirmation"><span className="nt-step-icon"><Activity size={17}/></span><div><strong>{plan?.state === "triggered" ? "Execution status" : plan?.state === "armed" ? "What happens next" : opportunity.kind === "setup" ? "What confirms the entry" : opportunity.kind === "watch" ? "What Nitrous needs next" : "What happens next"}</strong><p>{opportunity.trigger}</p></div></div>
       {plan && <div className="nt-plan-facts"><div><small>Planned stop</small><b>{price(opportunity.stop)}</b></div><div><small>Planned target</small><b>{price(opportunity.target)}</b></div><div><small>Valid until</small><b>{new Date(plan.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</b></div>{opportunity.invalidationText && <p>{opportunity.invalidationText}</p>}</div>}
+      <SendToLiveButton source="nitrous" sourceId={plan?.setupId} draft={shareDraft ?? undefined} eligible={!!shareDraft} />
       {availableScenarios.length > 1 && <div className="nitrous-setup-picker" role="group" aria-label="Current engine setups">{availableScenarios.map(item => <button key={item.setupId} type="button" aria-pressed={item.setupId === plan?.setupId} onClick={() => { setChosenId(item.setupId); setChartView("setup"); }}>{item.side.toUpperCase()} · {familyName(item.family)}</button>)}</div>}
     </PlanSection>;
   return <section className="nitrous-market nitrous-panel nt-desk nt-story-desk" aria-labelledby="nitrous-market-title" data-fresh={marketFresh} data-view={simple ? "simple" : "advanced"}>

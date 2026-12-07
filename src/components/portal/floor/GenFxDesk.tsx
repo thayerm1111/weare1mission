@@ -10,6 +10,8 @@ import { type SetupGate } from "@/lib/setupLock";
 import { clearlyInView } from "@/lib/inView";
 import { useNextShell } from "@/components/om/shell";
 import { GenFxHome } from "@/components/om/genx/GenFxHome";
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { genxStreamDraft } from "@/lib/stream-tool-drafts";
 
 /**
  * GEN FX — the GENX decision engine on EUR/USD and GBP/JPY (owner 10-02: "an exact system, just like
@@ -828,7 +830,7 @@ export function GenFxDesk({ initialPair }: { initialPair?: PairKey } = {}) {
       if (r.ok && p && readMatchesPair(d.play.genfx, p)) {
         const readMode = d.play.genfx.mode;
         selected.current = { pair: p, mode: readMode }; setPairState(p); setModeState(readMode);
-        setRes({ ok: true, pair: p, genfx: d.play.genfx, price: d.play.price ?? undefined, data_status: "reference", asOf: d.play.asOf ?? d.play.at,
+        setRes({ ok: true, signal_id: d.play.id, pair: p, genfx: d.play.genfx, price: d.play.price ?? undefined, data_status: "reference", asOf: d.play.asOf ?? d.play.at,
           candles: Array.isArray(d.play.candles) ? d.play.candles : [], candles_tf: typeof d.play.candles_tf === "string" ? d.play.candles_tf : undefined });
         setReplay({ at: d.play.at, mode: readMode });
         setErr(""); setShowPlays(false);
@@ -913,6 +915,8 @@ export function GenFxDesk({ initialPair }: { initialPair?: PairKey } = {}) {
   }
   const billing = !!desk?.switches?.billing;
   const auto = res?.auto;
+  const shareDraft = genxStreamDraft(g, { symbol: shown, generatedAt: res?.asOf ?? replay?.at, label: "GenX FX" });
+  const shareSaved = !!g && !!res?.signal_id && res.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT)$/.test(g.action);
 
   if (next) return <GenFxHome pair={pair} setPair={setPair} mode={mode} setMode={setMode}
     analyze={() => void analyze()} loading={loading} error={err} response={res}
@@ -1008,6 +1012,8 @@ export function GenFxDesk({ initialPair }: { initialPair?: PairKey } = {}) {
 
       {g && (
         <>
+          <SendToLiveButton source="genfx" sourceId={res?.signal_id}
+            draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
           <div className={`mt-5 rounded-2xl border ${cardTone} bg-white/[0.02] p-5`}>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/40">{nameOf(shown)} · {g.mode}</p>
             <p className={`text-3xl font-black tracking-tight ${actTone}`}>{actionLabel(g.action)}</p>

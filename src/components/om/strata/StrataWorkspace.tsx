@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 import { ToolWalkthrough } from "@/components/om/ToolWalkthrough";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -255,6 +258,13 @@ export function StrataWorkspace() {
   const chartPrice = generated ? generated.quoteAtGeneration ?? displayFeed?.price : quote ?? displayFeed?.price;
   const structure = useMemo(() => priceStructure(displayFeed?.bars[chartFrame] ?? [], displayedPlan?.side, chartPrice ?? null),
     [displayFeed?.bars, chartFrame, displayedPlan?.side, chartPrice]);
+  const shareDraft = toolStreamDraft({
+    symbol: "XAUUSD", side: displayedPlan?.side, entry: displayedPlan?.entry, stop: displayedPlan?.stop,
+    targets: displayedPlan?.targets, generatedAt: generated?.generatedAt ?? displayFeed?.asOf,
+    expiresAt: generated ? undefined : displayFeed?.presentationExpiresAt,
+    headline: `Strata · ${generated?.label ?? liveIdea?.label ?? "Conditional plan"} · ${displayedPlan?.title ?? ""}`,
+    entryCondition: displayedPlan ? `${displayedPlan.trigger} Invalidation: ${displayedPlan.invalidation}` : null,
+  });
   const displayedReasons = generated ? generated.reasons : chosen ? analysis?.reasons ?? [] :
     liveIdea?.scenario ? liveIdea.reasons : analysis?.reasons ??
       ["Waiting for a confirmed market structure."];
@@ -427,6 +437,7 @@ export function StrataWorkspace() {
         {!!displayAnalysis?.warnings.length && displayAnalysis.warnings.map(w => <p key={w}>{w}</p>)}</details>
         : <VisionLevels symbol="XAUUSD" entry={displayedPlan?.entry} stop={displayedPlan?.stop}
           targets={displayedPlan?.targets ?? []} rr={displayedPlan?.riskReward} reference={referenceLevels} />}
+      <SendToLiveButton source="strata" sourceId={displayedPlan?.id} draft={shareDraft ?? undefined} eligible={!!shareDraft} />
       {!isSimple && <p className="strata-vision-setup-caption">{displayedPlan
         ? referenceLevels?"WATCH ONLY · "+displayedPlan.trigger:"Engine-confirmed setup · review risk before acting"
         : "No executable price-action setup is confirmed. This chart shows recorded structure."}</p>}

@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 /**
  * OM AI Market Command — front end for the deterministic qualification engine.
  * The card renders exactly what /api/market-command returns: a qualified setup,
@@ -94,6 +97,12 @@ export function MarketCommand() {
   const [journal, setJournal] = useState<JournalItem[]>([]);
   const [updating, setUpdating] = useState<number | null>(null);
   const [updates, setUpdates] = useState<Record<number, TradeUpdate>>({});
+  const shareTrade = result?.status === "qualified_setup" ? result : result?.provisional_trade;
+  const shareDraft = toolStreamDraft({ symbol: result?.instrument, side: shareTrade?.direction, entry: shareTrade?.entry?.price,
+    stop: shareTrade?.stop_loss?.price, targets: shareTrade?.take_profits, generatedAt: result?.timestamp ?? result?.id,
+    orderType: shareTrade?.order_type ?? result?.order_type, expiresAt: result?.setup_expiration,
+    headline: `Market Command · ${result?.status === "qualified_setup" ? "Generated call" : "Provisional setup"}`,
+    entryCondition: [result?.status !== "qualified_setup" ? "Conditional reference. " : "", result?.trigger?.confirmationRequired, result?.invalidation, ...(result?.what_next ?? [])].filter(Boolean).join(" ") });
 
   useEffect(() => { try { const raw = localStorage.getItem("om_command"); if (raw) setJournal(JSON.parse(raw)); } catch { /* ignore */ } }, []);
   function persist(next: JournalItem[]) { setJournal(next); try { localStorage.setItem("om_command", JSON.stringify(next.slice(0, 15))); } catch { /* ignore */ } }
@@ -209,6 +218,8 @@ export function MarketCommand() {
         )}
 
         {result && <SetupView s={result} onUpdate={() => getUpdate(result)} updating={updating === (result as JournalItem).id} update={updates[(result as JournalItem).id ?? -1]} />}
+
+        <SendToLiveButton source="market-command" sourceId={typeof result?.id === "number" ? result.id : null} draft={shareDraft ?? undefined} eligible={!!shareDraft} />
 
         {/* Recent runs */}
         {journal.length > 0 && (

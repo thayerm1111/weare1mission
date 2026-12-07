@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 /**
  * xGhost — the website Floor build of the AI forex scalping scanner, in the One
  * Mission light palette (cream / navy / ink). Scans the five major dollar pairs
@@ -21,7 +24,7 @@ type Cand = {
   entryType: string; entryLow: number | null; entryHigh: number | null; stop: number | null;
   tps: Tp[]; rr1: number | null; rrMain: number | null; keyLevel: number | null;
   developingStage: string; triggerRequired: string; dxyConfirm: string; dxyNote: string;
-  thesis: string; supporting: string[]; conflicting: string[]; vetoes: string[];
+  thesis: string; supporting: string[]; conflicting: string[]; vetoes: string[]; expiresAtUtc?: string | null;
 };
 type DxyByTf = { tf: string; dir: string };
 type Scan = {
@@ -191,6 +194,9 @@ export function XGhost() {
               const isOpen = open === c.symbol;
               const entry = entryOf(c);
               const tps = (c.tps ?? []).map((t) => t.price).filter(numOk);
+              const shareDraft = toolStreamDraft({ symbol: c.symbol, side: c.direction, entry, stop: c.stop, targets: c.tps,
+                generatedAt: scan?.asOf, expiresAt: c.expiresAtUtc, orderType: c.entryType,
+                headline: `xGhost · ${em.word} · ${c.family}`, entryCondition: c.triggerRequired || "Review the original entry conditions before acting." });
               return (
                 <li key={c.symbol} className={`overflow-hidden rounded-2xl border bg-white shadow-card ${c.score >= 78 ? "border-gold/40" : "border-ice"}`}>
                   <button onClick={() => setOpen(isOpen ? null : c.symbol)} className="flex w-full items-center gap-3 p-3.5 text-left focus-ring">
@@ -241,6 +247,7 @@ export function XGhost() {
                         </div>
                       )}
 
+                      <SendToLiveButton source="xghost" draft={shareDraft ?? undefined} eligible={!!shareDraft} />
                       {tradeable && numOk(entry) && numOk(c.stop) && tps.length > 0 && (
                         <div className="mb-3">
                           <TradeChat trade={{ td: c.symbol, symbol: sym(c.symbol), direction: c.direction || "BUY", entry, stopLoss: c.stop, takeProfits: tps, style: "scalp" }} creditCost={CREDIT_COST.signal} />

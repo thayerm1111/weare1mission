@@ -53,6 +53,7 @@ function harness(initial = {}) {
   const helpers = load("src/lib/atlas/commandSignal.ts", (name) => { throw new Error("Unexpected helper dependency: " + name); });
   const component = load("src/components/om/atlas/AtlasCommandSignal.tsx", (name) => {
     if (name === "react") return react;
+    if (name === "@/lib/stream-tool-drafts") return require("../src/lib/stream-tool-drafts.ts");
     if (name === "react/jsx-runtime") return {};
     if (name === "lucide-react") return {};
     if (name === "@/lib/atlas/commandSignal") return helpers;

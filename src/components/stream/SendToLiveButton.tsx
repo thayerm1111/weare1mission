@@ -2,10 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Loader2, Radio } from "lucide-react";
+import { validStreamLevels, type StreamIdeaDraft, type StreamIdeaSource } from "@/lib/stream-ideas";
 import "./send-to-live.css";
 
-export type LiveIdeaSource = "atlas" | "genx" | "plays";
+export type LiveIdeaSource = StreamIdeaSource;
 type Capability = { canShare: boolean; live: boolean; sessionId: string | null };
+
+/** A snapshot gets its own repeatable identity, including when a tool has no saved row.
+ * Alternate/scalp calls must never collide with the main call's saved identity. */
+function snapshotIdentity(sourceId: string | number | null | undefined, draft: StreamIdeaDraft): string {
+  let hash = 14695981039346656037n;
+  for (const character of JSON.stringify(draft)) {
+    hash ^= BigInt(character.codePointAt(0)!);
+    hash = BigInt.asUintN(64, hash * 1099511628211n);
+  }
+  const prefix = String(sourceId ?? "snapshot").replace(/[^a-zA-Z0-9:_.-]/g, "_").slice(0, 70);
+  return `${prefix}:${hash.toString(16).padStart(16, "0")}`;
+}
 
 const messageFor = (code: unknown) => {
   if (code === "not_live" || code === "stream_offline" || code === "no_live_session") return "Go live before sharing this idea.";
@@ -16,18 +29,25 @@ const messageFor = (code: unknown) => {
   return typeof code === "string" && code.trim() ? code.slice(0, 300) : "The idea could not be shared. Check the stream and try again.";
 };
 
-/** Only a deliberate click publishes. Price fields never leave this component. */
-export function SendToLiveButton({ source, sourceId, eligible = true, saved = true }: {
+/** Only a deliberate click publishes. Saved calls use server-owned levels;
+ * displayed snapshots are validated by the server and shared as reference calls. */
+export function SendToLiveButton({ source, sourceId, eligible = true, saved = true, draft }: {
   source: LiveIdeaSource;
-  sourceId: string | number | null | undefined;
+  sourceId?: string | number | null;
   eligible?: boolean;
   saved?: boolean;
+  draft?: StreamIdeaDraft | null;
 }) {
-  if (!eligible || sourceId == null || !String(sourceId).trim()) return null;
-  return <ShareSavedIdea key={`${source}:${sourceId}`} source={source} sourceId={String(sourceId)} saved={saved} />;
+  if (!eligible) return null;
+  if (draft && !validStreamLevels(draft.side, draft.entry, draft.stop, draft.targets)) return null;
+  const identity = draft ? snapshotIdentity(sourceId, draft) : sourceId == null ? "" : String(sourceId).trim();
+  if (!identity || !draft && !["atlas", "genx", "genfx", "plays"].includes(source)) return null;
+  return <ShareSavedIdea key={`${source}:${identity}`} source={source} sourceId={identity} saved={Boolean(draft) || saved} draft={draft ?? undefined} />;
 }
 
-function ShareSavedIdea({ source, sourceId, saved }: { source: LiveIdeaSource; sourceId: string; saved: boolean }) {
+function ShareSavedIdea({ source, sourceId, saved, draft }: {
+  source: LiveIdeaSource; sourceId: string; saved: boolean; draft?: StreamIdeaDraft;
+}) {
   const [access, setAccess] = useState<Capability | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,7 +101,7 @@ function ShareSavedIdea({ source, sourceId, saved }: { source: LiveIdeaSource; s
     try {
       const response = await fetch("/api/stream/ideas", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source, sourceId }), signal: controller.signal,
+        body: JSON.stringify({ source, sourceId, ...(draft ? { draft } : {}) }), signal: controller.signal,
       });
       const data = await response.json().catch(() => null);
       if (!alive.current) return;
@@ -89,7 +109,7 @@ function ShareSavedIdea({ source, sourceId, saved }: { source: LiveIdeaSource; s
         setError(response.status === 403 ? "Only an admin can share ideas to the stream." : messageFor(data?.error));
         void refresh(); return;
       }
-      setSentSession(session);
+      setSentSession(typeof data.idea.sessionId === "string" ? data.idea.sessionId : session);
     } catch {
       if (alive.current) setError("Could not confirm whether this idea was sent. Check the stream before trying again.");
     } finally {
@@ -105,13 +125,14 @@ function ShareSavedIdea({ source, sourceId, saved }: { source: LiveIdeaSource; s
   return <div className="om-send-live" data-live-share-source={source}>
     <div className="om-send-live-actions">
       <button type="button" onClick={() => void send()} disabled={disabled} className="om-send-live-button"
-        title="Show this saved trade idea to everyone watching the live stream" aria-busy={busy}>
+        title="Show this call and its prices to everyone watching the live stream" aria-busy={busy}>
         {busy ? <Loader2 size={16} className="om-send-live-spinner" aria-hidden="true" /> : sent ? <Check size={16} aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}
         {busy ? "Sending…" : sent ? "Sent to live" : "Send to live"}
       </button>
       {sent && <a href="/portal/stream" target="_blank" rel="noopener noreferrer">View stream<ArrowUpRight size={14} aria-hidden="true" /></a>}
     </div>
     {note && <small>{note}</small>}
+    {!note && !sent && draft && <small>Shares these exact levels as a reference call.</small>}
     {sent && <small role="status">Shared with everyone watching, including your host view.</small>}
     {error && <small className="om-send-live-error" role="alert">{error}</small>}
   </div>;

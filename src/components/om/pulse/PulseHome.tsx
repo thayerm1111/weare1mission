@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { TrendingDown, TrendingUp, ArrowUpRight, Check, ChevronDown, Copy, Loader2, Search, X } from "lucide-react";
@@ -174,6 +177,9 @@ function Detail({ s, rank, of, scanAt, onDeepDive, isSimple, stale }: { s: Pulse
   const [chat, setChat] = useState(false);
   useEffect(() => { setCopied(false); setChat(false); }, [s.td]);
   const levels = fin(s.entry) && fin(s.stopLoss);
+  const shareDraft = toolStreamDraft({ symbol: s.symbol || s.td, side: s.dir, entry: s.entry, stop: s.stopLoss,
+    targets: s.takeProfits, generatedAt: scanAt, headline: "Market Pulse · Reference scan",
+    entryCondition: "Reference prices from this scan. A confirmed setup is still required." });
   const context: AtlasContext = {
     source: "pulse", label: `${s.symbol} · Pulse scan`,
     data: { td: s.td, symbol: s.symbol, style: "intraday", asOf: scanAt ? new Date(scanAt).toISOString() : null, rank, of, direction: s.dir, confirmations: s.confirmed, total: s.total, checklist: s.checklist, price: s.price, entry: s.entry, stopLoss: s.stopLoss, takeProfits: s.takeProfits, riskReward: s.riskReward, confirmedSetup: false },
@@ -222,6 +228,7 @@ function Detail({ s, rank, of, scanAt, onDeepDive, isSimple, stale }: { s: Pulse
           <button type="button" className="om-btn-quiet" onClick={() => { copy(tradeText(s)); setCopied(true); setTimeout(() => setCopied(false), 1400); }}><Copy aria-hidden="true" width={14} height={14} />{copied ? "Copied" : "Copy trade"}</button>
         </LevelSection>
       )}
+      <SendToLiveButton source="pulse" draft={shareDraft ?? undefined} eligible={!!shareDraft} />
       {!levels && <p className="om-play-note" role="status">This scan did not provide usable entry and stop levels. Open a full play for a new market read.</p>}
 
       {/* Atlas keeps this market attached to the conversation. Only its priced Generate action makes a play. */}

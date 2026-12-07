@@ -8,6 +8,7 @@ import { atlasIdeaChart } from "@/lib/atlas/ideaChart";
 import "./idea-chart.css";
 import type { AtlasIdea, IdeaFollow, IdeaState } from "../../../../command-center/engines/idea";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { atlasStreamDraft } from "@/lib/stream-tool-drafts";
 
 /**
  * GENERATE WITH ATLAS (owner 11-11: "When I click generate I want atlas to give me the trade idea and where
@@ -321,7 +322,9 @@ export function IdeaPanel({
                 {canFollow && <Btn onClick={() => void follow("update")} busy={following === "update"} icon={<Activity className="h-3 w-3" />} tone="cyan" data-idea-update="">Get update</Btn>}
                 {canFollow && <Btn onClick={() => void follow("result")} busy={following === "result"} icon={<RefreshCw className="h-3 w-3" />} data-idea-result="">Check result</Btn>}
               </div>
-              <SendToLiveButton source="atlas" sourceId={trade.id} saved={meta?.saved === true} eligible={!replay && trade.targets.length > 0} />
+              <SendToLiveButton source="atlas" sourceId={trade.id}
+                draft={meta?.saved === true && trade.id ? undefined : atlasStreamDraft(trade) ?? undefined}
+                eligible={!replay && !!atlasStreamDraft(trade)} />
 
               {update && (
                 <div className="hud-in mt-2.5 rounded-[8px] p-2.5" style={{ border: `1px solid ${alpha(toneCol(STATE_WORD[update.follow.state]?.tone ?? "mut"), "55")}`, background: "rgba(var(--cc-03070b-rgb,3,7,11),0.5)" }} data-idea-follow={update.follow.state}>
