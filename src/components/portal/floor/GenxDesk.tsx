@@ -10,6 +10,7 @@ import { useNextShell } from "@/components/om/shell";
 import { GenxHome, type GenxRead } from "@/components/om/genx/GenxHome";
 import { atlasGenxResult, GENX_UPDATED_EVENT } from "@/lib/atlas/signals";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { genxStreamDraft } from "@/lib/stream-tool-drafts";
 
 /**
  * GENX — flagship XAUUSD (Gold) decision engine, desktop portal edition.
@@ -438,6 +439,8 @@ export function GenxDesk() {
     fetch(`/api/genx/tracked?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => { /* ignore */ });
   }
   const homeSetupOf = useCallback((read: GenxRead) => setupFromGenx(read as Genx), []);
+  const shareDraft = genxStreamDraft(g, { symbol: "XAUUSD", generatedAt: res?.asOf ?? replay?.at });
+  const shareSaved = !!g && !!res?.signal_id && res.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT)$/.test(g.action);
 
   // THE NEW SHELL (owner 11-20 brief §8): the same state and the same handlers, drawn as a gold workstation.
   if (next) {
@@ -535,9 +538,7 @@ export function GenxDesk() {
       {g && (
         <>
           <SendToLiveButton source="genx" sourceId={res?.signal_id}
-            eligible={res?.data_status === "live" && /^(BUY|SELL)_(NOW|LIMIT|STOP)$/.test(g.action)
-              && num(g.entry) != null && num(g.stop_loss) != null && num(g.tp1) != null
-              && g.entry! > 0 && g.stop_loss! > 0 && g.tp1! > 0} />
+            draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
           <div className={`mt-5 rounded-2xl border ${cardTone} bg-white/[0.02] p-5`}>
             <p className={`text-3xl font-black tracking-tight ${actTone}`}>{actionLabel(g.action)}</p>
             <p className="mt-1 text-sm text-white/60">
@@ -609,6 +610,9 @@ export function GenxDesk() {
                     </div>
                   </div>
                   <p className="mt-2 text-[12px] leading-relaxed text-white/65">{s.reason}</p>
+                  <SendToLiveButton source="genx" sourceId={res?.signal_id}
+                    draft={genxStreamDraft(g, { symbol: "XAUUSD", generatedAt: res?.asOf ?? replay?.at, scalp: true }) ?? undefined}
+                    eligible={!!genxStreamDraft(g, { symbol: "XAUUSD", generatedAt: res?.asOf ?? replay?.at, scalp: true })} />
                 </div>
               );
             })()}

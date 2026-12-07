@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 /**
  * OM STRATEGY SCANNER — front end for the confirmations-as-strategies engine.
  *
@@ -422,6 +425,10 @@ function ResultView({ r, onUpdate, updating, update, isAdmin }: { r: Result; onU
   const isSetup = r.status === "setup";
   const isMissed = r.status === "missed";
   const buy = r.direction === "LONG";
+  const shareDraft = toolStreamDraft({ symbol: r.instrument || r.symbol, side: r.direction, entry: r.entry, stop: r.stop_loss,
+    targets: r.take_profits, generatedAt: r.as_of ?? r.id, orderType: r.order_type,
+    headline: `Strategy Scanner · ${r.status === "setup" ? r.strategy || "Generated call" : "Conditional reference"}`,
+    entryCondition: [r.confirmation_note, r.status !== "setup" ? r.reason : null, r.extended_note].filter(Boolean).join(" ") || "Review the scanner’s entry confirmation before acting." });
   const asOfLabel = r.as_of ? new Date(r.as_of).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
 
   const tradeBlock = buildTradeText({
@@ -594,6 +601,7 @@ function ResultView({ r, onUpdate, updating, update, isAdmin }: { r: Result; onU
         <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm leading-relaxed text-white/80">{r.reason}</p>
       )}
 
+      <SendToLiveButton source="scanner" sourceId={typeof r.id === "number" ? r.id : null} draft={shareDraft ?? undefined} eligible={!!shareDraft} />
       {isSetup && typeof r.entry === "number" && typeof r.stop_loss === "number" && (
         <TradeChat trade={{ td: r.instrument as string, symbol: (r.symbol as string) || (r.instrument as string), style: r.style, direction: r.direction as string, entry: r.entry, stopLoss: r.stop_loss, takeProfits: (r.take_profits || []).filter((n): n is number => typeof n === "number"), since: r.as_of }} />
       )}

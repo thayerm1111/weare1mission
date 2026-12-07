@@ -90,6 +90,8 @@ function harness(experience = "advanced") {
   const mod = { exports: {} };
   vm.runInContext(`(function(require,module,exports){${compiled}\n})`, context, { filename })((name) => {
     if (name === "react") return react;
+    if (name === "@/lib/stream-tool-drafts") return require("../src/lib/stream-tool-drafts.ts");
+    if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
     if (name === "@/components/om/ToolWalkthrough") return { ToolWalkthrough: "ToolWalkthrough" };
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name === "../simple/MarketStory") return { ...require("../src/components/om/simple/MarketStory.tsx"), MarketStory: "MarketStory" };
@@ -140,6 +142,13 @@ test("Generate recovers from an unavailable initial feed, issues one read, and p
   assert.equal(chart.props.price, payload.idea.quoteAtGeneration);
   assert.equal(chart.props.snapshot, true);
   assert.equal(chart.props.live, false);
+  const shared = h.find((n) => n.type === "SendToLiveButton")[0];
+  assert.equal(shared.props.source, "strata");
+  assert.equal(shared.props.draft.entry, payload.idea.scenario.entry);
+  assert.equal(shared.props.draft.stop, payload.idea.scenario.stop);
+  assert.deepEqual(shared.props.draft.targets.map(target => target.price), payload.idea.scenario.targets);
+  assert.equal(shared.props.draft.generatedAt, new Date(payload.idea.generatedAt).toISOString());
+  assert.match(shared.props.draft.entryCondition, /Invalidation:/);
   assert.equal(h.generate().props.disabled, false);
   assert.match(text(h.byClass("strata-generated-result")[0]), new RegExp(payload.idea.label));
   assert.ok(h.scrolls.length > 0, "The completed result is brought into view");

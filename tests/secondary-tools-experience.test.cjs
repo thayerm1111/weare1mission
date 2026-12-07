@@ -69,6 +69,7 @@ function harness(component, options = {}) {
   const mod = { exports: {} };
   const requireHere = (name) => {
     if (name === "react") return react;
+    if (name === "@/lib/stream-tool-drafts") return require("../src/lib/stream-tool-drafts.ts");
     if (name === "@/components/om/ToolWalkthrough") return { ToolWalkthrough: "ToolWalkthrough" };
     if (name === "@/components/stream/SendToLiveButton") return { SendToLiveButton: "SendToLiveButton" };
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };

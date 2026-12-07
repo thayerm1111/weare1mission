@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleAlert, Clock3, Crosshair, ExternalLink, Globe2, Layers3, Loader2, LockKeyhole, Pause, Play, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Waves } from "lucide-react";
@@ -93,6 +96,9 @@ export function GoldWorkspace() {
   const candidate=analysis?.candidates.find(c=>c.strategy===strategy);
   const plan=candidate?.plan??null;
   const planCurrent=!!plan&&candidate?.status==="ready"&&fresh&&plan.expiresAt>now;
+  const shareDraft=toolStreamDraft({symbol:plan?.symbol,side:plan?.side,entry:plan?.entry,stop:plan?.sl,targets:plan?[plan.tp1,plan.tp2,plan.tp3]:[],
+    generatedAt:plan?.signalAt,expiresAt:plan?.expiresAt,headline:`Gold Automation · Paper only · ${candidate?.label??"Setup"}`,
+    entryCondition:plan?`Paper research scenario only. ${plan.invalidation}`:null});
   const structure=analysis?.structures[timeframe];
   const Direction=biasIcon(analysis?.overallBias);
   const chartLevels:ChartLevel[]=(analysis?.liquidity??[]).map(l=>({id:l.id,label:LIQUIDITY_LABELS[l.kind],price:l.price,kind:"liquidity"}));
@@ -127,6 +133,7 @@ export function GoldWorkspace() {
 
     <div className="gold-desk-grid"><section className="gold-chart-card" aria-label="Gold price chart"><div className="gold-chart-heading"><div><h2>XAUUSD <span>{timeframe.toUpperCase()}</span></h2><p>{structure?.summary??"Structure, liquidity and your selected strategy."}</p></div><div className="gold-timeframes" role="group" aria-label="Chart timeframe">{FRAMES.map(f=><button key={f.key} type="button" aria-pressed={timeframe===f.key} onClick={()=>setTimeframe(f.key)}>{f.label}</button>)}</div></div><GoldChart bars={data?.frames?.[timeframe]??[]} levels={chartLevels} zones={chartZones} timeframe={timeframe.toUpperCase()} stale={!fresh}/></section>
       <section className="gold-setup-card" aria-labelledby="gold-setup-title"><div className="gold-section-heading"><div><p className="gold-eyebrow">SELECTED PLAYBOOK</p><h2 id="gold-setup-title">{candidate?.label??STRATEGIES.find(s=>s.key===strategy)?.label}</h2></div></div><CandidateStatus candidate={candidate} fresh={fresh} now={now}/>{plan?<><div className="gold-plan-direction" data-direction={plan.side==="buy"?"bullish":"bearish"}>{plan.side==="buy"?<ArrowUpRight size={24}/>:<ArrowDownRight size={24}/>}<strong>{plan.side.toUpperCase()} {planCurrent?"GOLD":"REFERENCE"}</strong><span>{plan.rewardRisk.toFixed(2)}R</span></div><dl className="gold-plan-levels">{[["Entry",plan.entry],["Stop loss",plan.sl],["TP1",plan.tp1],["TP2 · paper exit",plan.tp2],["TP3",plan.tp3]].map(([label,value])=><div key={label} data-kind={String(label).startsWith("TP")?"target":label==="Stop loss"?"stop":"entry"}><dt>{label}</dt><dd>{price(Number(value))}</dd></div>)}</dl><p className="gold-plan-expiry">{planCurrent?`Valid until ${dateTime(plan.expiresAt)}`:"Reference plan · new entries held"}</p></>:<div className="gold-no-plan"><Crosshair size={28} strokeWidth={1.25}/><strong>Let the setup develop.</strong><p>{candidate?.reasons[0]??"The engine will show entry, stop and targets when this strategy has a valid setup."}</p></div>}
+      <SendToLiveButton source="gold" sourceId={plan?.id} draft={shareDraft??undefined} eligible={!!shareDraft}/>
       <details className="gold-checks" open={!isSimple}><summary>Strategy checklist<span>{candidate?.rules.filter(r=>r.passed).length??0}/{candidate?.rules.length??0}<ChevronDown size={14}/></span></summary><ol>{candidate?.rules.map(rule=><li key={rule.id} data-passed={rule.passed}><span className="gold-check-icon">{rule.passed?<Check size={12}/>:<span/>}</span><div><strong>{rule.label}</strong><p>{rule.detail}</p></div></li>)??<li>Waiting for the first market read.</li>}</ol></details>{plan&&!isSimple&&<p className="gold-invalidation"><b>Invalidation</b>{plan.invalidation}</p>}</section></div>
 
     <div className="gold-context-grid"><section className="gold-context-card"><div className="gold-section-heading"><h2><Clock3 size={17}/>Session intelligence</h2></div><div className="gold-session-grid"><div data-active={analysis?.session.active.some(s=>/asia|tokyo/i.test(s))}><small>ASIA</small><strong>{analysis?.session.asiaRangeComplete?"Range set":"Building range"}</strong><span>00:00–07:00 UTC</span></div><div data-active={analysis?.session.londonEntryWindow}><small>LONDON</small><strong>{analysis?.session.londonLocalTime??"—"}</strong><span>{analysis?.session.londonEntryWindow?"Entry window open":"08:00–10:00 local"}</span></div><div data-active={analysis?.session.active.some(s=>/new.?york/i.test(s))}><small>NEW YORK</small><strong>{analysis?.session.newYorkLocalTime??"—"}</strong><span>New York local time</span></div></div><p className="gold-context-note">{analysis?.session.explanation??"Session windows use their stated timezone and account for daylight saving time."}</p></section>

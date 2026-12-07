@@ -1,5 +1,8 @@
 "use client";
 
+import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
+import { toolStreamDraft } from "@/lib/stream-tool-drafts";
+
 /**
  * Market Pulse — an AI scanner in the One Mission palette (light / stone / ink).
  * Runs the OM AI Plays multi-factor read across a universe of assets and ranks
@@ -187,6 +190,10 @@ export function MarketPulse() {
                         ))}
                       </div>
                       <CopyTradeBtn text={pulseTradeText(s)} />
+                      <SendToLiveButton source="pulse"
+                        draft={toolStreamDraft({ symbol: s.symbol || s.td, side: s.dir, entry: s.entry, stop: s.stopLoss, targets: s.takeProfits, generatedAt: asOf,
+                          headline: "Market Pulse · Reference scan", entryCondition: "Reference prices from this scan. A confirmed setup is still required." }) ?? undefined}
+                        eligible={!!toolStreamDraft({ symbol: s.symbol || s.td, side: s.dir, entry: s.entry, stop: s.stopLoss, targets: s.takeProfits, generatedAt: asOf })} />
                       <p className="mt-2 text-[10px] leading-snug text-charcoal/45">
                         Entry is the current price (take-it-now read). Stop sits beyond the swing that invalidates the idea; targets are a clean R ladder. Tap any level to copy it. Objective read from live candles — not financial advice.
                       </p>

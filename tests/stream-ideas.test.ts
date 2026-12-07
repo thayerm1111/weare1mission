@@ -1,8 +1,9 @@
-import { call, member, idOf, T, T0 } from "./_routes";
+import { call, member, idOf, setNow, T, T0 } from "./_routes";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { snapshotStreamSource, StreamIdeaSourceError } from "../src/lib/stream-idea-source";
-import { streamIdeaFromRow, streamIdeaIsAvailable, streamIdeaText, validStreamLevels, STREAM_IDEA_TTL_MS, STREAM_SOURCE_MAX_AGE_MS } from "../src/lib/stream-ideas";
+import { snapshotStreamDraft, snapshotStreamSource, StreamIdeaSourceError } from "../src/lib/stream-idea-source";
+import { streamIdeaFromRow, streamIdeaIsAvailable, streamIdeaSource, streamIdeaText, validStreamLevels,
+  STREAM_IDEA_LABELS, STREAM_IDEA_TTL_MS, STREAM_SOURCE_MAX_AGE_MS, type StreamIdeaDraft } from "../src/lib/stream-ideas";
 
 const session = "5fd13893-df78-4772-8292-92d67410ff6f";
 const oldSession = "70db7087-4d88-4c17-a4de-f76ed2643266";
@@ -192,6 +193,7 @@ function reset() {
   T("stream_trade_ideas").length = 0;
   T("cc_ideas").length = 0;
   T("genx_signals").length = 0;
+  T("genfx_signals").length = 0;
   T("user_signals").length = 0;
   relayUnavailable = false;
   relay = { live: true, playbackUrl: `https://relay.example/live/${session}/index.m3u8` };
@@ -250,4 +252,179 @@ test("capability lookup exposes admin sharing only to an administrator", async (
   assert.equal((await call("stream/ideas", "GET", "/api/stream/ideas?capabilities=1", null)).json.canShare, false);
   assert.equal((await call("stream/ideas", "GET", "/api/stream/ideas?capabilities=1", regular)).json.canShare, false);
   assert.equal((await call("stream/ideas", "GET", "/api/stream/ideas?capabilities=1", admin)).json.canShare, true);
+});
+
+function draft(overrides: Partial<StreamIdeaDraft> = {}): StreamIdeaDraft {
+  return { symbol: "EUR/USD", side: "buy", entry: 1.123456, stop: 1.120001,
+    targets: [{ label: "TP1", price: 1.127777 }, { label: "TP2", price: 1.130009 }],
+    orderType: "market", headline: "My EUR/USD call", entryCondition: "Wait for the support retest.", generatedAt: iso(), ...overrides };
+}
+
+test("every generated tool and personal-call source has a validated, public reference snapshot", () => {
+  for (const source of Object.keys(STREAM_IDEA_LABELS)) {
+    assert.ok(streamIdeaSource(source));
+    const snapshot = snapshotStreamDraft(source, sourceId, draft(), T0);
+    assert.equal(snapshot.source, source);
+    assert.equal(snapshot.execution_allowed, false);
+    assert.equal(snapshot.entry_mode, "conditional");
+    const idea = streamIdeaFromRow({ ...snapshot, id: ideaId, session_id: session });
+    assert.ok(idea);
+    assert.match(streamIdeaText(idea), new RegExp(STREAM_IDEA_LABELS[source]));
+    assert.equal(idea.entry, 1.123456);
+    assert.deepEqual(idea.targets.map(target => target.price), [1.127777, 1.130009]);
+  }
+  for (const source of ["unknown", "__proto__", "toString", null, 7]) assert.equal(streamIdeaSource(source), false);
+  assert.equal(streamIdeaFromRow({ ...snapshotStreamDraft("gold", sourceId, draft(), T0), id: ideaId,
+    session_id: session, execution_allowed: true }), null, "paper tools cannot become executable through a malformed row");
+});
+
+test("drafts preserve original generation, expiry, labels and exact buy or sell levels", () => {
+  const originalExpiry = iso(T0 + 90_000);
+  const buy = snapshotStreamDraft("strata", "strata:generated-123", draft({ expiresAt: originalExpiry }), T0);
+  assert.equal(buy.generated_at, iso());
+  assert.equal(buy.expires_at, originalExpiry);
+  const sell = snapshotStreamDraft("manual", sourceId, draft({ symbol: " gbp / jpy ", side: "sell", entry: 193.456,
+    stop: 193.789, targets: [{ label: "First target", price: 193.123 }, { label: "Runner", price: 192.987 }], orderType: "limit" }), T0);
+  assert.equal(sell.symbol, "GBP/JPY");
+  assert.equal(sell.side, "sell");
+  assert.equal(sell.order_type, "limit");
+  assert.equal(sell.expires_at, iso(T0 + STREAM_IDEA_TTL_MS));
+  assert.deepEqual(sell.targets, [{ label: "First target", price: 193.123 }, { label: "Runner", price: 192.987 }]);
+});
+
+test("draft validation rejects malformed, oversized, stale, future or expired call details", () => {
+  for (const patch of [
+    { side: "hold" }, { symbol: "<EUR/USD>" }, { symbol: "A".repeat(25) }, { entry: "1.123456" },
+    { entry: Infinity }, { entry: 1e15 }, { stop: 0 }, { stop: 1.13 }, { targets: [] },
+    { targets: [{ label: "TP1", price: 1.11 }] }, { targets: [{ label: "TP1", price: 1e15 }] },
+    { orderType: "stop" }, { entryCondition: {} }, { headline: ["Not text"] },
+    { generatedAt: 1 }, { generatedAt: "unknown" }, { generatedAt: iso(T0 - STREAM_SOURCE_MAX_AGE_MS - 1) },
+    { generatedAt: iso(T0 + 30_001) }, { expiresAt: "unknown" }, { expiresAt: iso(T0) },
+  ]) assert.throws(() => snapshotStreamDraft("manual", sourceId, { ...draft(), ...patch }, T0), StreamIdeaSourceError, JSON.stringify(patch));
+  for (const value of [null, [], "call"]) assert.throws(() => snapshotStreamDraft("manual", sourceId, value, T0), StreamIdeaSourceError);
+  assert.throws(() => snapshotStreamDraft("manual", "not-a-uuid", draft(), T0), StreamIdeaSourceError);
+  assert.throws(() => snapshotStreamDraft("strata", "contains/a/slash", draft(), T0), StreamIdeaSourceError);
+  const clean = snapshotStreamDraft("manual", sourceId, draft({ headline: "  Personal\ncall\u0000  ", entryCondition: "  Retest\tfirst  " }), T0);
+  assert.equal(clean.headline, "Personal call");
+  assert.equal(clean.entry_condition, "Retest first");
+});
+
+test("personal calls require admin authorization and cannot smuggle execution flags or private fields", async () => {
+  reset();
+  const body = { source: "manual", sourceId, draft: { ...draft(), execution_allowed: true, executionAllowed: true,
+    entryMode: "market", user_id: "secret-account", private_note: "keep private" }, execution_allowed: true };
+  assert.equal((await post(body, null)).status, 403);
+  assert.equal((await post(body, regular)).status, 403);
+  assert.equal(T("stream_trade_ideas").length, 0);
+  const response = await post(body);
+  assert.equal(response.status, 200, response.text);
+  assert.equal(response.json.sent, true);
+  assert.equal(response.json.idea.source, "manual");
+  assert.equal(response.json.idea.executionAllowed, false);
+  assert.equal(response.json.idea.entryCondition, draft().entryCondition);
+  assert.equal("private_note" in response.json.idea, false);
+  assert.equal("user_id" in T("stream_trade_ideas")[0], false);
+  assert.equal("private_note" in T("stream_trade_ideas")[0], false);
+});
+
+test("new call publication rejects invalid levels, unknown identities and oversized bodies without writing", async () => {
+  reset();
+  for (const body of [
+    { source: "manual", sourceId, draft: draft({ stop: 2 }) },
+    { source: "manual", sourceId: "not-uuid", draft: draft() },
+    { source: "unknown", sourceId, draft: draft() },
+    { source: "toString", sourceId, draft: draft() },
+    { source: "strata", sourceId },
+    { source: "strata", sourceId, draft: null },
+    { source: "manual", sourceId, draft: draft({ headline: "a".repeat(8200) }) },
+  ]) assert.equal((await post(body)).status, 400, JSON.stringify(body).slice(0, 200));
+  assert.equal(T("stream_trade_ideas").length, 0);
+});
+
+test("transient full-level tool results can be shared as references without a persisted engine row", async () => {
+  reset();
+  for (const source of Object.keys(STREAM_IDEA_LABELS).filter(source => source !== "manual")) {
+    const response = await post({ source, sourceId: `result:${source}:1`, draft: draft() });
+    assert.equal(response.status, 200, `${source}: ${response.text}`);
+    assert.equal(response.json.idea.source, source);
+    assert.equal(response.json.idea.executionAllowed, false);
+    assert.equal(response.json.idea.stop, draft().stop);
+  }
+  assert.equal(T("stream_trade_ideas").length, Object.keys(STREAM_IDEA_LABELS).length - 1);
+});
+
+test("draft retries return the original publication and cannot alter prices or refresh timestamps", async () => {
+  reset();
+  const body = { source: "manual", sourceId, draft: draft() };
+  const first = await post(body);
+  assert.equal(first.status, 200, first.text);
+  try {
+    setNow(T0 + 1000);
+    const retry = await post(body);
+    assert.equal(retry.status, 200, retry.text);
+    assert.equal(retry.json.alreadySent, true);
+    assert.deepEqual(retry.json.idea, first.json.idea);
+    assert.equal(T("stream_trade_ideas").length, 1);
+    assert.equal((await post({ ...body, draft: { ...body.draft, entry: 1.124 } })).status, 409);
+    assert.equal((await post({ ...body, draft: { ...body.draft, generatedAt: iso(T0 + 1000) } })).status, 409);
+    assert.equal(T("stream_trade_ideas")[0].published_at, iso());
+    assert.equal(T("stream_trade_ideas")[0].expires_at, first.json.idea.expiresAt);
+  } finally { setNow(T0); }
+  T("stream_trade_ideas")[0].revoked_at = iso();
+  assert.equal((await post(body)).status, 409, "a withdrawn call cannot be revived by resending the same identity");
+  assert.equal(T("stream_trade_ideas").length, 1);
+});
+
+test("a draft cannot be sent while offline or revive an expired publication", async () => {
+  reset();
+  const body = { source: "manual", sourceId, draft: draft() };
+  relay = { live: false };
+  assert.equal((await post(body)).status, 409);
+  assert.equal(T("stream_trade_ideas").length, 0);
+  relay = { live: true, playbackUrl: `https://relay.example/live/${session}/index.m3u8` };
+  assert.equal((await post(body)).status, 200);
+  try {
+    setNow(T0 + STREAM_IDEA_TTL_MS + 1);
+    assert.equal((await post(body)).status, 409);
+    assert.equal(T("stream_trade_ideas").length, 1);
+  } finally { setNow(T0); }
+});
+
+test("draft retries recognize equivalent PostgREST timestamps and JSONB target object ordering", async () => {
+  reset();
+  const body = { source: "manual", sourceId, draft: draft() };
+  const first = await post(body);
+  assert.equal(first.status, 200, first.text);
+  const stored = T("stream_trade_ideas")[0];
+  stored.generated_at = iso().replace(".000Z", ".000000+00:00");
+  stored.targets = stored.targets.map((target: { label: string; price: number }) => ({ price: target.price, label: target.label }));
+  const retry = await post(body);
+  assert.equal(retry.status, 200, retry.text);
+  assert.equal(retry.json.alreadySent, true);
+  assert.equal(retry.json.idea.id, first.json.idea.id);
+  assert.equal(Date.parse(retry.json.idea.generatedAt), T0);
+  assert.equal(T("stream_trade_ideas").length, 1);
+});
+
+test("saved GenX FX shares the administrator's immutable FX prices and rejects another owner's signal", async () => {
+  reset();
+  const fx = { ...genx(), symbol: "GBP/JPY", entry: 193.456, stop_loss: 193.789, tp1: 193.123, tp2: 192.987, tp3: null };
+  T("genfx_signals").push({ ...fx, id: sourceId, user_id: idOf(peer) });
+  assert.equal((await post({ source: "genfx", sourceId })).status, 404);
+  T("genfx_signals")[0].user_id = idOf(admin);
+  const response = await post({ source: "genfx", sourceId, entry: 100, stop: 99 });
+  assert.equal(response.status, 200, response.text);
+  assert.equal(response.json.idea.symbol, "GBP/JPY");
+  assert.equal(response.json.idea.entry, fx.entry);
+  assert.equal(response.json.idea.stop, fx.stop_loss);
+  assert.equal(response.json.idea.executionAllowed, true);
+  assert.equal(response.json.idea.source, "genfx");
+});
+
+test("Atlas preserves a persisted non-gold instrument when supplied", () => {
+  const row = atlas();
+  const snapshot = snapshotStreamSource("atlas", sourceId, { ...row, idea: { ...row.idea, symbol: "EUR/USD" } }, T0);
+  assert.equal(snapshot.symbol, "EUR/USD");
+  const instrument = snapshotStreamSource("atlas", sourceId, { ...row, idea: { ...row.idea, instrument: "GBP/JPY" } }, T0);
+  assert.equal(instrument.symbol, "GBP/JPY");
 });

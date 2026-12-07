@@ -181,7 +181,7 @@ export function StreamLiveIdeas({ playbackUrl, live, host }: { playbackUrl?: str
         <div className="stream-idea-copy-row"><span>Tap any price to copy</span><CopyIdea idea={idea} /></div>
         {idea.entryCondition && <p className="stream-idea-condition">{idea.entryCondition}</p>}
         {!available && <p className="stream-idea-status" role="status">{status}. These are the saved reference levels; execution is unavailable.</p>}
-        {available && !idea.executionAllowed && <p className="stream-idea-status">This setup still needs confirmation. You can copy the levels; live execution is not available for this idea.</p>}
+        {available && !idea.executionAllowed && <p className="stream-idea-status">{idea.source === "manual" ? "Personal call from your host." : "Shared reference call."} Copy the prices and review the entry conditions. Direct execution is unavailable for this card.</p>}
         <StreamIdeaTicket key={idea.id} idea={idea} available={available && idea.executionAllowed} onExecutionState={executionChanged} />
         {executionState === "pending" && <p className="stream-idea-ticket-note" role="status">Keep this ticket open while your order is confirmed.</p>}
         {executionState === "result" && latestId && latestId !== idea.id && <p className="stream-idea-ticket-note">A new idea is waiting. Dismiss this result to view the latest card.</p>}
@@ -205,7 +205,7 @@ function CopyLevel({ symbol, label, value, tone }: { symbol: string; label: stri
     catch { setFailed(true); }
   };
   return <button type="button" className={`stream-idea-level stream-idea-level--${tone}`} onClick={() => void copy()} aria-label={`Copy ${label}: ${value}`}>
-    <span>{label}</span><strong>{priceFor(symbol, value)}</strong>{copied ? <Check size={15} /> : <Copy size={14} />}
+    <span>{label}</span><strong>{String(value)}</strong>{copied ? <Check size={15} /> : <Copy size={14} />}
     {(copied || failed) && <small role="status">{copied ? "Copied" : "Select the price to copy"}</small>}
   </button>;
 }
