@@ -40,3 +40,18 @@
 }
 
 #modeName { font-variant-numeric: tabular-nums }
+
+.market-lookup{display:flex;align-items:center;flex-wrap:wrap;gap:4px 15px;margin:0 0 12px}
+.market-lookup:has(#marketFinder[hidden]):has(#backToRanking[hidden]){display:none}
+#marketFinder{position:relative;flex:1;max-width:420px;min-width:0}
+#marketFinder .search{margin:0;min-height:42px;border-color:#484059}
+#marketMatches{position:absolute;inset:calc(100% + 3px) 0 auto;z-index:8;max-height:220px;overflow:auto;overscroll-behavior:contain;padding:4px;background:#181c28;border:1px solid #494259;border-radius:6px;box-shadow:0 6px 18px #0008}
+#marketMatches>button{display:flex;gap:8px;align-items:center;width:100%;min-height:38px;padding:2px 9px;text-align:left;background:transparent;border:0;color:var(--ink);cursor:pointer}
+#marketMatches>button:focus-visible,#marketMatches>button:hover{background:#302b40}
+#marketMatches p{margin:.65rem;font-size:.8rem;color:var(--muted)}
+#backToRanking{color:#d4c5f0;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:780px){
+ #marketFinder{flex:1 0 100%;max-width:none}
+ #marketFinder .search,#marketMatches>button{min-height:44px}
+ #marketFinder input{font-size:16px}
+}

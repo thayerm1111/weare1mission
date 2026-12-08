@@ -28,6 +28,8 @@ export type CashtrapScan = {
   scannedCount: number; freshCount: number; qualifiedCount: number; broker: BrokerSnapshot; records: MarketRecord[];
 };
 export function resolveBrokerCatalog(linked?: unknown, now?: number): BrokerCatalog;
+export function normalizeMarketPair(value: unknown): string | null;
+export function readMarketPair(pair: string): Promise<CashtrapScan | null>;
 export function scanMarket(options?: {broker?: unknown}): Promise<CashtrapScan>;
 /** Pass the stored, authenticated purchase receipt's original scan, never client-supplied symbols. */
 export function refreshMarketWatch(initial: unknown): Promise<CashtrapScan>;

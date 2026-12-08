@@ -5,7 +5,7 @@
 <title>Cashtrap</title>
 <meta name="description" content="A Market Direct five-minute forex scanner with ranked directional setups, interactive candles and six technical confirmations.">
 <link rel="icon" href="./cashtrap-favicon.png?v=moneybag" type="image/png"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./flags.css"><link rel="stylesheet" href="./watch.css">
-<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css?v=pass1">
+<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css?v=pass2">
 </head>
 <body>
 <header class="top"><div class="topinner">
@@ -15,6 +15,10 @@
 <main>
 <div class="heading"><div><div class="breadcrumb"><span class="smallmark"></span> Market Direct · Five-minute FX</div><h1 class="cashtrap-wordmark"><img src="./cashtrap-mark.png?v=moneybag" alt="" width="54" height="54"><span>Cashtrap</span></h1></div><div class="head-actions"><span id="modeBadge" class="modebadge pending"><span></span><b id="modeName">Checking access…</b></span><button type="button" id="unlockBtn" class="primary" hidden><i data-i="clock"></i><span>Unlock · 10 credits</span></button><button type="button" id="scanBtn" class="primary" hidden><i data-i="scan"></i><span>Scan pairs</span></button><button type="button" id="checkPass" class="secondary" hidden>Check access</button></div></div>
 <div class="scan-feedback" id="scanFeedback" aria-live="polite" hidden><span id="feedbackText"></span><a id="billingAction" target="_top" hidden></a></div>
+<div class="market-lookup">
+<div id="marketFinder" hidden><label class="search" for="marketSearch"><i data-i="search"></i><input id="marketSearch" type="search" placeholder="Open any Market Direct pair · e.g. USDJPY" aria-label="Search all Market Direct forex pairs" aria-controls="marketMatches" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><kbd>/</kbd></label><div id="marketMatches" aria-label="Matching Market Direct pairs" hidden></div></div>
+<button type="button" id="backToRanking" class="plain" hidden>Back to ranked watch</button>
+</div>
 <section class="strip" aria-label="Selected pair outlook">
 <div class="signalmetric"><div class="direction-logo" id="directionIcon"></div><div><div class="eyebrow" id="trapTitle">Entry trap · 5m</div><div class="signalline"><strong id="direction">—</strong><span id="signalPair"></span></div><small id="signalWindow">Waiting for candle data</small></div></div>
 <div class="metric"><div class="eyebrow"><i data-i="target"></i><span id="zoneTitle">Reaction zone</span></div><div id="reaction" class="num">—</div><small id="entryLabel">Waiting for candles</small></div>
@@ -36,7 +40,7 @@
 <aside class="panel rankings"><div class="paneltitle"><div><span class="sectionicon"><i data-i="list"></i></span><h2>Setup ranking</h2></div><span id="universeCount">—</span></div>
 <div class="rankdate" id="rankdate">Each scan covers the current five-minute candle.</div>
 <div class="brokerbar"><span id="brokerStatus">Market Direct payouts</span><button class="plain" data-open="payouts" title="View payout source and connect updates">Payout link</button></div>
-<div class="rankcontrols"><label class="search"><i data-i="search"></i><input id="pairSearch" type="search" placeholder="Find a pair" aria-label="Find a currency pair" autocomplete="off"><kbd>/</kbd></label>
+<div class="rankcontrols"><label class="search"><i data-i="search"></i><input id="pairSearch" type="search" placeholder="Filter watched pairs" aria-label="Filter watched pairs" autocomplete="off"><kbd>/</kbd></label>
 <div class="tabs" role="group" aria-label="Filter pairs"><button data-filter="ALL" class="on" aria-pressed="true">All pairs</button><button data-filter="UP" aria-pressed="false"><span class="minidot up"></span>Up</button><button data-filter="DOWN" aria-pressed="false"><span class="minidot down"></span>Down</button><button data-filter="SAVED" aria-pressed="false" title="Saved pairs" aria-label="Saved pairs"><i data-i="star"></i></button></div></div>
 <div class="tablehead"><span>Pair / Flow</span><span>Signal</span><span>Payout</span><span>Score</span></div><div class="rankrows" role="list" id="rankRows"></div>
 <div class="rankfoot"><i data-i="sort"></i><span>Ranked by qualified signal, then agreement</span></div></aside>
@@ -45,5 +49,5 @@
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </main>
 <dialog id="modal"><div id="modalContent"></div></dialog>
-<script type="module" src="./app.js?v=pass1"></script>
+<script type="module" src="./app.js?v=pass2"></script>
 </body></html>

@@ -4,7 +4,7 @@ import { capturedBrokerList } from './strategy/broker-snapshot.js';
 
 const STEP = 300;
 const WATCH_WINDOWS = 3;
-const BASKET_SIZE = 5;
+const BASKET_SIZE = 10;
 const HISTORY = 288;
 const CONCURRENCY = 8;
 const SCAN_TIMEOUT_MS = 16_000;
@@ -150,6 +150,24 @@ function response(records, scannedCount, window, purchaseWindow, broker, asOf) {
   return {source:'biquote',window,purchaseWindow,asOf,expiresAt:window+STEP,watchExpiresAt:purchaseWindow+WATCH_WINDOWS*STEP,
     scannedCount,freshCount:records.filter(r=>r.status==='fresh').length,qualifiedCount:records.filter(directional).length,
     broker:{source:broker.source,observedAt:broker.observedAt},records};
+}
+
+export function normalizeMarketPair(value) {
+  if (typeof value !== 'string' || value.length > 16) return null;
+  const match = /^([a-z]{3})[ /-]?([a-z]{3})$/i.exec(value.trim());
+  if (!match) return null;
+  const pair = (match[1] + '/' + match[2]).toUpperCase();
+  return FIXED.has(pair) ? pair : null;
+}
+
+export async function readMarketPair(pair) {
+  const instrument = capturedBrokerList.pairs.find(row => row.pair === pair);
+  if (!instrument) throw new RangeError('Unknown regular broker market.');
+  const window = windowOf(utc());
+  const [record] = await collect([instrument], window);
+  const asOf = utc();
+  if (windowOf(asOf) !== window || record.status !== 'fresh') return null;
+  return response([record], 1, window, window, { source: 'captured', observedAt: capturedBrokerList.observedAt }, asOf);
 }
 
 export async function scanMarket({broker} = {}) {
