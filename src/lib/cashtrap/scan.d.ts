@@ -29,6 +29,8 @@ export type CashtrapScan = {
 };
 export function resolveBrokerCatalog(linked?: unknown, now?: number): BrokerCatalog;
 export function normalizeMarketPair(value: unknown): string | null;
+export function fxOpen(seconds: number): boolean;
+export function getCachedMarketCandle(pair: string, window: number): Promise<MarketCandle | null>;
 export function readMarketPair(pair: string): Promise<CashtrapScan | null>;
 export function scanMarket(options?: {broker?: unknown}): Promise<CashtrapScan>;
 /** Pass the stored, authenticated purchase receipt's original scan, never client-supplied symbols. */

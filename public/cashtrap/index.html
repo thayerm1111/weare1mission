@@ -5,7 +5,7 @@
 <title>Cashtrap</title>
 <meta name="description" content="A Market Direct five-minute forex scanner with ranked directional setups, interactive candles and six technical confirmations.">
 <link rel="icon" href="./cashtrap-favicon.png?v=moneybag" type="image/png"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./flags.css"><link rel="stylesheet" href="./watch.css">
-<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css?v=pass2">
+<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css?v=strength1">
 </head>
 <body>
 <header class="top"><div class="topinner">
@@ -31,23 +31,32 @@
 <section class="panel chartpanel" id="chartPanel" aria-label="Interactive candle chart">
 <div class="charthead"><div class="instrument"><span id="chartFlag"></span><div><div class="instrument-title"><h2 id="instrument">—</h2><button id="browsePair" class="pairdrop" title="Browse currency pairs" aria-label="Browse currency pairs"><i data-i="chevron"></i></button><span class="timeframe">5m</span></div><div id="fullname" class="sub">Foreign exchange</div><div class="brokerquote"><span class="brokerpct" id="selectedPayout">—</span><span class="quotetime" id="payoutTime">Market Direct payout</span></div></div></div><div class="chartactions"><div id="priceBlock"><b id="quote">—</b><div class="candleclock" id="candleClock"></div><div class="livequote-state" id="quoteState"></div><div id="quoteChange" class="sub"></div></div><button class="icon-btn full-btn" id="fullscreen" aria-label="Expand chart" title="Expand chart"><i data-i="expand"></i></button></div></div>
 <div class="chart-meta"><div class="overlays" aria-label="Chart overlays"><button class="legend active" data-overlay="bb" aria-pressed="true"><span></span>BB 20</button><button class="legend active" data-overlay="ema" aria-pressed="true"><span></span>EMA 200</button><button class="legend active" data-overlay="zone" aria-pressed="true"><span></span>Zones</button></div><div id="ohlc" aria-label="Candle prices"></div></div>
-<div id="chartHost"><div class="chartempty" id="chartEmpty">Scan pairs to load your five-minute chart.</div></div>
+<div id="chartHost"><div class="chartempty" id="chartEmpty">Search a pair or scan to open its chart.</div></div>
 <div class="chartfoot"><span class="chartdate"><i data-i="clock"></i><span id="chartDate">—</span></span><div class="charttools" id="chartZoom" role="group" aria-label="Chart zoom"><button id="zoomOut" disabled aria-label="Zoom out" title="Zoom out"><i data-i="minus"></i></button><button id="zoomIn" disabled aria-label="Zoom in" title="Zoom in"><i data-i="plus"></i></button><span></span><button id="resetChart" aria-label="Reset chart view" title="Reset view"><i data-i="focus"></i></button></div><span class="utc">UTC</span></div>
 </section>
 <section id="watchPlans" class="panel watchplans" aria-label="Conditional entry levels" hidden><div class="watchhead"><strong>Where to watch</strong><small>Confirm on a five-minute close</small></div><div class="watchcards" id="watchCards"></div></section>
 <section class="panel confirmations"><div class="paneltitle"><div><span class="sectionicon"><i data-i="checks"></i></span><h2>Confirmation breakdown</h2></div><button class="plain help-link" data-open="guide">How it works <i data-i="info"></i></button></div><div class="confirmgrid" id="confirmList"></div></section>
 </div>
+<div class="market-side">
+<section class="panel strength-card" id="strengthCard" aria-label="Five-minute currency strength" hidden>
+  <div class="strength-heading"><div class="strength-title"><i data-i="bars"></i><h2>Currency strength</h2></div><span class="timeframe">5m</span></div>
+  <div class="strength-meters">
+    <div class="currency-meter"><div><span id="baseCode">—</span><strong id="baseStrength">—</strong></div><meter id="baseMeter" min="0" max="100" aria-label="Base currency strength" hidden></meter><small id="baseCoverage" class="strength-coverage" hidden></small></div>
+    <div class="currency-meter quote-meter"><div><span id="quoteCode">—</span><strong id="quoteStrength">—</strong></div><meter id="quoteMeter" min="0" max="100" aria-label="Quote currency strength" hidden></meter><small id="quoteCoverage" class="strength-coverage" hidden></small></div>
+  </div>
+  <div class="strength-detail"><strong id="strengthSummary"></strong><small id="strengthTime"></small></div>
+</section>
 <aside class="panel rankings"><div class="paneltitle"><div><span class="sectionicon"><i data-i="list"></i></span><h2>Setup ranking</h2></div><span id="universeCount">—</span></div>
 <div class="rankdate" id="rankdate">Each scan covers the current five-minute candle.</div>
 <div class="brokerbar"><span id="brokerStatus">Market Direct payouts</span><button class="plain" data-open="payouts" title="View payout source and connect updates">Payout link</button></div>
-<div class="rankcontrols"><label class="search"><i data-i="search"></i><input id="pairSearch" type="search" placeholder="Filter watched pairs" aria-label="Filter watched pairs" autocomplete="off"><kbd>/</kbd></label>
+<div class="rankcontrols"><label class="search"><i data-i="search"></i><input id="pairSearch" type="search" placeholder="Filter watched pairs" aria-label="Filter watched pairs or press Enter to open a ticker" title="Filter your watch or enter a full ticker to open its chart" autocomplete="off" enterkeyhint="go"></label>
 <div class="tabs" role="group" aria-label="Filter pairs"><button data-filter="ALL" class="on" aria-pressed="true">All pairs</button><button data-filter="UP" aria-pressed="false"><span class="minidot up"></span>Up</button><button data-filter="DOWN" aria-pressed="false"><span class="minidot down"></span>Down</button><button data-filter="SAVED" aria-pressed="false" title="Saved pairs" aria-label="Saved pairs"><i data-i="star"></i></button></div></div>
 <div class="tablehead"><span>Pair / Flow</span><span>Signal</span><span>Payout</span><span>Score</span></div><div class="rankrows" role="list" id="rankRows"></div>
-<div class="rankfoot"><i data-i="sort"></i><span>Ranked by qualified signal, then agreement</span></div></aside>
+<div class="rankfoot"><i data-i="sort"></i><span>Ranked by qualified signal, then agreement</span></div></aside></div>
 </div>
 <footer><span><span class="footmark"></span> Cashtrap <span class="footsep">/</span> One Mission</span><span id="footSource"></span></footer>
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </main>
 <dialog id="modal"><div id="modalContent"></div></dialog>
-<script type="module" src="./app.js?v=pass2"></script>
+<script type="module" src="./app.js?v=strength1"></script>
 </body></html>

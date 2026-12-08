@@ -1,5 +1,6 @@
 import {createChart} from './chart.js';
 import {createWatchLive} from './watch-live.js';
+import {createStrengthMeter} from './strength-view.js';
 import {trapIcon} from './trap.js';
 import {formatPrice,formatMove,rowWatches,watchNarrative,paintWatchPlans,moveWatchPrices} from './watch-view.js';
 import {createBrokerBook} from './broker.js';
@@ -34,6 +35,7 @@ let tape=null,tapeKey='',tapeUpdate=null,tapeState={status:'connecting'},tickFra
 let rankKey='',visibleKey='',revision=0,previousFresh='',toastTimer;
 const overlay={bb:true,ema:true,zone:true};
 const saved=readSaved();
+const strength=createStrengthMeter({now:seconds,formatTime:fmtClock,onChange(){rankKey='';paintRanking();}});
 let lookup=null, lookupTimer, lastRanked='', matchesOpen=false;
 const regularPairs=capturedBrokerList.pairs.map(row=>row.pair);
 function lookupPairs(){return broker.linked()?regularPairs.filter(pair=>broker.has(pair)):regularPairs;}
@@ -219,7 +221,7 @@ function paintRanking(){
     const marked=valid&&dir!=='WAIT';
     const badgeHtml='<span title="'+clean(tip)+'" class="rankbadge '+(marked?'trap-badge ':'')+stock+'">'+(marked?trapIcon(dir):'')+badge+'</span>';
     const setupNote=reversal?'<span class="rowwatch reversal-note"><b>Momentum reversal</b></span>':rowWatches(watches,p);
-    return '<div role="listitem" class="rankrow '+(p===selected?'selected':'')+'"><button type="button" data-act="pair" data-pair="'+p+'" class="pairpick" aria-pressed="'+(p===selected)+'" aria-label="'+p+', '+clean(badge)+(rowNote?', '+clean(rowNote):'')+', '+(payout(p)==null?'payout unavailable, ':payout(p)+' percent broker payout, ')+(valid?r.result.score+' of 6':'no current score')+'"><span class="pairidentity">'+flags(p)+'<span class="pairlabel"><strong>'+p+'</strong><small>'+clean(flow||(r?'No recent data':'In queue'))+'</small></span></span><span class="ranksignal">'+badgeHtml+'</span><span class="rankpayout" title="Market Direct listed payout">'+(payout(p)==null?'—':payout(p)+'%')+'</span><span class="rankscore">'+(valid?r.result.score+'<em>/6</em>':'—')+'</span>'+setupNote+'</button><button type="button" class="savepair '+(saved.has(p)?'starred':'')+'" data-act="save" data-pair="'+p+'" title="'+(saved.has(p)?'Unsave':'Save')+' '+p+'" aria-pressed="'+saved.has(p)+'" aria-label="'+(saved.has(p)?'Unsave':'Save')+' '+p+'">'+icon('star')+'</button></div>';
+    return '<div role="listitem" class="rankrow '+(p===selected?'selected':'')+'"><button type="button" data-act="pair" data-pair="'+p+'" class="pairpick" aria-pressed="'+(p===selected)+'" aria-label="'+p+', '+clean(badge)+(rowNote?', '+clean(rowNote):'')+', '+(payout(p)==null?'payout unavailable, ':payout(p)+' percent broker payout, ')+(valid?r.result.score+' of 6':'no current score')+'"><span class="pairidentity">'+flags(p)+'<span class="pairlabel"><strong>'+p+'</strong><small>'+clean(flow||(r?'No recent data':'In queue'))+'</small></span></span><span class="ranksignal">'+badgeHtml+'</span><span class="rankpayout" title="Market Direct listed payout">'+(payout(p)==null?'—':payout(p)+'%')+'</span><span class="rankscore">'+(valid?r.result.score+'<em>/6</em>':'—')+'</span>'+setupNote+strength.rowNote(p)+'</button><button type="button" class="savepair '+(saved.has(p)?'starred':'')+'" data-act="save" data-pair="'+p+'" title="'+(saved.has(p)?'Unsave':'Save')+' '+p+'" aria-pressed="'+saved.has(p)+'" aria-label="'+(saved.has(p)?'Unsave':'Save')+' '+p+'">'+icon('star')+'</button></div>';
   }).join('')||'<div class="listempty">'+(query?'No matching currency pairs.':filter==='SAVED'?'Star a pair to save it here.':filter==='UP'||filter==='DOWN'?'No qualified '+filter+' setups on this candle.':'Your ranked watchlist appears after a scan.')+'</div>';
   if(focused&&focused.pair){const node=Array.from(rows.querySelectorAll('[data-act]')).find(n=>n.dataset.act===focused.act&&n.dataset.pair===focused.pair);node?.focus({preventScroll:true});}
 }
@@ -229,6 +231,7 @@ function paintStatus(){
   const now=seconds(), active=basket&&now<basket.watchExpiresAt, current=active&&now<basket.scan.expiresAt;
   const r=chartRecord(),live=records.size?pairs().filter(p=>fresh(records.get(p))).length:0;
   const unlocked=passActive();
+  strength.sync(selected,unlocked?pass.expiresAt:0);
   $('unlockBtn').hidden=!pass||unlocked;
   $('unlockBtn').disabled=unlocking||scanning;
   $('unlockBtn').querySelector('span').textContent=unlocking?'Unlocking…':pendingUnlock?'Retry unlock · 10 credits':'Unlock · 10 credits';
@@ -272,8 +275,8 @@ function matchingPairs(){
   const term=$('marketSearch').value.trim().replace(/[/\s]/g,'').toUpperCase();
   return lookupPairs().filter(pair=>pair.replace('/','').includes(term));
 }
-function exactPair(){
-  const term=$('marketSearch').value.trim().toUpperCase();
+function exactPair(value=$('marketSearch').value){
+  const term=value.trim().toUpperCase();
   return lookupPairs().find(pair=>pair===term||pair.replace('/','')===term);
 }
 function paintMatches(){
@@ -568,6 +571,7 @@ function showModal(kind){
       <div class="guidelist">${ruleList}</div>
       <div class="guideintro"><b>Entry and expiry</b><p>The entry reference is the tested band or range edge. The zone extends 0.15 × ATR(14) on either side. A call expires at the end of its five-minute window. Your broker’s quote can differ from the chart feed.</p></div>
       <div class="guideintro"><b>Scanner pass</b><p>Unlock Cashtrap for 10 credits to scan as often as you want for 30 minutes. Search any regular Market Direct pair by ticker to open its candles and entry levels. The timer starts when you unlock and continues if you leave. Each scan selects up to ten pairs. They update at each five-minute close for up to three candles or until your pass ends. Choose Unlock again to start another pass.</p></div>
+      <div class="guideintro"><b>Currency strength</b><p>The 0–100 meters use price changes across Market Direct pairs on the last five-minute close. A reading of 50 is neutral. The comparison gives context alongside your six confirmations.</p></div>
       <div class="guideintro"><b>Chart navigation</b><p>Use +, the scroll wheel, or pinch to zoom down to three candles. Drag to pan through earlier candles at the same size. At tight zoom, the price scale follows the visible highs and lows. Drag up on the right-hand price scale to make movements taller, or drag down to compress them. Double-click to reset.</p></div>
       </div><div class="modalfoot"><button class="secondary closemodal">Done</button></div>`;
 
@@ -584,6 +588,12 @@ $('rankRows').onclick=e=>{
   else{selectPair(p);if(matchMedia('(max-width: 780px)').matches)$('chartPanel').scrollIntoView({behavior:'smooth',block:'start'});}
 };
 $('pairSearch').oninput=e=>{query=e.target.value.toUpperCase().replace(/[^A-Z]/g,'');paintRanking();};
+$('pairSearch').onkeydown=e=>{
+  if(e.key!=='Enter'||!passActive())return;
+  const pair=exactPair(e.target.value);if(!pair)return;
+  e.preventDefault();e.target.value='';query='';paintRanking();openLookup(pair);
+  e.target.blur();$('chartPanel').scrollIntoView({behavior:'smooth',block:'start'});
+};
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;syncFilters();paintRanking();};
 $('scanBtn').onclick=postScan;
 $('unlockBtn').onclick=unlockPass;

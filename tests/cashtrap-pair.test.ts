@@ -8,7 +8,9 @@ import type { CashtrapScan } from "../src/lib/cashtrap/scan";
 function harness() {
   let now = Date.UTC(2026, 11, 8, 5, 2, 0);
   let authenticated = true, passExpiresAt = now / 1000 + 1800, stale = false, delayMs = 0;
-  const calls: string[] = [];
+  const calls: string[] = [], limits: number[] = [];
+  let strengthMoves: Record<string,number> | null = null;
+  let missing: string[] = [], throttled = false;
   class Clock extends Date {
     constructor(value?: number | string) { super(value ?? now); }
     static now() { return now; }
@@ -18,14 +20,21 @@ function harness() {
     assert.equal(url.origin, "https://biquote.io");
     const compact = url.pathname.split("/")[2];
     calls.push(compact);
+    const limit = Number(url.searchParams.get("limit"));
+    limits.push(limit);
+    if (limit === 3 && throttled) return new Response(null,{status:429,headers:{"Retry-After":"60"}});
+    if (missing.some(part => compact.includes(part))) return new Response(null,{status:503});
     const bucket = Math.floor(now / 300000) * 300;
     const bars = Array.from({length:288}, (_,i) => {
-      const open=160+Math.sin(i/6)*.22, close=open+Math.cos(i/4)*.035;
+      const open=160+Math.sin(i/6)*.22;
+      const close=strengthMoves && i===287
+        ? open*Math.exp(((strengthMoves[compact.slice(0,3)]??0)-(strengthMoves[compact.slice(3)]??0))/1000)
+        : open+Math.cos(i/4)*.035;
       return { open,close,high: Math.max(open,close)+.03,low: Math.min(open,close)-.03,
         isOpen:false,openTime:new Date((bucket-(288-i+(stale?1:0))*300)*1000).toISOString() };
     });
     now += delayMs;
-    return Response.json({symbol:compact,interval:"5m",bars});
+    return Response.json({symbol:compact,interval:"5m",bars:bars.slice(-limit)});
   }
   function load<T>(relative: string, deps: Record<string,unknown>): T {
     const src = readFileSync(new URL(relative,import.meta.url),"utf8");
@@ -51,8 +60,16 @@ function harness() {
   const { GET } = load<{GET:(r: Request)=>Promise<Response>}>("../src/app/api/cashtrap/pair/route.ts",{
     "@/app/api/stream/http":{respond},"@/lib/cashtrap/purchase":purchase,"@/lib/cashtrap/scan":market,
   });
+  const strength = load<typeof import("../src/lib/cashtrap/strength")>("../src/lib/cashtrap/strength.js",{
+    "server-only":{},"./strategy/broker-snapshot.js":broker,"./scan.js":market,
+  });
+  const { GET: strengthGet } = load<{GET:(r:Request)=>Promise<Response>}>("../src/app/api/cashtrap/strength/route.ts",{
+    "@/app/api/stream/http":{respond},"@/lib/cashtrap/purchase":purchase,"@/lib/cashtrap/strength":strength,
+  });
   return {
-    get:(q="symbol=USDJPY")=>GET(new Request("https://weare1mission.com/api/cashtrap/pair?"+q)),
+    strength:(q="")=>strengthGet(new Request("https://weare1mission.com/api/cashtrap/strength"+q)),
+    moves:(values:Record<string,number>)=>{strengthMoves=values;}, drop:(parts:string[])=>{missing=parts;}, throttle:()=>{throttled=true;},
+    limits, get:(q="symbol=USDJPY")=>GET(new Request("https://weare1mission.com/api/cashtrap/pair?"+q)),
     market, calls, advance:(s:number)=>{now+=s*1000;}, expiring:()=>{passExpiresAt=now/1000+1;delayMs=2000;},
     close:()=>{now=Date.UTC(2026,11,12,12);passExpiresAt=now/1000+1800;}, stale:()=>{stale=true;},
     signedOut:()=>{authenticated=false;},
@@ -101,4 +118,45 @@ test("a full scan ranks ten of the verified pool, a pair lookup preserves its or
   assert.equal(h.calls.length,35);
   const old=await h.market.refreshMarketWatch({...scan,records:scan.records.slice(0,5)});
   assert.deepEqual(Array.from(old.records,r=>r.pair),original.slice(0,5));
+});
+
+test("currency strength inverts base/quote returns, includes thin crosses, reports ties, and shares light reads across members",async()=>{
+  const h=harness();h.moves({USD:1,JPY:-1});
+  const [res,other]=await Promise.all([h.strength(),h.strength()]);
+  assert.equal(res.status,200);assert.equal(other.status,200);assert.match(res.headers.get("cache-control")!,/no-store/);
+  const data:import("../src/lib/cashtrap/strength").CurrencyStrength=await res.json();
+  const rows=new Map(data.currencies.map(row=>[row.currency,row]));
+  assert.ok(rows.get("USD")!.score!>50);assert.ok(rows.get("JPY")!.score!<50);
+  assert.ok(rows.get("SEK")!.score!<50);assert.equal(rows.get("SEK")!.pairs,1);assert.equal(rows.get("SEK")!.availablePairs,1);
+  assert.equal(rows.get("CNH")!.score,rows.get("SEK")!.score);
+  assert.equal(data.freshCount,25);assert.equal(data.asOf-data.window,120);
+  assert.deepEqual(h.limits,Array(25).fill(3));await h.strength();assert.equal(h.calls.length,25);
+  const flat=harness();flat.moves({});
+  const equal=await (await flat.strength()).json();
+  assert.ok(equal.currencies.every((row:{score:number})=>row.score===50));
+});
+
+test("partial strength honestly reports missing currencies, withholds insufficient or stale cross-market readings, and enforces pass/expiry",async()=>{
+  const h=harness();h.moves({USD:1});h.drop(["JPY","SEK"]);
+  const partial=await (await h.strength()).json();
+  assert.ok(partial.freshCount>=13 && partial.freshCount<25);
+  assert.equal(partial.currencies.find((r:{currency:string})=>r.currency==="JPY").score,null);
+  h.drop([]);h.advance(11);await h.strength();assert.equal(h.calls.length,25+25-partial.freshCount);
+  const thin=harness();thin.drop(["EUR","USD","JPY","CHF"]);assert.equal((await thin.strength()).status,503);
+  const late=harness();late.stale();assert.equal((await late.strength()).status,503);
+  const end=harness();end.expiring();assert.equal((await end.strength()).status,403);
+  const closed=harness();closed.close();assert.equal((await closed.strength()).status,503);assert.equal(closed.calls.length,0);
+  const denied=harness();denied.signedOut();assert.equal((await denied.strength()).status,401);assert.equal(denied.calls.length,0);
+  const invalid=harness();assert.equal((await invalid.strength("?pairs=USDJPY")).status,400);assert.equal(invalid.calls.length,0);
+  const locked=harness();locked.advance(1801);assert.equal((await locked.strength()).status,403);assert.equal(locked.calls.length,0);
+});
+
+test("an existing scan supplies all meter candles, signal results stay identical and a meter-only rate limit never blocks a scan",async()=>{
+  const h=harness();
+  const before=await h.market.scanMarket();
+  const status=await h.strength();assert.equal(status.status,200);assert.equal(h.calls.length,25);
+  assert.deepEqual(h.limits,Array(25).fill(288));
+  const after=await h.market.scanMarket();assert.deepEqual(after.records,before.records);
+  const throttled=harness();throttled.throttle();assert.equal((await throttled.strength()).status,503);
+  const same=await throttled.market.scanMarket();assert.deepEqual(JSON.parse(JSON.stringify(same.records)),JSON.parse(JSON.stringify(before.records)));
 });

@@ -17,7 +17,7 @@ let providerRetryAt = 0;
 const utc = () => Math.floor(Date.now() / 1000);
 const windowOf = time => Math.floor(time / STEP) * STEP;
 
-function fxOpen(seconds) {
+export function fxOpen(seconds) {
   const parts = Object.fromEntries(NY_CLOCK.formatToParts(new Date(seconds * 1000)).map(p => [p.type, p.value]));
   return parts.weekday !== 'Sat' && !(parts.weekday === 'Fri' && +parts.hour >= 17) &&
     !(parts.weekday === 'Sun' && +parts.hour < 17);
@@ -115,6 +115,14 @@ function readCached(pair, window, deadline) {
   });
   marketCache.set(pair,entry);
   return entry.data;
+}
+
+// Reuse a chart request already in flight or resolved, without starting a full history fetch.
+export async function getCachedMarketCandle(pair, window) {
+  const cached = marketCache.get(pair);
+  if (cached?.window !== window || Date.now() >= cached.validUntil) return null;
+  const row = await cached.data;
+  return row.status === 'fresh' && row.barTime === window-STEP ? row.bars.at(-1) : null;
 }
 
 async function collect(pairs, window) {
