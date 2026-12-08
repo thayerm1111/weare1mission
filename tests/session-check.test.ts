@@ -61,6 +61,11 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     assert.equal(where(await go("/portal/tutorials?ref=share")), "-> /tutorials?ref=share");
     assert.equal(where(await go("/portal/one-mission?ref=share")), "-> /one-mission?ref=share");
     assert.equal(where(await go("/portal/coneqtx?ref=share")), "-> /coneqtx?ref=share");
+    const sharedCashtrap = await go("/portal/cashtrap?redirect=https://example.invalid");
+    assert.equal(sharedCashtrap.status, 200);
+    assert.equal(sharedCashtrap.headers.get("location"), null);
+    assert.equal(sharedCashtrap.headers.get("x-middleware-rewrite"), "https://weare1mission.com/login?redirect=%2Fportal%2Fcashtrap");
+    assert.match(sharedCashtrap.headers.get("cache-control") ?? "", /private, no-store/);
     assert.equal(where(await go("/tutorials")), "page");
     assert.equal(where(await go("/stream")), "page");
     assert.equal(where(await go("/one-mission?ref=share")), "page");
@@ -69,6 +74,7 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     // Signed in: through.
     assert.equal(where(await go("/portal/floor", sessionCookie())), "page");
     assert.deepEqual(asked, ["/auth/v1/user"]);
+    assert.equal(where(await go("/portal/cashtrap", sessionCookie())), "page");
     // The service says the session is no good: to the login page, as before.
     answer = () => json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
     assert.equal(where(await go("/portal/floor", sessionCookie())), "-> /login?redirect=%2Fportal%2Ffloor");
@@ -76,6 +82,7 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     assert.equal(where(await go("/portal/tutorials", sessionCookie())), "-> /tutorials");
     assert.equal(where(await go("/portal/one-mission?ref=share", sessionCookie())), "-> /one-mission?ref=share");
     assert.equal(where(await go("/portal/coneqtx?ref=share", sessionCookie())), "-> /coneqtx?ref=share");
+    assert.equal((await go("/portal/cashtrap", sessionCookie())).headers.get("x-middleware-rewrite"), "https://weare1mission.com/login?redirect=%2Fportal%2Fcashtrap");
     answer = () => json({ code: 403, error_code: "session_not_found", msg: "Session from session_id claim in JWT does not exist" }, 403);
     assert.equal(where(await go("/portal", sessionCookie())), "-> /login?redirect=%2Fportal");
     // A cookie that is not a session at all is not "could not tell".

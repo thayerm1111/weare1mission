@@ -4,90 +4,195 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-// Exercise the actual routes with a fake wallet and market. Database locking,
-// RLS grants and transactional rollback are covered by the migration tests.
-function load<T>(relative: string, dependencies: Record<string, unknown>): T {
-  const source = readFileSync(new URL(relative, import.meta.url), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const module = { exports: {} };
-  vm.runInNewContext(js, {
-    module, exports: module.exports, URL, Number, Date, Promise, Object, Array, String, Response, RangeError,
-    require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; },
-  });
-  return module.exports as T;
-}
-const A="aaaaaaaa-0000-4000-8000-000000000001", B="bbbbbbbb-0000-4000-8000-000000000002";
-const U="33333333-0000-4000-8000-000000000003";
-function harness({ signed=true, active=true, wallet=8, fresh=true }={}) {
-  let fullRuns=0, pinnedRuns=0, debits=0, balance=wallet;
-  let stored: { requestId:string; state:string; snapshot?:any; watchExpiresAt?:number; balance?:number }|null=null;
-  const db={
-    async rpc(fn:string,args:any){
-      assert.equal(args.p_user,U);
-      if(fn==="cashtrap_begin_paid_scan"){
-        if(stored?.requestId===args.p_request && stored?.state==="complete")return {data:{...stored,status:"complete"}};
-        if(balance<3)return {data:{status:"insufficient",balance}};
-        stored={requestId:args.p_request,state:"claimed"};return {data:{status:"claimed",leaseId:"test-lease"}};
-      }
-      assert.equal(fn,"cashtrap_finish_paid_scan");assert.equal(args.p_lease,"test-lease");
-      assert.deepEqual(Object.keys(args.p_snapshot.records[0]).sort(),["pair","payout"]);
-      assert.ok(JSON.stringify(args.p_snapshot).length<1024);
-      balance-=3;debits++;stored={requestId:args.p_request,state:"complete",snapshot:args.p_snapshot,balance,watchExpiresAt:args.p_snapshot.watchExpiresAt};
-      return {data:{...stored,status:"complete"}};
-    },
-    from(name:string){
-      assert.equal(name,"cashtrap_scan_receipts");
-      const filters:Record<string,unknown>={};let deleting=false;
-      const q={
-        delete(){deleting=true;return q},select(){return q},eq(k:string,v:unknown){filters[k]=v;return q},
-        not(){return q},order(){return q},limit(){return q},gt(){return q},
-        async is(k:string,v:unknown){assert.equal(k,"completed_at");assert.equal(v,null);assert.equal(filters.user_id,U);
-          if(deleting && stored?.state==="claimed" && stored.requestId===filters.request_id)stored=null;
-          return {error:null};},
-        async maybeSingle(){assert.equal(filters.user_id,U);return {data:stored?.state==="complete" && (!filters.request_id || stored.requestId===filters.request_id)
-          ? {request_id:stored.requestId,watch_expires_at:new Date(stored.watchExpiresAt!*1000).toISOString(),snapshot:stored.snapshot}:null};}
-      };return q;
-    }
+type Handler = (r: Request) => Promise<Response>;
+type Row = Record<string, any>;
+const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000002";
+const C = "cccccccc-0000-4000-8000-000000000003", D = "dddddddd-0000-4000-8000-000000000004";
+const USER = "33333333-0000-4000-8000-000000000003";
+const BASE = "https://weare1mission.com";
+
+function harness({ signed = true, member = true, initialBalance = 24 } = {}) {
+  let now = Date.UTC(2026, 11, 8, 5, 2, 17);
+  let fresh = true, delay = 0, ledgerUnavailable = false, closed = false;
+  let startsAt = 0, endsAt = 0, balance = initialBalance, debits = 0, runs = 0;
+  const unlocks = new Map<string, number>(), watches = new Map<string, Row>();
+  class Clock extends Date {
+    constructor(value?: string | number) { super(value ?? now); }
+    static now() { return now; }
+  }
+  const http = {
+    respond: (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "private, no-store" } }),
+    smallJson: (r: Request) => r.json(),
   };
-  const http={ respond:(body:unknown,status=200)=>Response.json(body,{status,headers:{"cache-control":"private, no-store"}}), smallJson:(r:Request)=>r.json() };
-  const window=Math.floor(Date.now()/300000)*300;
-  const market={scanMarket:async()=>{
-    fullRuns++;
-    return {window,purchaseWindow:window,expiresAt:window+300,watchExpiresAt:window+900,freshCount:fresh?1:0,
-      broker:{source:"captured",observedAt:Date.now()},records:fresh?[{pair:"EUR/USD",payout:91,status:"fresh",result:{direction:"WAIT"},bars:[[1,2,3,4,5]]}]:[]};
-  },refreshMarketWatch:async(initial:any)=>{
-    pinnedRuns++;assert.deepEqual(Object.keys(initial.records[0]).sort(),["pair","payout"]);
-    return {...initial,records:initial.records.map((r:any)=>({...r,result:{direction:"WAIT"}}))};
-  }};
-  const purchase=load("../src/lib/cashtrap/purchase.ts",{
-    "@/app/api/stream/http":http,"@/lib/creditConfig":{CREDIT_COST:{cashtrap_scan:3}},
-    "@/lib/memberAccess":{memberAccessDenied:async()=>active?null:http.respond({error:"denied"},403)},
+  const secs = () => Math.floor(now / 1000);
+  const iso = (s: number) => new Date(s * 1000).toISOString();
+  const currentWindow = () => Math.floor(secs() / 300) * 300;
+  const market = {
+    scanMarket: async ({ broker }: {broker?: unknown}) => {
+      if (broker === "bad") throw new RangeError("invalid");
+      runs++;
+      const window = currentWindow();
+      now += delay * 1000;
+      return { window, purchaseWindow: window, expiresAt: window + 300, watchExpiresAt: window + 900,
+        freshCount: fresh ? 1 : 0, broker: { source: "captured", observedAt: now },
+        records: fresh ? [{pair: "EUR/USD", payout: 91, result: { direction: "WAIT" }, bars: [[1,2,3,4,5]]}] : [] };
+    },
+    refreshMarketWatch: async (snapshot: Row) => {
+      assert.equal(snapshot.watchExpiresAt, snapshot.window + 900);
+      assert.deepEqual(Object.keys(snapshot.records[0]).sort(), ["pair", "payout"]);
+      return { ...snapshot, expiresAt: currentWindow() + 300, records: snapshot.records.map((r: Row) => ({...r, result: {direction: "WAIT"}})) };
+    },
+  };
+  const db = {
+    async rpc(fn: string, a: Row) {
+      assert.equal(a.p_user, USER);
+      if (fn === "cashtrap_unlock_pass") {
+        if (ledgerUnavailable) return { error: "offline" };
+        const prior = unlocks.get(a.p_request);
+        if (prior && secs() >= prior) return { data: {status: "expired"} };
+        let charged = false;
+        if (secs() >= endsAt) {
+          if (closed) return {data: {status:"no_market"}};
+          if (balance < 10) return {data: {status:"insufficient", balance}};
+          charged = true; balance -= 10; debits++; startsAt = secs(); endsAt = startsAt + 1800;
+        }
+        unlocks.set(a.p_request, endsAt);
+        return {data: {status:"active", charged, balance, startsAt, expiresAt: endsAt}};
+      }
+      assert.equal(fn, "cashtrap_save_pass_scan");
+      if (secs() >= endsAt || a.p_pass !== A) return {data: {status:"pass_expired"}};
+      const old = watches.get(a.p_request);
+      if (old) return {data: {status:"complete", replayed:true, requestId:a.p_request, snapshot:old.snapshot, watchExpiresAt: Date.parse(old.watch_expires_at)/1000}};
+      const watchExpiresAt = Math.min(a.p_snapshot.watchExpiresAt, endsAt);
+      watches.set(a.p_request, {request_id:a.p_request, pass_id:A, snapshot:a.p_snapshot, watch_expires_at:iso(watchExpiresAt)});
+      return {data: {status:"complete", replayed:false, requestId:a.p_request, snapshot:a.p_snapshot, watchExpiresAt}};
+    },
+    from(name: string) {
+      assert.ok(["cashtrap_scan_receipts","cashtrap_time_passes"].includes(name));
+      const filters: Row = {};
+      const q = {
+        eq(k: string, v: unknown) { filters[k] = v; return q; }, gt(k: string, v: unknown) { filters[k] = v; return q; },
+        select(){return q}, not(){return q}, order(){return q}, limit(){return q},
+        async maybeSingle() {
+          assert.equal(filters.user_id, USER);
+          if (name === "cashtrap_time_passes") return {data: endsAt > secs() ? {id:A, starts_at:iso(startsAt), expires_at:iso(endsAt)} : null};
+          const result = filters.request_id ? watches.get(filters.request_id) :
+            [...watches.values()].reverse().find(row => row.watch_expires_at > filters.watch_expires_at);
+          return {data: result ?? null};
+        },
+      };
+      return q;
+    },
+  };
+  function load<T>(relative: string, deps: Record<string, unknown>): T {
+    const source = readFileSync(new URL(relative, import.meta.url), "utf8");
+    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+    const module = {exports:{}};
+    vm.runInNewContext(js, {module, exports:module.exports, URL, Date:Clock, RangeError,
+      require: (name: string) => { assert.ok(name in deps, name); return deps[name]; }});
+    return module.exports as T;
+  }
+  const purchase = load("../src/lib/cashtrap/purchase.ts", {
+    "@/app/api/stream/http":http,"@/lib/creditConfig":{CREDIT_COST:{cashtrap_pass:10}},
+    "@/lib/memberAccess":{memberAccessDenied:async()=>member ? null : http.respond({error:"denied"},403)},
     "@/lib/supabase/admin":{createAdminClient:()=>db},
-    "@/lib/supabase/bearer":{authedContext:async()=>({configured:true,user:signed?{id:U}:null})},"./scan":market});
-  const deps={"@/app/api/stream/http":http,"@/lib/cashtrap/purchase":purchase,"@/lib/cashtrap/scan":market};
-  const {POST}=load<{POST:(r:Request)=>Promise<Response>}>("../src/app/api/cashtrap/scan/route.ts",deps);
-  const {GET}=load<{GET:(r:Request)=>Promise<Response>}>("../src/app/api/cashtrap/watch/route.ts",deps);
-  return {post:(body:object={requestId:A},origin="https://weare1mission.com")=>POST(new Request("https://weare1mission.com/api/cashtrap/scan",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body)})),
-    get:(query="")=>GET(new Request("https://weare1mission.com/api/cashtrap/watch"+query)),counts:()=>({fullRuns,pinnedRuns,debits,balance})};
+    "@/lib/supabase/bearer":{authedContext:async()=>({configured:true,user:signed?{id:USER}:null})},"./scan":market,
+  });
+  const deps = {"@/app/api/stream/http":http, "@/lib/cashtrap/purchase":purchase, "@/lib/cashtrap/scan":market};
+  const pass = load<{POST:Handler;GET:Handler}>("../src/app/api/cashtrap/pass/route.ts",deps);
+  const {POST:scan} = load<{POST:Handler}>("../src/app/api/cashtrap/scan/route.ts",deps);
+  const {GET:watch} = load<{GET:Handler}>("../src/app/api/cashtrap/watch/route.ts",deps);
+  function post(path: string, body: Row, origin: string) {
+    return new Request(BASE+"/api/cashtrap/"+path, {method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body)});
+  }
+  return {
+    status: () => pass.GET(new Request(BASE+"/api/cashtrap/pass")),
+    unlock: (body: Row = {requestId:A}, origin = BASE) => pass.POST(post("pass",body,origin)),
+    scan: (body: Row = {requestId:B}, origin = BASE) => scan(post("scan",body,origin)),
+    watch: (q="") => watch(new Request(BASE+"/api/cashtrap/watch"+q)),
+    counts: () => ({balance,debits,runs}), advance: (s:number) => {now += s * 1000;},
+    setDelay:(s:number)=>{delay=s;}, setFresh:(value:boolean)=>{fresh=value;},
+    outage:()=>{ledgerUnavailable=true;}, closeForex:()=>{closed=true;},
+    addLegacy: () => {const w=currentWindow(); watches.set(C, {request_id:C,pass_id:null,watch_expires_at:iso(w+900),
+      snapshot:{window:w, watchExpiresAt:w+900, records:[{pair:"GBP/JPY",payout:90}]} });},
+  };
 }
 
-test("a paid WAIT-only basket, retry, restore, and fixed-basket refresh charge once; an explicit second scan costs three more",async()=>{
-  const h=harness();assert.equal((await h.get()).status,404);
-  const first=await h.post();assert.equal(first.status,200);const body=await first.json();
-  assert.equal(body.cost,3);assert.equal(body.balance,5);assert.equal(body.scan.records[0].result.direction,"WAIT");
-  for(const response of [await h.post(),await h.get(),await h.get("?requestId="+A)])assert.equal(response.status,200);
-  assert.deepEqual(h.counts(),{fullRuns:1,pinnedRuns:3,debits:1,balance:5});
-  assert.equal((await h.get("?requestId="+B)).status,404);
-  assert.equal((await h.post({requestId:B})).status,200);assert.equal(h.counts().balance,2);
+test("only explicit unlock spends; repeated scans, polls, restore and unlock retries preserve the same expiry", async () => {
+  const h = harness();
+  const before = await (await h.status()).json();
+  assert.deepEqual([before.active,before.cost,before.durationSeconds,before.expiresAt],[false,10,1800,null]);
+  assert.equal((await h.scan()).status,403); assert.equal((await h.watch()).status,404);
+  const [first,retry,otherTab] = await Promise.all([h.unlock(),h.unlock(),h.unlock({requestId:D})]);
+  const results = await Promise.all([first.json(),retry.json(),otherTab.json()]);
+  assert.deepEqual(results.map(s=>s.charged),[true,false,false]);
+  assert.deepEqual(results.map(s=>s.balance),[14,undefined,undefined]);
+  const end = results[0].expiresAt;
+  assert.equal(end-results[0].startsAt,1800);
+  h.advance(77);
+  assert.equal((await (await h.status()).json()).expiresAt,end);
+  const body = await (await h.scan()).json();
+  assert.equal(body.cost,0); assert.equal(body.accessType,"pass"); assert.equal(body.scan.records[0].result.direction,"WAIT");
+  for (const res of [await h.scan(),await h.watch(),await h.watch("?requestId="+B),await h.scan({requestId:C})]) assert.equal(res.status,200);
+  assert.deepEqual(h.counts(),{balance:14,debits:1,runs:2});
+  assert.equal((await (await h.status()).json()).expiresAt,end);
+  h.advance(1723);
+  assert.equal((await h.unlock({requestId:D})).status,410);
+  assert.equal((await h.scan({requestId:D})).status,403);
+  assert.equal((await (await h.status()).json()).active,false);
+  assert.equal(h.counts().debits,1);
+  assert.equal((await h.unlock({requestId:C})).status,200);
+  assert.equal(h.counts().debits,2);
 });
-test("access, scoped inputs, balance and fresh market failures never release a result or debit",async()=>{
-  for(const [options,status] of [[{signed:false},401],[{active:false},403],[{wallet:2},402],[{fresh:false},503]] as const){
-    const h=harness(options);const res=await h.post();assert.equal(res.status,status);assert.equal((await res.json()).scan,undefined);
-    assert.equal(h.counts().debits,0);if(status!==503)assert.equal(h.counts().fullRuns,0);
+
+test("near-expiry results cap the three-candle watch; no scan can finish or release data after expiry", async () => {
+  const h = harness();
+  const {expiresAt:end} = await (await h.unlock()).json();
+  h.advance(1794);
+  const body = await (await h.scan()).json();
+  assert.equal(body.scan.watchExpiresAt,end); assert.equal(body.watchExpiresAt,end);
+  assert.equal((await h.watch("?requestId="+B)).status,200);
+  h.setDelay(7);
+  assert.equal((await (await h.scan({requestId:C})).json()).error,"pass_required");
+  assert.equal((await h.watch("?requestId="+B)).status,410);
+  assert.equal((await h.watch()).status,404);
+  assert.equal(h.counts().debits,1);
+});
+
+test("legacy paid baskets remain watchable until their original expiry without buying a pass", async () => {
+  const h = harness();
+  h.addLegacy();
+  for (const res of [await h.watch(),await h.watch("?requestId="+C),await h.scan({requestId:C})]) {
+    const b=await res.json(); assert.equal(res.status,200); assert.equal(b.accessType,"legacy"); assert.equal(b.scan.records[0].pair,"GBP/JPY");
   }
-  const h=harness();assert.equal((await h.post({requestId:A,userId:U})).status,400);
-  assert.equal((await h.post({requestId:A},"https://wrong.example")).status,403);
-  assert.equal((await h.get("?symbols=GBP%2FJPY")).status,400);
-  assert.equal((await h.get("?requestId="+A+"&requestId="+B)).status,400);
+  assert.equal((await h.scan()).status,403);
+  h.advance(901); assert.equal((await h.watch("?requestId="+C)).status,410);
+  assert.deepEqual(h.counts(),{balance:24,debits:0,runs:0});
+});
+
+test("unauthorized, invalid, closed market and unavailable billing fail safely; unavailable quotes never debit", async () => {
+  for (const [options,status] of [[{signed:false},401],[{member:false},403]] as const) {
+    const h = harness(options);
+    for (const res of [await h.status(),await h.unlock(),await h.scan(),await h.watch()]) assert.equal(res.status,status);
+    assert.equal(h.counts().debits,0);
+  }
+  const short = harness({initialBalance:9});
+  assert.equal((await short.unlock()).status,402); assert.equal((await short.status()).status,200); assert.equal(short.counts().debits,0);
+  const h = harness();
+  assert.equal((await h.unlock({requestId:A,userId:USER})).status,400);
+  assert.equal((await h.unlock({requestId:A},"https://wrong.example")).status,403);
+  assert.equal((await h.scan({requestId:A,userId:USER})).status,400);
+  assert.equal((await h.scan({requestId:B},"https://wrong.example")).status,403);
+  assert.equal((await h.watch("?symbols=GBP%2FJPY")).status,400);
+  assert.equal((await h.watch("?requestId="+A+"&requestId="+B)).status,400);
   assert.equal(h.counts().debits,0);
+  await h.unlock(); h.closeForex();
+  assert.equal((await h.unlock({requestId:D})).status,200);
+  h.setFresh(false); assert.equal((await h.scan()).status,503);
+  assert.equal((await h.scan({requestId:B,broker:"bad"})).status,400);
+  assert.equal(h.counts().debits,1);
+  const closed = harness(); closed.closeForex();
+  assert.equal((await (await closed.unlock()).json()).error,"market_closed"); assert.equal(closed.counts().debits,0);
+  const offline = harness(); offline.outage();
+  assert.equal((await offline.unlock()).status,503); assert.equal(offline.counts().debits,0);
 });

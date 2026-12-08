@@ -1,5 +1,5 @@
 import { respond, smallJson } from "@/app/api/stream/http";
-import { billingError, compactScan, isRequestId, scanMember, watchResponse, type BillingReply, type Receipt } from "@/lib/cashtrap/purchase";
+import { activePass, compactScan, isRequestId, readWatch, sameOrigin, scanMember, watchResponse } from "@/lib/cashtrap/purchase";
 import { scanMarket } from "@/lib/cashtrap/scan";
 
 export const dynamic = "force-dynamic";
@@ -8,8 +8,7 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) return respond({ error: "forbidden" }, 403);
+    if (!sameOrigin(request)) return respond({ error: "forbidden" }, 403);
     const ctx = await scanMember(request);
     if (ctx.denied) return ctx.denied;
     const body = await smallJson(request, 16_384);
@@ -17,40 +16,34 @@ export async function POST(request: Request) {
       return respond({ error: "invalid_scan_request" }, 400);
     }
     const { db, userId } = ctx;
-    const ids = { p_user: userId, p_request: body.requestId };
-    const begin = await db.rpc("cashtrap_begin_paid_scan", ids);
-    if (begin.error || !begin.data) return respond({ error: "billing_unavailable" }, 503);
-    const claim = begin.data as BillingReply;
-    if (claim.status === "complete") return watchResponse(claim as Receipt);
-    if (claim.status !== "claimed" || !claim.leaseId) return billingError(claim);
+    const [previous, pass] = await Promise.all([readWatch(db, userId, body.requestId), activePass(db, userId)]);
+    if (previous) return await watchResponse(previous);
+    const locked = () => respond({ error: "pass_required", charged: false }, 403);
+    if (!pass) return locked();
 
-    let complete = false;
-    let finalizing = false;
+    let scan;
     try {
-      const scan = await scanMarket({ broker: body.broker });
-      if (!scan.records.length || !scan.freshCount) return billingError({ status: "no_market" });
-      finalizing = true;
-      const finish = await db.rpc("cashtrap_finish_paid_scan", {
-        ...ids, p_lease: claim.leaseId, p_snapshot: compactScan(scan),
-      });
-      if (finish.error || !finish.data) return respond({ error: "billing_unavailable" }, 503);
-      const receipt = finish.data as BillingReply;
-      if (receipt.status !== "complete") return billingError(receipt);
-      complete = true;
-      return await watchResponse(receipt as Receipt, scan);
+      scan = await scanMarket({ broker: body.broker });
     } catch (error) {
-      if (finalizing) return respond({ error: "billing_unavailable" }, 503);
       if (error instanceof RangeError) return respond({ error: "invalid_broker_snapshot", charged: false }, 400);
-      return billingError({ status: "no_market" });
-    } finally {
-      if (!complete) {
-        // Scope cleanup to this worker's still-unpaid claim. An ambiguous network
-        // response from a committed debit must leave its receipt available for retry.
-        await db.from("cashtrap_scan_receipts").delete().eq("user_id",userId).eq("request_id",body.requestId)
-          .eq("lease_id",claim.leaseId).is("completed_at",null);
-      }
+      return respond({ error: "market_unavailable", charged: false }, 503);
+    }
+    if (!scan.records.length || !scan.freshCount) return respond({ error: "market_unavailable", charged: false }, 503);
+    const { data, error } = await db.rpc("cashtrap_save_pass_scan", {
+      p_user: userId, p_pass: pass.id, p_request: body.requestId, p_snapshot: compactScan(scan),
+    });
+    if (error || !data) return respond({ error: "scan_unavailable" }, 503);
+    switch (data.status) {
+      case "complete":
+        return await watchResponse({ requestId: data.requestId, watchExpiresAt: data.watchExpiresAt, snapshot: data.snapshot,
+          accessType: "pass" }, data.replayed === false ? scan : undefined);
+      case "pass_expired": return locked();
+      case "expired": return respond({ error: "watch_expired", requestId: body.requestId }, 410);
+      case "forbidden": return respond({ error: "active_membership_required", charged: false }, 403);
+      case "no_market": return respond({ error: "market_unavailable", charged: false }, 503);
+      default: return respond({ error: "scan_unavailable" }, 503);
     }
   } catch {
-    return respond({ error: "billing_unavailable" }, 503);
+    return respond({ error: "scan_unavailable" }, 503);
   }
 }

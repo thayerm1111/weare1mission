@@ -68,7 +68,7 @@ export function ToolsHome() {
     <div className="om-tools-connections">
       <Link className="om-tools-atlas" href="/portal/nitrous"><ProductIcon kind="nitrous" size="sm" /><span>Gold setups · Slow Drip or Nitrous<strong>Open Nitrous</strong></span><ChevronRight aria-hidden="true" /></Link>
       <Link className="om-tools-atlas" href="/portal/trading?view=flow"><Waves aria-hidden="true" /><span>Connected accounts and risk<strong>Manage FLOW</strong></span><ChevronRight aria-hidden="true" /></Link>
-      <Link className="om-tools-atlas" href="/portal/cashtrap"><ProductIcon kind="cashtrap" size="sm" /><span>Five-minute forex scanner · {CREDIT_COST.cashtrap_scan} credits per scan<strong>Open Cashtrap</strong></span><ChevronRight aria-hidden="true" /></Link>
+      <Link className="om-tools-atlas" href="/portal/cashtrap"><ProductIcon kind="cashtrap" size="sm" /><span>Unlimited scans for 30 minutes · {CREDIT_COST.cashtrap_pass} credits<strong>Open Cashtrap</strong></span><ChevronRight aria-hidden="true" /></Link>
     </div>
   </div>;
 }

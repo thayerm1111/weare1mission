@@ -10,14 +10,23 @@ const $ = id => document.getElementById(id);
 const clean = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const instruments = ['trend','waves','activity','area','layers','sliders'];
 const pairPattern = /^[A-Z]{3}\/[A-Z]{3}$/;
-const seconds = () => Math.floor(Date.now()/1000);
+let serverOffsetMs = 0;
+const seconds = () => Math.floor((Date.now()+serverOffsetMs)/1000);
 const fmt = formatPrice;
 const fmtClock = time => new Date(time*1000).toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
 const fmtDate = time => new Date(time*1000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'});
-const duration = time => Math.floor(Math.max(0,time)/60)+':'+String(Math.max(0,time)%60).padStart(2,'0');
+function duration(time){
+  const remaining=Math.ceil(Math.max(0,time));
+  return Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+}
 function stored(key){try{return sessionStorage.getItem(key)}catch{return null}}
 function remember(key,value){try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}}
-const pendingKey='cashtrap-pending-scan-v1';
+const pendingKey='cashtrap-included-scan-v1';
+const unlockKey='cashtrap-pending-unlock-v1';
+const changeKey='cashtrap-pass-changed';
+let pass=null, checking=false, unlocking=false, accessRevision=0;
+let pendingUnlock=stored(unlockKey);
+function passActive(){return !!(pass?.active && seconds()<pass.expiresAt);}
 let pendingId=stored(pendingKey), scanning=false, refreshing=false, nextWatchCheck=0, generation=0;
 let basket=null, records=new Map(), selected='', query='', filter='ALL', hoverBar=null;
 let tape=null,tapeKey='',tapeUpdate=null,tapeState={status:'connecting'},tickFrame=0,lastClockKey='';
@@ -31,8 +40,8 @@ function directionOf(record){return fresh(record)?record.result.direction:'WAIT'
 function scoreRank(pair){const r=records.get(pair);return !fresh(r)?-1:(directionOf(r)==='WAIT'?0:100)+r.result.score;}
 function sortedPairs(){return pairs().sort((a,b)=>scoreRank(b)-scoreRank(a));}
 function missingReason(record){
-  if(!basket)return 'Scan pairs for 3 credits to see the five strongest setups.';
-  if(seconds()>=basket.watchExpiresAt)return 'Three-candle watch ended. Scan again for 3 credits.';
+  if(!basket)return passActive()?'Scan to see up to five of the strongest setups.':'Unlock 30 minutes of unlimited scans for 10 credits.';
+  if(seconds()>=basket.watchExpiresAt)return passActive()?'Watch ended. Scan again with your pass.':'Watch ended. Unlock a pass to scan again.';
   if(seconds()>=basket.scan.expiresAt)return 'Next five-minute call is being checked.';
   return record?.message||'No fresh closed candle for this pair.';
 }
@@ -111,7 +120,7 @@ function paintLiveQuote(){
   paintOHLC();
 }
 
-// Only selected, already purchased instruments receive provisional price ticks.
+// Only the selected instrument in an active watch receives provisional price ticks.
 // Completed calls, oscillator readings and rankings always come from the server.
 function syncSelectedTape(){
   const wanted=!!(basket && seconds()<basket.watchExpiresAt && records.has(selected) && !document.hidden);
@@ -144,7 +153,7 @@ function paintInstrument(){
     $('chartZoom').setAttribute('aria-label','Chart zoom');
   }
   const eligible=!!fresh(record),dir=directionOf(record),cls=dir.toLowerCase(),basis=(dir==='WAIT'?'':dir+' · ')+selected;
-  const key=[selected,revision,eligible,dir,basket&&seconds()>=basket.watchExpiresAt].join(':');
+  const key=[selected,revision,eligible,dir,passActive(),basket&&seconds()>=basket.watchExpiresAt].join(':');
   if(key===visibleKey)return;visibleKey=key;
   $('instrument').textContent=selected||'Five-minute chart';$('fullname').textContent=selected?selected.split('/').map(currencyName).join(' / '):'Market Direct forex';$('chartFlag').innerHTML=selected?flags(selected):'';
   $('signalPair').textContent=selected;$('direction').textContent=eligible?dir:basket&&seconds()>=basket.watchExpiresAt?'Expired':record?'Pending':'Ready';$('directionIcon').innerHTML=trapIcon(dir);
@@ -201,17 +210,23 @@ function paintStatus(){
   paintBroker();
   const now=seconds(), active=basket&&now<basket.watchExpiresAt, current=active&&now<basket.scan.expiresAt;
   const r=records.get(selected),live=records.size?pairs().filter(p=>fresh(records.get(p))).length:0;
+  const unlocked=passActive();
+  $('unlockBtn').hidden=!pass||unlocked;
+  $('unlockBtn').disabled=unlocking||scanning;
+  $('unlockBtn').querySelector('span').textContent=unlocking?'Unlocking…':pendingUnlock?'Retry unlock · 10 credits':'Unlock · 10 credits';
+  $('checkPass').hidden=!!pass||checking;
+  $('scanBtn').hidden=!unlocked;
   $('scanBtn').disabled=scanning;
-  $('scanBtn').querySelector('span').textContent=scanning?'Scanning…':pendingId?'Retry last scan':'Scan pairs · 3 credits';
-  $('modeBadge').className='modebadge '+(active?'live':'pending');
-  setText('modeName',active?'Watching · '+duration(basket.watchExpiresAt-now):basket?'Watch ended':'3 credits per scan');
+  $('scanBtn').querySelector('span').textContent=scanning?'Scanning…':pendingId?'Retry last scan':'Scan pairs';
+  $('modeBadge').className='modebadge '+(unlocked?'live':'pending');
+  setText('modeName',unlocked?'Pass · '+duration(pass.expiresAt-now)+' left':!pass?(checking?'Checking access…':'Access unavailable'):pass.expiresAt?'Pass ended':'30-minute pass');
   setText('universeCount',(basket?records.size:0)+' watched');
   if(!basket){
     setText('rankdate','A scan selects up to five pairs for three five-minute candles.');
-    setText('signalWindow','Three credits per scan');
+    setText('signalWindow',unlocked?'Unlimited scans during your pass':'30-minute scanner access');
   }else{
     const candles=Math.ceil(Math.max(0,basket.watchExpiresAt-now)/300);
-    setText('rankdate',active?candles+' watch candle'+(candles===1?'':'s')+' left · '+live+'/'+records.size+' current':'Watch ended · scan again to select a new basket');
+    setText('rankdate',active?(basket.accessType==='legacy'?'Previous watch · ':'')+candles+' watch candle'+(candles===1?'':'s')+' left · '+live+'/'+records.size+' current':'Watch ended · '+(unlocked?'scan again to select new pairs':'unlock a pass to scan again'));
     const rem=r?Math.max(0,r.expiresAt-now):0;
     setText('signalWindow',fresh(r)?fmtClock(basket.scan.window)+'–'+fmtClock(basket.scan.expiresAt)+' UTC · '+duration(rem)+' left':!active?'Watch expired':!current?'Refreshing this watch…':'No current signal');
   }
@@ -236,11 +251,80 @@ function showBalance(balance){
   const amount=typeof balance==='number'?balance:Number.isFinite(balance?.dailyLeft)&&Number.isFinite(balance?.purchased)?balance.dailyLeft+balance.purchased:null;
   if(amount!=null)setText('creditBalance',amount.toLocaleString()+(amount===1?' credit':' credits'));
 }
-async function readBalance(){try{const r=await fetch('/api/credits',{credentials:'same-origin',cache:'no-store'});if(r.ok)showBalance((await r.json()).balance);}catch{}}
+let balanceRevision=0;
+async function readBalance(){
+  const revision=++balanceRevision;
+  try{
+    const r=await fetch('/api/credits',{credentials:'same-origin',cache:'no-store'});
+    if(!r.ok)return;
+    const data=await r.json();if(revision===balanceRevision)showBalance(data.balance);
+  }catch{}
+}
 function notifyBalance(balance){
-  showBalance(balance);if(!balance)readBalance();
+  ++balanceRevision;
+  showBalance(balance);if(balance==null)readBalance();
   window.dispatchEvent(new Event('credits-updated'));
   try{if(parent!==window){parent.dispatchEvent(new Event('credits-updated'));parent.postMessage({type:'cashtrap:credits-updated'},location.origin);}}catch{}
+}
+function setPendingUnlock(id){pendingUnlock=id;remember(unlockKey,id);}
+function accountError(status){
+  pass=null;
+  const signedOut=status===401;
+  feedback(signedOut?'Sign in to use Cashtrap.':'An active One Mission membership is required.',
+    signedOut?'Sign in':'Open portal',signedOut?'/login?redirect=%2Fportal%2Fcashtrap':'/portal');
+}
+function setPass(data){
+  if(typeof data?.active!=='boolean'||!Number.isFinite(data.serverNow)||
+      (data.active&&(!Number.isFinite(data.expiresAt)||data.expiresAt<=data.serverNow)))throw new Error('Invalid pass status');
+  serverOffsetMs=data.serverNow*1000-Date.now();
+  pass={active:data.active,expiresAt:data.expiresAt};
+  showBalance(data.balance);
+}
+async function checkPass(){
+  if(unlocking)return;
+  const revision=++accessRevision;
+  checking=true;paintStatus();
+  try{
+    const r=await fetch('/api/cashtrap/pass',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(revision!==accessRevision)return;
+    if(r.status===401||r.status===403){accountError(r.status);return;}
+    if(!r.ok)throw new Error();
+    const data=await r.json();if(revision!==accessRevision)return;
+    setPass(data);
+    if(passActive()&&pendingUnlock){setPendingUnlock(null);notifyBalance(data.balance);feedback();}
+    else if(pendingUnlock)feedback('A previous unlock is awaiting confirmation. Retry it to check the same request.');
+    else if($('feedbackText').textContent==='Could not check your pass. Check access to try again.')feedback();
+  }catch{if(revision===accessRevision&&!pass)feedback('Could not check your pass. Check access to try again.');}
+  finally{if(revision===accessRevision){checking=false;paint();}}
+}
+async function unlockPass(){
+  if(unlocking||!pass||passActive()||scanning)return;
+  ++accessRevision;checking=false;unlocking=true;
+  if(!pendingUnlock)setPendingUnlock(crypto.randomUUID());
+  feedback();paintStatus();
+  let reconcile=false;
+  try{
+    const r=await fetch('/api/cashtrap/pass',{method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:pendingUnlock}),signal:AbortSignal.timeout(35000)});
+    let data={};try{data=await r.json();}catch{}
+    if(r.ok){
+      setPass(data);setPendingUnlock(null);notifyBalance(data.balance);
+      try{localStorage.setItem(changeKey,crypto.randomUUID());}catch{}
+      toast('Pass active · unlimited scans');return;
+    }
+    if(r.status===401||r.status===403){setPendingUnlock(null);accountError(r.status);return;}
+    if(r.status===402){setPendingUnlock(null);showBalance(data.balance);feedback('You need 10 credits to unlock 30 minutes of scanning.','Get credits','/portal/credits');return;}
+    if(r.status===410){setPendingUnlock(null);feedback('That pass has ended. Unlock again to start a new 30-minute pass.');reconcile=true;return;}
+    if(data.error==='market_closed'){setPendingUnlock(null);feedback('The forex market is closed. No credits were used.');return;}
+    if(r.status===400){setPendingUnlock(null);feedback('Could not start this pass. Try unlocking again.');return;}
+    throw new Error();
+  }catch{
+    feedback('Checking whether your pass opened. If needed, retry the same unlock.');
+    reconcile=true;
+  }finally{
+    unlocking=false;paint();
+    if(reconcile)void checkPass();
+  }
 }
 function rememberPending(id){pendingId=id;remember(pendingKey,id);}
 function installPayload(payload,expectedId,changingBasket){
@@ -255,14 +339,14 @@ function installPayload(payload,expectedId,changingBasket){
   }
   if(!changingBasket&&basket?.id===id&&scan.window<basket.scan.window)return;
   if(!changingBasket&&basket&&id!==basket.id)return;
-  basket={id,scan,watchExpiresAt:end};records=next;revision++;
+  basket={id,scan,watchExpiresAt:end,accessType:payload.accessType};records=next;revision++;
   if(changingBasket||!next.has(selected))selected=sortedPairs()[0]||'';
   if(changingBasket){filter='ALL';query='';$('pairSearch').value='';syncFilters();}
   visibleKey='';rankKey='';nextWatchCheck=seconds()+8;
   showBalance(payload.balance);paint();
 }
 async function postScan(){
-  if(scanning)return;
+  if(scanning||!passActive())return;
   scanning=true;const epoch=++generation;
   if(!pendingId)rememberPending(crypto.randomUUID());
   const id=pendingId;feedback();paintStatus();
@@ -273,21 +357,26 @@ async function postScan(){
     let data={};try{data=await response.json();}catch{}
     if(epoch!==generation)return;
     if(response.ok){
-      installPayload(data,id,true);rememberPending(null);notifyBalance(data.balance);
-      toast('Watch opened · '+records.size+' pairs · 3 five-minute candles');return;
+      installPayload(data,id,true);rememberPending(null);
+      toast('Watching '+records.size+(records.size===1?' pair':' pairs'));return;
     }
-    if(response.status===401||response.status===403){rememberPending(null);feedback(response.status===401?'Sign in to use Cashtrap.':'This account does not have scanner access.',response.status===401?'Sign in':'Open portal',response.status===401?'/login?redirect=%2Fportal%2Fcashtrap':'/portal');return;}
-    if(response.status===402){rememberPending(null);notifyBalance(data.balance);feedback('You need 3 credits for a new scan.','Get credits','/portal/credits');return;}
+    if(data.error==='pass_required'){
+      rememberPending(null);pass={active:false,expiresAt:seconds()};
+      if(basket?.accessType==='pass')basket.watchExpiresAt=Math.min(basket.watchExpiresAt,seconds());
+      feedback('Your scanner pass has ended. Unlock another 30 minutes to scan again.');
+      paint();void checkPass();return;
+    }
+    if(response.status===401||response.status===403){rememberPending(null);accountError(response.status);return;}
     if(response.status===409&&data.error==='scan_in_progress'){
       if(typeof data.requestId==='string')rememberPending(data.requestId);
       feedback('This scan is still processing. Retry the same scan to retrieve it.');return;
     }
     if(response.status===410){
-      rememberPending(null);feedback('That purchased watch has ended. Scan again to open a new three-candle watch.');return;
+      rememberPending(null);feedback('That watch has ended. Scan again to open a new watch.');return;
     }
     if(response.status===400||response.status===422){rememberPending(null);feedback('The scan request could not be accepted. Start a new scan.');return;}
     if(data.charged===false||data.refunded===true||data.error==='market_unavailable'){
-      rememberPending(null);feedback('Fresh market candles are unavailable. No credits were used.');return;
+      rememberPending(null);feedback('Fresh market candles are unavailable. You can scan again during your pass.');return;
     }
     feedback('The scan could not be confirmed. Retry the same scan to check its status.');
   }catch{if(epoch===generation)feedback('The connection was interrupted. Retry the same scan to recover its result.');}
@@ -304,7 +393,7 @@ async function refreshWatch(restore=false){
     if(!response.ok){if(id&&(response.status===410||response.status===404)){basket.watchExpiresAt=Math.min(basket.watchExpiresAt,seconds());visibleKey='';paint();}return;}
     const data=await response.json();if(epoch!==generation||scanning||!data?.scan)return;
     installPayload(data,id,restore||!basket);
-    if(pendingId&&pendingId===data.requestId){rememberPending(null);notifyBalance(data.balance);paintStatus();}
+    if(pendingId&&pendingId===data.requestId){rememberPending(null);paintStatus();}
   }catch{}finally{refreshing=false;}
 }
 function syncFilters(){for(const b of document.querySelectorAll('[data-filter]')){const on=filter===b.dataset.filter;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}}
@@ -327,7 +416,7 @@ function showModal(kind){
         <li>Refresh Cashtrap and Market Direct. In a Market Direct tab, select a regular currency option with <strong>5min</strong> expiry. Open the asset picker, select <strong>Options → Currencies</strong> and clear its search.</li>
         <li>Keep the picker open. Cashtrap reads the displayed pair names and percentages as they change.</li>
       </ol></div>
-      <p class="modal-source">The link passes rates between these two tabs locally. The chart feed supplies five-minute candles. Payouts update separately from the paid five-pair watch.</p></div>
+      <p class="modal-source">The link passes rates between these two tabs locally. The chart feed supplies five-minute candles. Payouts update separately from your five-pair watch.</p></div>
       <div class="modalfoot"><a href="./cashtrap-payout-link.zip" class="secondary" download>Download payout link</a><button class="primary" id="checkLink">Check link</button></div>`;
     paintBroker();broker.request();$('checkLink').onclick=()=>{broker.request();toast('Checking for the Market Direct payout link…');};
   }else if(kind==='guide'){
@@ -347,7 +436,8 @@ function showModal(kind){
       <div class="guideintro"><b>Trend and range reactions</b><p>At least four of the six checks must agree with market flow at an outer band or range edge. The DMI check for this setup counts a cross back through 10 or 90. The score counts agreeing checks.</p></div>
       <div class="guidelist">${ruleList}</div>
       <div class="guideintro"><b>Entry and expiry</b><p>The entry reference is the tested band or range edge. The zone extends 0.15 × ATR(14) on either side. A call expires at the end of its five-minute window. Your broker’s quote can differ from the chart feed.</p></div>
-      <div class="guideintro"><b>Chart navigation</b><p>Each 3-credit scan selects up to five pairs for three candles. The watch refreshes their confirmations at each five-minute close. Switching pairs is included. Use +, the scroll wheel, or pinch to zoom down to three candles. Drag to pan through earlier candles at the same size. At tight zoom, the price scale follows the visible highs and lows. Drag up on the right-hand price scale to make movements taller, or drag down to compress them. Double-click to reset.</p></div>
+      <div class="guideintro"><b>Scanner pass</b><p>Unlock Cashtrap for 10 credits to scan as often as you want for 30 minutes. The timer starts when you unlock and continues if you leave. Each scan selects up to five pairs. They update at each five-minute close for up to three candles or until your pass ends. Choose Unlock again to start another pass.</p></div>
+      <div class="guideintro"><b>Chart navigation</b><p>Use +, the scroll wheel, or pinch to zoom down to three candles. Drag to pan through earlier candles at the same size. At tight zoom, the price scale follows the visible highs and lows. Drag up on the right-hand price scale to make movements taller, or drag down to compress them. Double-click to reset.</p></div>
       </div><div class="modalfoot"><button class="secondary closemodal">Done</button></div>`;
 
   }
@@ -365,6 +455,8 @@ $('rankRows').onclick=e=>{
 $('pairSearch').oninput=e=>{query=e.target.value.toUpperCase().replace(/[^A-Z]/g,'');paintRanking();};
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;syncFilters();paintRanking();};
 $('scanBtn').onclick=postScan;
+$('unlockBtn').onclick=unlockPass;
+$('checkPass').onclick=checkPass;
 $('mobilePair').onchange=e=>selectPair(e.target.value);
 $('browsePair').onclick=()=>{$('pairSearch').focus({preventScroll:true});$('pairSearch').scrollIntoView({behavior:'smooth',block:'center'});};
 $('zoomIn').onclick=()=>chart.zoom(1.25);$('zoomOut').onclick=()=>chart.zoom(.8);$('resetChart').onclick=()=>chart.reset();
@@ -379,7 +471,7 @@ document.addEventListener('keydown',e=>{
 function tick(){
   if(document.hidden)return;
   const now=seconds();
-  const key=pairs().map(p=>fresh(records.get(p))?1:0).join('')+'|'+(basket&&now>=basket.watchExpiresAt);
+  const key=pairs().map(p=>fresh(records.get(p))?1:0).join('')+'|'+(basket&&now>=basket.watchExpiresAt)+'|'+passActive();
   if(key!==previousFresh){previousFresh=key;visibleKey='';rankKey='';paint();}else{paintLiveQuote();paintStatus();}
   if(basket&&now<basket.watchExpiresAt){
     const waitingForClose=now-basket.scan.window<90&&pairs().some(p=>!fresh(records.get(p)));
@@ -387,8 +479,8 @@ function tick(){
   }
 }
 window.addEventListener('pagehide',stopSelectedTape);
-window.addEventListener('pageshow',e=>{if(e.persisted){broker.request();tick();syncSelectedTape();}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSelectedTape();else{broker.request();tick();syncSelectedTape();}});
+window.addEventListener('pageshow',e=>{if(e.persisted){broker.request();checkPass();tick();syncSelectedTape();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSelectedTape();else{broker.request();checkPass();tick();syncSelectedTape();}});
 setInterval(tick,1000);
-paint();broker.request();readBalance();refreshWatch(true);
-if(pendingId)feedback('A previous scan is awaiting confirmation. Retry it to retrieve the result.');
+window.addEventListener('storage',e=>{if(e.key===changeKey){checkPass();readBalance();}});
+checkPass();paint();broker.request();readBalance();refreshWatch(true);

@@ -79,6 +79,13 @@ export async function updateSession(
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", path);
+    // Serve the login form at the shared link so previews can read its Cashtrap
+    // metadata before sign-in. The form returns members to the guarded route.
+    if (path === "/portal/cashtrap" && (request.method === "GET" || request.method === "HEAD")) {
+      const login = NextResponse.rewrite(url, { request });
+      login.headers.set("Cache-Control", "private, no-store");
+      return login;
+    }
     return NextResponse.redirect(url);
   };
   const guarded = path.startsWith("/portal") || opts?.protect === true;

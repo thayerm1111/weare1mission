@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import {
-  Zap, Sparkles, TrendingUp, Search, Activity, Check, Loader2, AlertTriangle, CreditCard,
+  Zap, Sparkles, TrendingUp, Search, Activity, Check, Loader2, AlertTriangle, CreditCard, Clock,
 } from "lucide-react";
 import { AutoRefillCard } from "@/components/portal/AutoRefillCard";
 import { FlowPassCard } from "@/components/portal/FlowPassCard";
@@ -22,6 +22,7 @@ const COST_ROWS: { key: string; label: string; icon: typeof Zap }[] = [
   { key: "signal", label: "Generate a play", icon: TrendingUp },
   { key: "deepdive", label: "Deep dive breakdown", icon: Search },
   { key: "scan", label: "Market Pulse scan", icon: Activity },
+  { key: "cashtrap_pass", label: "Cashtrap · 30 minutes of unlimited scans", icon: Clock },
 ];
 
 export function CreditsClient() {

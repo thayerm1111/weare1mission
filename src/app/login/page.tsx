@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { LoginExperience } from "./LoginExperience";
 import { buildMetadata } from "@/lib/metadata";
+import { cashtrapMetadata } from "@/lib/cashtrap/metadata";
 
-export const metadata: Metadata = {
+const loginMetadata: Metadata = {
   ...buildMetadata({
     title: "Log in — One Mission",
     description: "Sign in to your One Mission trading workspace. Your intelligence, tools and connected accounts, together.",
@@ -15,6 +16,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#08090b" };
 
-export default function LoginPage({ searchParams }: { searchParams: { redirect?: string | string[] } }) {
+type Props = { searchParams: { redirect?: string | string[] } };
+
+export function generateMetadata({ searchParams }: Props): Metadata {
+  return searchParams.redirect === "/portal/cashtrap" ? cashtrapMetadata : loginMetadata;
+}
+
+export default function LoginPage({ searchParams }: Props) {
   return <LoginExperience redirect={searchParams.redirect} />;
 }

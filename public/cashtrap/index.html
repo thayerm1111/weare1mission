@@ -5,7 +5,7 @@
 <title>Cashtrap</title>
 <meta name="description" content="A Market Direct five-minute forex scanner with ranked directional setups, interactive candles and six technical confirmations.">
 <link rel="icon" href="./cashtrap-favicon.png?v=moneybag" type="image/png"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./flags.css"><link rel="stylesheet" href="./watch.css">
-<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css">
+<link rel="stylesheet" href="./momentum-example.css"><link rel="stylesheet" href="./member.css?v=pass1">
 </head>
 <body>
 <header class="top"><div class="topinner">
@@ -13,7 +13,7 @@
 <div class="topactions"><button class="plain guide-btn" data-open="guide"><i data-i="book"></i><span>Signal guide</span></button><span class="brandline"></span><a class="feedbtn creditbtn" id="creditBalance" href="/portal/credits" target="_top">Your credits</a></div>
 </div></header>
 <main>
-<div class="heading"><div><div class="breadcrumb"><span class="smallmark"></span> Market Direct · Five-minute FX</div><h1 class="cashtrap-wordmark"><img src="./cashtrap-mark.png?v=moneybag" alt="" width="54" height="54"><span>Cashtrap</span></h1></div><div class="head-actions"><span id="modeBadge" class="modebadge pending"><span></span><b id="modeName">Ready to scan</b></span><button id="scanBtn" class="primary"><i data-i="scan"></i><span>Scan pairs · 3 credits</span></button></div></div>
+<div class="heading"><div><div class="breadcrumb"><span class="smallmark"></span> Market Direct · Five-minute FX</div><h1 class="cashtrap-wordmark"><img src="./cashtrap-mark.png?v=moneybag" alt="" width="54" height="54"><span>Cashtrap</span></h1></div><div class="head-actions"><span id="modeBadge" class="modebadge pending"><span></span><b id="modeName">Checking access…</b></span><button type="button" id="unlockBtn" class="primary" hidden><i data-i="clock"></i><span>Unlock · 10 credits</span></button><button type="button" id="scanBtn" class="primary" hidden><i data-i="scan"></i><span>Scan pairs</span></button><button type="button" id="checkPass" class="secondary" hidden>Check access</button></div></div>
 <div class="scan-feedback" id="scanFeedback" aria-live="polite" hidden><span id="feedbackText"></span><a id="billingAction" target="_top" hidden></a></div>
 <section class="strip" aria-label="Selected pair outlook">
 <div class="signalmetric"><div class="direction-logo" id="directionIcon"></div><div><div class="eyebrow" id="trapTitle">Entry trap · 5m</div><div class="signalline"><strong id="direction">—</strong><span id="signalPair"></span></div><small id="signalWindow">Waiting for candle data</small></div></div>
@@ -45,5 +45,5 @@
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </main>
 <dialog id="modal"><div id="modalContent"></div></dialog>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=pass1"></script>
 </body></html>

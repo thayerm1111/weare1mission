@@ -21,7 +21,7 @@
  .heading .cashtrap-wordmark img{width:31px;height:31px}
 }
 @media(max-width:780px){
- #scanBtn,.mobile-pair select,.rankings .pairpick{min-height:44px}
+ #scanBtn,#unlockBtn,#checkPass,.mobile-pair select,.rankings .pairpick{min-height:44px}
  .charthead .full-btn,.charttools button{width:44px;height:44px;min-width:44px}
  .instrument-title{position:relative;min-height:44px;padding-right:20px}
  .instrument-title .pairdrop{position:absolute;inset:0;width:100%;height:100%;margin:0;padding-right:2px;justify-content:end}
@@ -38,3 +38,5 @@
  .chartfoot{padding-inline:5px}
  .chartfoot .utc{padding-left:4px;margin:0}
 }
+
+#modeName { font-variant-numeric: tabular-nums }
