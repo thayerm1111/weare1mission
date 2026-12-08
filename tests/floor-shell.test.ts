@@ -7,7 +7,7 @@ import { FLOOR_ASK_KEY, FLOOR_ASK_MAX_AGE_MS, FLOOR_ASK_MAX_LEN, leaveFloorQuest
 
 /*
  * THE REDESIGNED SHELL AND THE FLOOR (owner 11-20). What is pinned here is what must not drift:
- *   • the eight trading destinations and their shared desktop and phone dock;
+ *   • the ten trading destinations and their shared desktop and phone dock;
  *   • the redesign is available to active members, with classic support available to admins;
  *   • The Floor's own route reads and never charges or writes; one priced tap exists and it is the
  *     existing "See the play";
@@ -21,22 +21,22 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
 });
 
 /* ── destinations ── */
-test('the eight trading destinations use the OM OS name and keep community pages outside the workspace', () => {
-  assert.deepEqual(NAV.map((n) => n.label), ['OM OS', 'OM AI Plays', 'GENX', 'STRATA', 'Market Pulse', 'FLOW', 'Nitrous', 'Atlas Command Center']);
-  assert.deepEqual(NAV.map((n) => n.href), ['/portal/trading', '/portal/signals', '/portal/genx', '/portal/strata', '/portal/trading?view=pulse', '/portal/trading?view=flow', '/portal/nitrous', '/command-center']);
+test('the ten trading destinations use the OM OS name and keep community pages outside the workspace', () => {
+  assert.deepEqual(NAV.map((n) => n.label), ['OM OS', 'OM AI Plays', 'GENX', 'STRATA', 'Market Pulse', 'FLOW', 'Nitrous', 'Gold Automation', 'Atlas Command Center', 'Cashtrap']);
+  assert.deepEqual(NAV.map((n) => n.href), ['/portal/trading', '/portal/signals', '/portal/genx', '/portal/strata', '/portal/trading?view=pulse', '/portal/trading?view=flow', '/portal/nitrous', '/portal/gold', '/command-center', '/portal/cashtrap']);
   const all = JSON.stringify({ NAV }).toLowerCase();
-  for (const gone of ['leaderboard', 'leadership', 'inner circle', 'community', 'training', 'academy', 'schedule', 'collection', 'experiences', 'updates', 'team', 'prospects', 'comp-plan', 'rapid', 'matty', 'genfx', 'cashtrap', 'xaughost', 'auric', '/portal/om-ai']) {
+  for (const gone of ['leaderboard', 'leadership', 'inner circle', 'community', 'training', 'academy', 'schedule', 'collection', 'experiences', 'updates', 'team', 'prospects', 'comp-plan', 'rapid', 'matty', 'genfx', 'xaughost', 'auric', '/portal/om-ai']) {
     assert.ok(!all.includes(gone), `"${gone}" is not a destination of the trading platform`);
   }
 });
 
-test('desktop and phone share one dock with all eight canonical destinations', () => {
+test('desktop and phone share one dock with all ten canonical destinations', () => {
   const shell = read('src/components/om/AppShell.tsx');
   const dock = read('src/components/om/AppDock.tsx');
   const apps = dock.slice(dock.indexOf('const APPS = ['), dock.indexOf('export function AppDock('));
   const destinations = [...apps.matchAll(/key: "([^"]+)" as const,[^}]*?dockLabel: "([^"]+)", href: "([^"]+)"/g)];
-  assert.deepEqual(destinations.map((item) => item[1]), ['floor', 'atlas', 'genx', 'strata', 'plays', 'pulse', 'flow', 'nitrous']);
-  assert.deepEqual(destinations.map((item) => item[2]), ['OM OS', 'Atlas', 'GENX', 'STRATA', 'OM AI Plays', 'Pulse', 'FLOW', 'Nitrous']);
+  assert.deepEqual(destinations.map((item) => item[1]), ['floor', 'atlas', 'genx', 'strata', 'plays', 'pulse', 'flow', 'nitrous', 'gold', 'cashtrap']);
+  assert.deepEqual(destinations.map((item) => item[2]), ['OM OS', 'Atlas', 'GENX', 'STRATA', 'OM AI Plays', 'Pulse', 'FLOW', 'Nitrous', 'Gold', 'Cashtrap']);
   assert.equal(new Set(destinations.map((item) => item[1])).size, NAV.length, 'every product appears once');
   for (const [, key, , href] of destinations) {
     const destination = NAV.find((item) => item.key === key)!;
@@ -47,6 +47,14 @@ test('desktop and phone share one dock with all eight canonical destinations', (
   assert.equal((shell.match(/<AppDock \/>/g) ?? []).length, 1, 'the shared shell renders one dock');
   assert.doesNotMatch(shell, /<nav className="om-tabbar"/, 'the old mobile navigation is not duplicated');
   assert.equal(activeKey('/portal/account', null), null);
+  const css = read('src/components/om/os-dock.css');
+  assert.match(css, /grid-template-columns:\s*repeat\(10,/);
+  const narrow = css.slice(css.indexOf('@media (max-width: 540px)'), css.indexOf('@media (max-width: 359px)'));
+  assert.match(narrow, /overflow-x:\s*auto/);
+  assert.match(narrow, /min-width:\s*48px/);
+  assert.match(narrow, /min-height:\s*48px/);
+  assert.match(dock, /scrollWidth <= event.currentTarget.clientWidth \+ 1\) startDockGesture/);
+  assert.match(read('src/components/om/ProductIcon.tsx'), /src="\/cashtrap\/cashtrap-mark\.png"/);
 });
 
 test('the Atlas dock destination opens the gold desk while Ask Atlas remains an in-place conversation', () => {

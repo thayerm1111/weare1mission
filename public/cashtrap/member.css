@@ -1,0 +1,40 @@
+.creditbtn { text-decoration: none; font-size: .83rem }
+.scan-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 13px; margin: -6px 0 12px; border: 1px solid #514351; border-radius: 7px; background: #221e2a; color: #e0d8e4; font-size: .84rem; line-height: 1.45 }
+.scan-feedback a { color: #d7caff; font-weight: 600; text-underline-offset: 3px }
+#modeBadge { cursor: default }
+.chartempty { padding-inline: 18px; text-align: center }
+.signalmetric .signalline strong { overflow-wrap: anywhere }
+@media(max-width:450px) { .creditbtn { font-size: .74rem } }
+.mobile-pair { display: none }
+@media(max-width:780px){
+ .mobile-pair:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:9px;margin:10px 0 0;padding:4px 0;color:#bec7d9;font-size:.78rem}
+ .mobile-pair select{flex:1;max-width:210px;border:1px solid #343c4b;background:#171d28;color:var(--ink);padding:7px 9px;border-radius:5px;font-size:.84rem}
+ .rankings:has(.brokerbar){height:auto;min-height:0}.rankrows{max-height:none;overflow:visible}
+ main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+@media(max-width:780px){
+ .heading{position:sticky;top:0;z-index:4;padding-block:10px;background:var(--page);box-shadow:0 1px 0 var(--soft-border)}
+ #chartPanel,.rankings{scroll-margin-top:98px}
+}
+@media(max-width:500px){
+ .heading .cashtrap-wordmark{font-size:1.75rem}
+ .heading .cashtrap-wordmark img{width:31px;height:31px}
+}
+@media(max-width:780px){
+ #scanBtn,.mobile-pair select,.rankings .pairpick{min-height:44px}
+ .charthead .full-btn,.charttools button{width:44px;height:44px;min-width:44px}
+ .instrument-title{position:relative;min-height:44px;padding-right:20px}
+ .instrument-title .pairdrop{position:absolute;inset:0;width:100%;height:100%;margin:0;padding-right:2px;justify-content:end}
+ .chartfoot{gap:4px;padding-block:0}
+ .chartfoot .chartdate{min-width:0;flex:1}
+ .chartdate span{overflow-wrap:anywhere}
+ .charttools{gap:0}
+ .charttools > span{margin:0 1px}
+}
+@media(max-width:360px){
+ .charthead{column-gap:5px;padding-inline:8px}
+ .instrument .flagpair{transform:scale(.85);transform-origin:left center;margin-right:-6px}
+ .chartactions #priceBlock{min-width:0}
+ .chartfoot{padding-inline:5px}
+ .chartfoot .utc{padding-left:4px;margin:0}
+}

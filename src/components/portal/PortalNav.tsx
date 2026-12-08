@@ -21,6 +21,7 @@ const REG: Record<string, Item> = {
   training: { href: "/portal/training", label: "Affiliate Academy", icon: GraduationCap },
   compPlan: { href: "/portal/comp-plan", label: "The Comp Plan", icon: Trophy },
   genx: { href: "/portal/genx", label: "GENX", icon: Gem },
+  cashtrap: { href: "/portal/cashtrap", label: "Cashtrap", icon: Target },
   gold: { href: "/portal/gold", label: "Gold Automation", icon: Gem },
   genfx: { href: "/portal/genfx", label: "GEN FX", icon: ArrowLeftRight },
   omai: { href: "/portal/om-ai", label: "OM AI", icon: Sparkles },
@@ -63,7 +64,7 @@ const ONES_UTILITY = ["getApp", "account", "support"];
 const ONES = [...ONES_PRIMARY, ...ONES_UTILITY];
 const BUILDERS = ["training", "tutorials", "stream", "academy", "mission", "getApp", "omai", "prospects", "team", "compPlan", "schedule", "leadership", "resources", "updates", "account", "support", "results", "leaderboard"];
 const BUILDERS_ONLY = ["team", "prospects", "training", "resources", "compPlan"];
-const ONES_ONLY = ["trading", "genx", "genfx", "signals", "xaughost", "charts", "command", "scanner", "scalp", "auric"];
+const ONES_ONLY = ["trading", "cashtrap", "genx", "genfx", "signals", "xaughost", "charts", "command", "scanner", "scalp", "auric"];
 
 // Children shown under "The Floor". Two kinds: live-desk VIEWS (query-param
 // views of /portal/trading) and standalone PAGES (their own routes). Rendered
@@ -84,12 +85,12 @@ const FLOOR_CHILDREN: FloorChild[] = [
   { kind: "page", key: "genx" },
   { kind: "page", key: "gold" },
   { kind: "page", key: "genfx" },   // GEN FX — the GENX engine on EUR/USD and GBP/JPY (owner 10-02)
-  { kind: "view", view: "cashtrap", label: "Cashtrap", icon: Target },   // binary CALL/PUT signals — a Floor tab (owner 10-23)
   { kind: "page", key: "xaughost" },
   { kind: "page", key: "omai" },
   { kind: "page", key: "signals" },
   { kind: "page", key: "auric" },
   { kind: "view", view: "pulse", label: "Market Pulse", icon: Activity },
+  { kind: "page", key: "cashtrap" },
 ];
 // Page keys that now live inside The Floor submenu (used for active detection).
 const FLOOR_PAGE_KEYS = FLOOR_CHILDREN.filter((c): c is Extract<FloorChild, { kind: "page" }> => c.kind === "page").map((c) => c.key);

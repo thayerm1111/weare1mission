@@ -1,0 +1,19 @@
+.om-cashtrap-workspace {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 230px);
+  height: calc(100dvh - 230px);
+  border: 0;
+  border-radius: 16px;
+  background: #101622;
+}
+
+@media (max-width: 600px) {
+  .om-cashtrap-workspace {
+    height: calc(100dvh - 166px);
+    border-radius: 10px;
+  }
+}
+
+.om-os .om-main:has(.om-cashtrap-workspace) { padding-bottom: 0; }
+.om-os .om-main:has(.om-cashtrap-workspace) .om-os-footer { display: none; }

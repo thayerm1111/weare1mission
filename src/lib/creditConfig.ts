@@ -22,6 +22,7 @@ export const DAILY_FREE = Number(process.env.NEXT_PUBLIC_DAILY_FREE_CREDITS ?? 5
 // What each metered action costs. Plays of the Week + Daily Brief are free
 // (cached/shared for everyone) so they aren't listed here.
 export const CREDIT_COST = {
+  cashtrap_scan: 3, // One user-requested scan, including three five-minute watch windows.
   chat: 1,       // one OM AI message
   signal: 3,     // generate a play on OM AI Plays
   deepdive: 1,   // open the full reasoning breakdown

@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Cashtrap Payout Link",
+  "description": "Shows listed forex payouts from your open Market Direct currency menu in Cashtrap.",
+  "version": "1.1.0",
+  "host_permissions": [
+    "https://marketdirectfx.com/*",
+    "https://weare1mission.com/cashtrap/*",
+    "https://www.weare1mission.com/cashtrap/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://marketdirectfx.com/*"
+      ],
+      "js": [
+        "records.js",
+        "market.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://weare1mission.com/cashtrap/*",
+        "https://www.weare1mission.com/cashtrap/*"
+      ],
+      "js": [
+        "records.js",
+        "scanner.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

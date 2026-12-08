@@ -1,11 +1,12 @@
 /** A single set of app identities across the One Mission workspace. */
 export function ProductIcon({ kind, size = "md", className = "" }: {
-  kind: "floor" | "atlas" | "genx" | "plays" | "pulse" | "flow" | "strata" | "nitrous" | "gold";
+  kind: "floor" | "atlas" | "genx" | "plays" | "pulse" | "flow" | "strata" | "nitrous" | "gold" | "cashtrap";
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   return (
     <span className={`om-product-icon om-product-${kind} om-product-icon-${size} ${className}`} aria-hidden="true">
+      {kind === "cashtrap" && <img src="/cashtrap/cashtrap-mark.png" alt="" width={36} height={36} draggable={false} className="om-cashtrap-mark" />}
       {kind === "floor" && <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m5 14 11-10 11 10v13h-8v-9h-6v9H5V14Z"/><path d="m10 10 6-5 6 5" opacity=".35"/></svg>}
       {kind === "gold" && <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m16 3 12 9-4 14H8L4 12 16 3Z"/><path d="m4 12 12 5 12-5M16 3v14m0 0L8 26m8-9 8 9"/><circle cx="16" cy="17" r="2" fill="currentColor" stroke="none"/></svg>}
       {kind === "atlas" && <span className="om-icon-core"><i /><i /><i /></span>}

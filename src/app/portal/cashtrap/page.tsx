@@ -1,8 +1,12 @@
-import { redirect } from "next/navigation";
+import { CashtrapFrame } from "@/components/om/CashtrapFrame";
+import { PortalNotConfigured } from "@/components/portal/PortalNotConfigured";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import "./cashtrap.css";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: { absolute: "Cashtrap | One Mission" } };
 
-/** Cashtrap lives on The Floor as a tab (owner 10-23); this address takes you there. */
 export default function CashtrapPage() {
-  redirect("/portal/trading?view=cashtrap");
+  if (!isSupabaseConfigured) return <PortalNotConfigured />;
+  return <CashtrapFrame />;
 }

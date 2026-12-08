@@ -5,13 +5,13 @@
  *   OM OS · OM AI Plays · GENX · Market Pulse · FLOW · Atlas
  *
  * Nothing else is a destination: no community, no courses, no events, no leaderboards. Account, credits,
- * support and sign-out live in the profile menu. GenX FX lives inside GENX. Other tools (Cashtrap,
- * MFXGHOST, AURIC, Rapid, the standalone OM AI) are simply not listed here — their pages, records and
+ * support and sign-out live in the profile menu. GenX FX lives inside GENX. Other tools
+ * (MFXGHOST, AURIC, Rapid, the standalone OM AI) are simply not listed here — their pages, records and
  * workers are untouched, and a link straight to one still opens it.
  *
  * Pure: no server or browser imports.
  */
-export type NavKey = "floor" | "plays" | "genx" | "pulse" | "flow" | "atlas" | "strata" | "nitrous" | "gold";
+export type NavKey = "floor" | "plays" | "genx" | "pulse" | "flow" | "atlas" | "strata" | "nitrous" | "gold" | "cashtrap";
 
 export type NavItem = {
   key: NavKey; label: string; href: string;
@@ -31,6 +31,7 @@ export const NAV: NavItem[] = [
   { key: "nitrous", label: "Nitrous", href: "/portal/nitrous", tab: "Nitrous" },
   { key: "gold", label: "Gold Automation", href: "/portal/gold", tab: "Gold" },
   { key: "atlas", label: "Atlas Command Center", href: "/command-center", tab: "Atlas", hard: true },
+  { key: "cashtrap", label: "Cashtrap", href: "/portal/cashtrap", tab: "Cashtrap" },
 ];
 
 /** Four stable places on a phone. The individual engines keep their canonical destinations. */
@@ -47,7 +48,7 @@ export const APP_TABS: { key: AppTabKey; label: string; href: string; hard?: boo
 export function activeTabKey(pathname: string, view: string | null | undefined): AppTabKey | null {
   if ((pathname || "").replace(/\/+$/, "") === "/portal/tools") return "tools";
   const key = activeKey(pathname, view);
-  return key === "genx" || key === "plays" || key === "pulse" || key === "strata" || key === "nitrous" || key === "gold" ? "tools" : key;
+  return key === "genx" || key === "plays" || key === "pulse" || key === "strata" || key === "nitrous" || key === "gold" || key === "cashtrap" ? "tools" : key;
 }
 
 /** Which destination a page belongs to. An inline Floor view (?view=) lights the tool it shows. */
@@ -58,6 +59,7 @@ export function activeKey(pathname: string, view: string | null | undefined): Na
   if (p === "/portal/genx" || p.startsWith("/portal/genx/") || p === "/portal/genfx" || p.startsWith("/portal/genfx/")) return "genx";
   if (p === "/portal/strata" || p.startsWith("/portal/strata/")) return "strata";
   if (p === "/portal/nitrous" || p.startsWith("/portal/nitrous/")) return "nitrous";
+  if (p === "/portal/cashtrap" || p.startsWith("/portal/cashtrap/")) return "cashtrap";
   if (p === "/portal/gold" || p.startsWith("/portal/gold/")) return "gold";
   if (p === "/portal/trading" || p === "/portal" || p === "/floor-preview") {
     const v = String(view ?? "").toLowerCase();

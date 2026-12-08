@@ -1,0 +1,8 @@
+Cashtrap Payout Link · Chrome
+
+1. Download and unzip Cashtrap Payout Link.
+2. Open chrome://extensions, turn on Developer mode, choose Load unpacked, and select the folder containing manifest.json.
+3. Reload both Cashtrap and Market Direct in the same Chrome profile.
+4. In Market Direct, select a five-minute expiry. Open Options → Currencies, clear the search, and leave that asset menu open. Switch back to Cashtrap.
+
+The extension passes only currency symbols and the listed payout percentages from the open menu to Cashtrap. The observation time marks when the list was read. The broker controls when its displayed rates update, including while its tab is in the background. In Cashtrap, eligibility also depends on fresh candle coverage. Close the asset menu to suspend the link. Remove the extension from chrome://extensions at any time.

@@ -1,0 +1,82 @@
+/* Cashtrap distinguishes a qualified entry from levels being watched. */
+:root {
+  --trap-up: #78b4ff;
+  --trap-down: #ff797f;
+  --trap-idle: #aeb9cb;
+}
+.minidot.up { background: var(--trap-up) }
+.minidot.down { background: var(--trap-down) }
+.strip.up { --signal: var(--trap-up) }
+.strip.down { --signal: var(--trap-down) }
+.strip.wait { --signal: var(--trap-idle) }
+.strip.up #directionIcon { background-color: #142941; border-color: #365c88 }
+.strip.down #directionIcon { background-color: #361e29; border-color: #76414f }
+.strip.wait #directionIcon { background-color: #1d2632; border-color: #3b4656 }
+#directionIcon:has(.trap-mark) { display: grid; position: relative; flex: none; place-items: center; width: clamp(44px,4vw,62px); color: var(--signal); border-radius: 11px }
+#directionIcon .trap-mark { display: block; width: 84%; height: 84% }
+.strip:is(.up,.down) #direction { color: var(--signal) }
+.trap-badge { --trap-accent: var(--trap-idle); display: inline-flex; align-items: center; justify-content: center; gap: 3px; border: 1px solid #3b4350; border-radius: 5px; padding: 3px 4px; background-color: #252d38; color: var(--trap-accent); font: 650 .67rem/1 var(--mono); letter-spacing: .015em; white-space: nowrap }
+.trap-badge.up, .rankbadge.trap-badge.up { --trap-accent: var(--trap-up); color: var(--trap-up); border-color: #324e70; background-color: #172a40 }
+.trap-badge.down, .rankbadge.trap-badge.down { --trap-accent: var(--trap-down); color: var(--trap-down); border-color: #673e4c; background-color: #33212d }
+.trap-badge.wait, .rankbadge.trap-badge.wait { color: var(--trap-idle); background-color: #262c36 }
+.trap-badge .trap-mark { width: 16px; height: 15px; display: block; stroke-width: 2.25 }
+.watchmetric { display: inline-flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; font-family: var(--sans); font-size: .84rem; color: #b7bed0; line-height: 1.2; letter-spacing: -.01em }
+.watchmetric b { font-family: var(--mono); font-size: clamp(.85rem,1.09vw,1.12rem); font-weight: 570; font-variant-numeric: tabular-nums; color: #e2e7f1; letter-spacing: -.04em }
+.watchplans { padding: 11px 16px 13px; background: #131a25; border-top: 1px solid #29313e }
+.watchplans[hidden] { display: none }
+.watchhead { display: flex; align-items: baseline; gap: 5px 12px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 7px; color: #dbe1eb; font: 570 .8rem/1.3 var(--sans) }
+.watchhead small, .watchhead span:not(:first-child) { color: #a8b4c7; font-size: .73rem; line-height: 1.3; font-weight: 440 }
+.watchcards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,185px),1fr)); gap: 7px }
+.watchcard { --watch-tone: #aeb9ca; display: grid; grid-template-columns: minmax(0,1fr) auto; grid-auto-flow: row; align-content: start; align-items: center; gap: 4px 8px; padding: 9px 11px; border: 1px solid #354050; border-left: 2px solid color-mix(in srgb,var(--watch-tone) 50%,#253142); border-radius: 6px; background: linear-gradient(108deg,color-mix(in srgb,var(--watch-tone) 5%,#121923), #131a25 85%); min-width: 0 }
+.watchcard.up, .rowwatch > .up { --watch-tone: var(--trap-up) }
+.watchcard.down, .rowwatch > .down { --watch-tone: var(--trap-down) }
+.watchlabel { color: var(--watch-tone); font: 570 .77rem/1.35 var(--sans) }
+.watchprice { justify-self: end; font: 600 .83rem/1.3 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.025em; white-space: nowrap; color: #e1e6ef }
+.watchdetail, .watchmissing { grid-column: 1/-1; font-size: .74rem; line-height: 1.45; overflow-wrap: anywhere; text-align: left }
+.watchdetail { color: #b9c4d5 }
+.watchmissing { color: #a0acbf }
+.watchdetail b, .watchmissing b { font-weight: 570; color: #d7dce6 }
+.rankings .rankrow:has(.rowwatch) { padding-block: 6px 7px }
+.pairpick:has(.rowwatch) { row-gap: 4px }
+.rowwatch { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; grid-column: 1/-1; width: 100%; min-width: 0; color: #abb5c6; text-align: left; font: .66rem/1.3 var(--sans) }
+.rowwatch > span { display: inline-flex; gap: 3px; align-items: baseline; min-width: 0; max-width: 100%; padding: 2px 4px; border: 1px solid #30394a; border-radius: 3px; color: #b8c3d4; background: #151c28; white-space: normal; overflow-wrap: anywhere }
+.rowwatch b, .rowwatch strong { color: var(--watch-tone,#dbe0ee); font-weight: 570; font-variant-numeric: tabular-nums }
+.rowwatch[hidden], .rowwatch:empty { display: none }
+.livequote-state, .candleclock { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; line-height: 1.35; color: #b8c3d4; font-size: .72rem; font-weight: 470 }
+#priceBlock .livequote-state, #priceBlock .candleclock { display: flex; margin-top: 3px }
+.livequote-state::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor }
+.livequote-state.live, .livequote-state[data-state='live'] { color: #88cfb5 }
+.livequote-state.replay, .livequote-state[data-state='replay'] { color: #c3b2e7 }
+.livequote-state.stale, .livequote-state[data-state='stale'], .candleclock.stale { color: #d5b78e }
+.candleclock { color: #aab6c9; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: normal }
+.livequote-state:empty, .candleclock:empty { display: none !important }
+@media(min-width:781px) {
+  .rankings { --rank-signal: 56px; --rank-score: 37px }
+  .workspace:has(.watchplans:not([hidden])) .rankings { height: calc(var(--chart-height) + 280px) }
+}
+@media(max-width:980px) and (min-width:781px) {
+  .watchplans { padding-inline: 11px }
+  .rankings { --rank-signal: 48px }
+  .trap-badge { font-size: .6rem; padding-inline: 3px; gap: 2px }
+  .trap-badge .trap-mark { width: 13px; height: 13px }
+}
+@media(max-width:780px) {
+  #directionIcon:has(.trap-mark) { width: 40px; border-radius: 8px }
+  .watchplans { padding-inline: 12px }
+  .watchmetric b { font-size: .86rem }
+}
+@media(max-width:500px) {
+  #directionIcon:has(.trap-mark) { width: 32px; border-radius: 7px }
+  .watchplans { padding: 8px 9px }
+  .watchcards { grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 5px }
+  .watchcard { padding: 7px; grid-template-columns: minmax(0,1fr); gap: 2px }
+  .watchprice { justify-self: start }
+  .watchdetail, .watchmissing { font-size: .69rem }
+  .watchhead { font-size: .75rem }
+  .watchhead small { font-size: .68rem }
+  .watchmetric { font-size: .7rem; gap: 3px 4px }
+  .watchmetric b { font-size: .78rem }
+  .livequote-state, .candleclock { font-size: .65rem }
+  .trap-badge { font-size: .61rem; padding-inline: 3px; gap: 2px }
+  .trap-badge .trap-mark { width: 13px; height: 13px }
+}

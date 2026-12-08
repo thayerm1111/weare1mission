@@ -12,10 +12,10 @@
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   align-items: end;
   gap: 4px;
-  width: min(760px, calc(100% - 32px));
+  width: min(836px, calc(100% - 32px));
   margin: 0;
   padding: 8px 18px 9px;
   border: 1px solid rgb(var(--om-fg) / .16);
@@ -79,6 +79,7 @@
   transition: transform 220ms cubic-bezier(.2,.75,.25,1), filter 220ms ease;
 }
 .om-os .om-os-dock .om-product-icon > svg { width: 75%; height: 75%; }
+.om-cashtrap-mark { display: block; width: 88%; height: 88%; object-fit: contain; }
 .om-os .om-product-floor { color: var(--om-text-2); }
 .om-os .om-product-genx { color: var(--om-gold, #cfb174); }
 .om-os .om-product-gold { color: var(--om-gold, #cfb174); }
@@ -161,17 +162,31 @@
     border-radius: 24px;
   }
   .om-os .om-os-dock .om-os-app { min-height: 56px; padding: 0 1px 3px; gap: 3px; border-radius: 12px; }
-  .om-os .om-os-dock .om-product-icon { width: 32px; height: 32px; }
+  .om-os .om-os-dock .om-product-icon { width: 32px; height: 32px; max-width: 100%; }
   .om-os .om-os-dock .om-os-app-title { font-size: 9px; letter-spacing: -.025em; }
   .om-os .om-os-dock .om-os-title-full { display: none; }
   .om-os .om-os-dock .om-os-title-short { display: inline; }
   .om-os .om-os-dock .om-os-app[aria-current="page"]::after { bottom: -5px; width: 14px; left: calc(50% - 7px); }
   .om-os .om-mobile-screen { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
 }
+@media (max-width: 540px) {
+  .om-os .om-os-dock {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--om-fg) / .25) transparent;
+    scroll-padding-inline: 6px;
+  }
+  .om-os .om-os-dock[data-scrollable] { touch-action: pan-x pan-y pinch-zoom; }
+  .om-os .om-os-dock .om-os-app { flex: 1 0 48px; min-width: 48px; min-height: 48px; }
+  .om-os .om-os-dock .om-os-app-title { font-size: 10px; }
+}
 @media (max-width: 359px) {
   .om-os .om-os-dock { width: calc(100% - 12px); padding-inline: 3px; border-radius: 20px; }
   .om-os .om-os-dock .om-product-icon { width: 31px; height: 31px; }
-  .om-os .om-os-dock .om-os-app-title { font-size: 8.5px; }
+
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .om-app.om-os { --om-dock-clearance: calc(86px + env(safe-area-inset-bottom, 0px)); }

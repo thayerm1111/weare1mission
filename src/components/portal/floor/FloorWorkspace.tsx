@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { redirect, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, Sparkles, Zap, Activity, TrendingUp, Gem, Link2, Volume2, VolumeX, Maximize2, Minimize2, Brain, Timer, ArrowLeftRight, Target } from "lucide-react";
 import MattyPips from "@/components/matty-pips/MattyPips";
 import { FloorHome } from "./FloorHome";
@@ -16,7 +16,6 @@ import { OmAiChat } from "../OmAiChat";
 import { SignalGenerator } from "../SignalGenerator";
 import { FlowIntro } from "./FlowTour";
 import RapidDesk from "../rapid/RapidDesk";
-import { CashtrapDashboard } from "@/components/cashtrap/CashtrapDashboard";
 
 /* The Floor workspace — a dark trading-desk shell around the launcher (home) and
    the in-desk tools. Adds: a premium entry transition (with a tasteful WebAudio
@@ -39,7 +38,7 @@ const VIEW_TABS = [
   { id: "matty", label: "Matty Pips" },
   { id: "genx", label: "GENX" },
   { id: "genfx", label: "GEN FX" },
-  { id: "cashtrap", label: "Cashtrap" },   // binary CALL/PUT signals (owner 10-23: on The Floor for members, live plays locked)
+  { id: "cashtrap", label: "Cashtrap" },
   { id: "omai", label: "OM AI" },
   { id: "signals", label: "OM AI Plays" },
   { id: "pulse", label: "Market Pulse" },
@@ -55,7 +54,7 @@ const SWITCHER: SwitchItem[] = [
   { key: "matty", label: "Matty Pips", icon: Brain, view: "matty" },
   { key: "genx", label: "GENX", icon: Gem, view: "genx" },
   { key: "genfx", label: "GEN FX", icon: ArrowLeftRight, view: "genfx" },
-  { key: "cashtrap", label: "Cashtrap", icon: Target, view: "cashtrap" },
+  { key: "cashtrap", label: "Cashtrap", icon: Target, href: "/portal/cashtrap" },
   { key: "omai", label: "OM AI", icon: Sparkles, view: "omai" },
   { key: "signals", label: "OM AI Plays", icon: Zap, view: "signals" },
   { key: "pulse", label: "Market Pulse", icon: Activity, view: "pulse" },
@@ -147,6 +146,8 @@ export function FloorWorkspace({ isCaller = false, followerCount = 0, bare = fal
 
   // A tool that has its own design in the new shell draws on the shell's page itself, not inside this
   // workspace's dark frame and cream sheet (owner 11-20 brief): FLOW and Market Pulse.
+  // Existing bookmarked Floor URLs open the same scanner as the OS dock.
+  if (tab === "cashtrap") redirect("/portal/cashtrap");
   if (bare && tab === "flow") return <FlowDesk />;
   if (bare && tab === "pulse") return <MarketPulse />;
   if (bare && (tab === "genx" || tab === "genfx")) return <GenxWorkspace initialMarket={tab === "genfx" ? "fx" : "gold"} />;
@@ -189,7 +190,6 @@ export function FloorWorkspace({ isCaller = false, followerCount = 0, bare = fal
             {tab === "flow" && <FlowDesk />}
             {tab === "genx" && <GenxDesk />}
             {tab === "genfx" && <GenFxDesk />}
-            {tab === "cashtrap" && <CashtrapDashboard embedded />}
             {tab === "omai" && <OmAiChat />}
             {tab === "signals" && <SignalGenerator />}
             {tab === "plays" && <LivePlays isCaller={isCaller} followerCount={followerCount} />}

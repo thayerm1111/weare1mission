@@ -1,0 +1,22 @@
+.momentum-example { margin-top: 15px; border: 1px solid #3b4052; border-radius: 8px; color: var(--ink); background: #151a25; overflow: hidden }
+.momentum-example summary { position: relative; display: block; list-style: none; padding: 11px 30px 11px 12px; cursor: pointer; background: #1d2130; font: 580 .88rem/1.4 var(--sans) }
+.momentum-example summary::-webkit-details-marker { display: none }
+.momentum-example summary::after { content: ''; position: absolute; right: 14px; top: 50%; width: 6px; height: 6px; border-right: 1.6px solid #c1b1ee; border-bottom: 1.6px solid #c1b1ee; transform: translateY(-65%) rotate(45deg) }
+.momentum-example[open] summary::after { transform: translateY(-25%) rotate(225deg) }
+.momentum-example summary:focus-visible { outline: 2px solid var(--lavender); outline-offset: -3px }
+.momentum-example time { display: block; color: #abb6c8; margin-top: 2px; font: .72rem/1.4 var(--mono) }
+.example-body { padding: 12px; color: #b7c2d2; font: .81rem/1.45 var(--sans); border-top: 1px solid #323949 }
+.example-result { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 9px; color: #e4e7ee }
+.momentum-example .example-window, .momentum-example .example-times { margin: 5px 0 0; font-size: .72rem; color: #aab6c8; line-height: 1.4 }
+.example-measures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border: 1px solid #303848; background: #101722; border-radius: 5px; margin: 9px 0 12px; padding: 7px 0 }
+.example-measures div { padding: 0 8px }
+.example-measures div + div { border-left: 1px solid #343d4c }
+.example-measures dt { font-size: .7rem; color: #acb9cd }
+.example-measures dd { color: #e4eaf6; margin: 1px 0 0; font: 560 .92rem/1.4 var(--mono); font-variant-numeric: tabular-nums }
+.example-facts { margin: 4px 0 0 }
+.example-facts > div { display: grid; grid-template-columns: 74px minmax(0,1fr); gap: 6px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #2b3341 }
+.example-facts > div:last-child { border-bottom: 0; padding-bottom: 0 }
+.example-facts dt { font-weight: 550; color: #dae1ed }
+.example-facts dd { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 7px }
+.example-facts b { color: #e0d8fc; font: 510 .75rem/1.35 var(--mono); white-space: nowrap }
+.example-facts small { color: #aebacd; font-size: .71rem }
