@@ -22,7 +22,7 @@ export const DAILY_FREE = Number(process.env.NEXT_PUBLIC_DAILY_FREE_CREDITS ?? 5
 // What each metered action costs. Plays of the Week + Daily Brief are free
 // (cached/shared for everyone) so they aren't listed here.
 export const CREDIT_COST = {
-  cashtrap_pass: 10, // Thirty minutes of unlimited Cashtrap scans from explicit unlock.
+  cashtrap_pass: 10, // Thirty minutes from explicit unlock; Cashtrap is included with an active FLOW Pass.
   chat: 1,       // one OM AI message
   signal: 3,     // generate a play on OM AI Plays
   deepdive: 1,   // open the full reasoning breakdown
@@ -73,6 +73,7 @@ export const SUITE = {
  * still TRADES normally — they are simply never charged for it, and never credit-paused.
  *
  * Since 11-02 it also covers GEN FX reads and OM AI Plays (generating plays and opening their breakdown).
+ * Cashtrap usage is also included: scans, pair searches, charts and currency strength, without credit charges.
  *
  * WHAT IT DOES NOT COVER. Everything else on the site (ATLAS / Command Center, OM AI chat, Market Pulse,
  * MFXGHOST, chart reads, the scalp tool, the strategy scanner) still costs credits, and the Pass tops the member up to
@@ -108,9 +109,10 @@ export const FLOW_PASS = {
  * credits would be ATLAS and the other products." GENX and GEN FX reads both charge `genx`; FLOW is
  * `flow_autorun` (and its trade fees, flowBilling); OM AI Plays charges `signal`, a name it shares with the
  * scalp tool and the strategy scanner, so its routes opt in per call (credits.ts CreditOpts) rather than
- * the feature being listed here. ATLAS (`command_center`, voice minutes) and the rest stay on credits.
+ * the feature being listed here. Cashtrap access (`cashtrap_pass`) is included while the Pass is active.
+ * ATLAS (`command_center`, voice minutes) and the rest stay on credits.
  */
-export const PASS_COVERED: ReadonlyArray<Feature> = ["flow_autorun", "genx"];
+export const PASS_COVERED: ReadonlyArray<Feature> = ["flow_autorun", "genx", "cashtrap_pass"];
 export const isPassCovered = (f: Feature): boolean => PASS_COVERED.includes(f);
 
 /** Fair use on the one covered feature that is an on-demand AI call: the reads per member per 24 hours the AI is asked to write up. It limits the story, never the read (credits.ts). */

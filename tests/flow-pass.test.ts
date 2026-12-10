@@ -61,14 +61,15 @@ test('no subscription is not a Pass', () => {
   assert.equal(isFlowPass(null), false);
 });
 
-test('the Pass covers FLOW automation and GENX, and nothing else', () => {
+test('the Pass covers FLOW automation, GENX and Cashtrap while other features keep their billing rules', () => {
   assert.equal(isPassCovered('flow_autorun'), true);
   assert.equal(isPassCovered('genx'), true);
+  assert.equal(isPassCovered('cashtrap_pass'), true);
   // Everything the member still pays for out of their 50 monthly credits.
   for (const f of ['chat', 'signal', 'scan', 'ghost', 'deepdive', 'chartread', 'command', 'command_center'] as const) {
     assert.equal(isPassCovered(f), false, `${f} must NOT be free with the Pass`);
   }
-  assert.equal(PASS_COVERED.length, 2);
+  assert.equal(PASS_COVERED.length, 3);
 });
 
 test('every covered feature is a real metered feature', () => {

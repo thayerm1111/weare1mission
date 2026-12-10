@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     if (!scan || serverNow >= scan.expiresAt) return respond({ error: "market_unavailable" }, 503);
     return respond({
       symbol, scan: { ...scan, watchExpiresAt: Math.min(scan.expiresAt, pass.expiresAt) },
-      accessType: "pass", passExpiresAt: pass.expiresAt, serverNow, cost: 0,
+      accessType: pass.included ? "flow_pass" : "pass", passExpiresAt: pass.expiresAt, serverNow, cost: 0,
     });
   } catch {
     return respond({ error: "pair_unavailable" }, 503);

@@ -26,9 +26,23 @@ export async function scanMember(request: Request) {
   return { db, userId: ctx.user.id };
 }
 
-type Pass = { id: string; startsAt: number; expiresAt: number };
+type Pass = { id: string | null; startsAt: number; expiresAt: number; included?: boolean };
+
+/** The database shares this entitlement check with the atomic unlock/scan RPCs. */
+async function includedAccess(db: Admin, userId: string): Promise<Pass | null> {
+  const { data, error } = await db.rpc("cashtrap_flow_pass_access", { p_user: userId });
+  // Do not turn a failed subscription lookup into an offer to debit credits.
+  if (error || !data || typeof data.eligible !== "boolean") throw new Error("Subscription lookup failed");
+  if (!data.eligible) return null;
+  if (!Number.isSafeInteger(data.startsAt) || !Number.isSafeInteger(data.expiresAt) ||
+      data.startsAt > Date.now() / 1000 || data.expiresAt <= data.startsAt) throw new Error("Invalid subscription access");
+  return data.expiresAt * 1000 > Date.now()
+    ? { id: null, startsAt: data.startsAt, expiresAt: data.expiresAt, included: true } : null;
+}
 
 export async function activePass(db: Admin, userId: string): Promise<Pass | null> {
+  const included = await includedAccess(db, userId);
+  if (included) return included;
   const { data, error } = await db.from("cashtrap_time_passes").select("id,starts_at,expires_at")
     .eq("user_id", userId).gt("expires_at", new Date().toISOString()).order("expires_at", { ascending: false })
     .limit(1).maybeSingle();
@@ -40,10 +54,13 @@ export async function activePass(db: Admin, userId: string): Promise<Pass | null
   return expiresAt * 1000 > Date.now() ? { id: data.id, startsAt, expiresAt } : null;
 }
 
-export function passState(pass: Pick<Pass, "startsAt" | "expiresAt"> | null) {
+export function passState(pass: Pick<Pass, "startsAt" | "expiresAt" | "included"> | null) {
   const serverNow = Math.floor(Date.now() / 1000);
-  return { active: !!pass && serverNow < pass.expiresAt, startsAt: pass?.startsAt ?? null,
-    expiresAt: pass?.expiresAt ?? null, serverNow, cost, durationSeconds };
+  const active = !!pass && serverNow < pass.expiresAt;
+  const included = active && pass?.included === true;
+  return { active, included, accessType: included ? "flow_pass" : "pass", startsAt: pass?.startsAt ?? null,
+    expiresAt: pass?.expiresAt ?? null, serverNow, cost: included ? 0 : cost,
+    durationSeconds: included ? null : durationSeconds };
 }
 
 export function compactScan(scan: CashtrapScan) {
@@ -54,17 +71,22 @@ export function compactScan(scan: CashtrapScan) {
   };
 }
 
-export type Receipt = { requestId: string; watchExpiresAt: number; snapshot: unknown; accessType: "pass" | "legacy" };
+export type Receipt = { requestId: string; watchExpiresAt: number; snapshot: unknown; accessType: "pass" | "legacy" | "flow_pass" };
 export async function readWatch(db: Admin, userId: string, requestId: string | null): Promise<Receipt | null> {
-  let query = db.from("cashtrap_scan_receipts").select("request_id,watch_expires_at,snapshot,pass_id")
+  let query = db.from("cashtrap_scan_receipts").select("request_id,watch_expires_at,snapshot,pass_id,subscription_access")
     .eq("user_id", userId).not("completed_at", "is", null);
   query = requestId ? query.eq("request_id", requestId) : query.gt("watch_expires_at", new Date().toISOString());
   const { data, error } = await query.order("completed_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Watch lookup failed");
   if (!data) return null;
-  const watchExpiresAt = Math.floor(Date.parse(data.watch_expires_at) / 1000);
+  let watchExpiresAt = Math.floor(Date.parse(data.watch_expires_at) / 1000);
   if (!Number.isFinite(watchExpiresAt)) throw new Error("Invalid watch expiry");
-  return { requestId: data.request_id, watchExpiresAt, snapshot: data.snapshot, accessType: data.pass_id ? "pass" : "legacy" };
+  if (data.subscription_access) {
+    const included = await includedAccess(db, userId);
+    watchExpiresAt = included ? Math.min(watchExpiresAt, included.expiresAt) : 0;
+  }
+  return { requestId: data.request_id, watchExpiresAt, snapshot: data.snapshot,
+    accessType: data.subscription_access ? "flow_pass" : data.pass_id ? "pass" : "legacy" };
 }
 
 export async function watchResponse(receipt: Receipt, firstScan?: CashtrapScan) {

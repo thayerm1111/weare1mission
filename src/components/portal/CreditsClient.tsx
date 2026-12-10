@@ -29,6 +29,7 @@ export function CreditsClient() {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [costs, setCosts] = useState<Costs>({});
+  const [flowPassActive, setFlowPassActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
@@ -42,6 +43,7 @@ export function CreditsClient() {
       if (d.balance) setBalance(d.balance);
       if (Array.isArray(d.packs)) setPacks(d.packs);
       if (d.costs) setCosts(d.costs);
+      setFlowPassActive(d.pass === true);
     } catch { /* ignore */ }
     finally { setLoading(false); }
   }, []);
@@ -88,7 +90,7 @@ export function CreditsClient() {
       )}
       {banner === "pass" && (
         <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-navy/[0.04] px-4 py-3 text-sm text-navy">
-          <Check className="h-4 w-4" /> Your FLOW Pass is live — GENX, GEN FX, OM AI Plays and FLOW are unlimited from now on.
+          <Check className="h-4 w-4" /> Your FLOW Pass is live — GENX, GEN FX, OM AI Plays, FLOW and Cashtrap are unlimited while your plan is active.
         </div>
       )}
       {banner === "canceled" && (
@@ -133,15 +135,16 @@ export function CreditsClient() {
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {COST_ROWS.map((c) => {
             const Icon = c.icon; const cost = costs[c.key];
+            const cashtrapIncluded = c.key === "cashtrap_pass" && flowPassActive;
             return (
               <li key={c.key} className="flex items-center justify-between rounded-lg bg-offwhite/60 px-3 py-2">
-                <span className="flex items-center gap-2 text-sm text-charcoal/75"><Icon className="h-4 w-4 text-primary" /> {c.label}</span>
-                <span className="text-sm font-bold text-navy">{cost ?? "—"} {cost === 1 ? "credit" : "credits"}</span>
+                <span className="flex items-center gap-2 text-sm text-charcoal/75"><Icon className="h-4 w-4 text-primary" /> {cashtrapIncluded ? "Cashtrap · unlimited usage" : c.label}</span>
+                <span className="text-sm font-bold text-navy">{cashtrapIncluded ? "Included" : <>{cost ?? "—"} {cost === 1 ? "credit" : "credits"}</>}</span>
               </li>
             );
           })}
         </ul>
-        <p className="mt-3 text-[11px] text-charcoal/45">GENX, GEN FX, OM AI Plays and FLOW are included free with the FLOW Pass; ATLAS and the other tools use credits. Plays of the Week and the Daily Market Brief are free for everyone — they’re shared across the whole community.</p>
+        <p className="mt-3 text-[11px] text-charcoal/45">GENX, GEN FX, OM AI Plays, FLOW and Cashtrap are included with an active FLOW Pass. Cashtrap is otherwise 10 credits for 30 minutes of unlimited scans. ATLAS and the other tools use credits. Plays of the Week and the Daily Market Brief are free for everyone — they’re shared across the whole community.</p>
       </div>
 
       {/* Packs */}

@@ -19,7 +19,8 @@ export async function GET(request: Request) {
     const serverNow = Math.floor(Date.now() / 1000);
     if (serverNow >= pass.expiresAt) return locked();
     if (!strength || serverNow >= strength.expiresAt) return respond({ error: "market_unavailable" }, 503);
-    return respond({ ...strength, expiresAt: Math.min(strength.expiresAt, pass.expiresAt), passExpiresAt: pass.expiresAt, serverNow, cost: 0 });
+    return respond({ ...strength, expiresAt: Math.min(strength.expiresAt, pass.expiresAt),
+      accessType: pass.included ? "flow_pass" : "pass", passExpiresAt: pass.expiresAt, serverNow, cost: 0 });
   } catch {
     return respond({ error: "strength_unavailable" }, 503);
   }

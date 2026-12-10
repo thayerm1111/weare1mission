@@ -29,15 +29,17 @@ export async function POST(request: Request) {
       return respond({ error: "market_unavailable", charged: false }, 503);
     }
     if (!scan.records.length || !scan.freshCount) return respond({ error: "market_unavailable", charged: false }, 503);
-    const { data, error } = await db.rpc("cashtrap_save_pass_scan", {
-      p_user: userId, p_pass: pass.id, p_request: body.requestId, p_snapshot: compactScan(scan),
-    });
+    const scanArgs = { p_user: userId, p_request: body.requestId, p_snapshot: compactScan(scan) };
+    const { data, error } = pass.included
+      ? await db.rpc("cashtrap_save_subscription_scan", scanArgs)
+      : await db.rpc("cashtrap_save_pass_scan", { ...scanArgs, p_pass: pass.id });
     if (error || !data) return respond({ error: "scan_unavailable" }, 503);
     switch (data.status) {
       case "complete":
         return await watchResponse({ requestId: data.requestId, watchExpiresAt: data.watchExpiresAt, snapshot: data.snapshot,
-          accessType: "pass" }, data.replayed === false ? scan : undefined);
+          accessType: pass.included ? "flow_pass" : "pass" }, data.replayed === false ? scan : undefined);
       case "pass_expired": return locked();
+      case "subscription_expired": return locked();
       case "expired": return respond({ error: "watch_expired", requestId: body.requestId }, 410);
       case "forbidden": return respond({ error: "active_membership_required", charged: false }, 403);
       case "no_market": return respond({ error: "market_unavailable", charged: false }, 503);

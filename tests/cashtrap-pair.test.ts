@@ -8,6 +8,7 @@ import type { CashtrapScan } from "../src/lib/cashtrap/scan";
 function harness() {
   let now = Date.UTC(2026, 11, 8, 5, 2, 0);
   let authenticated = true, passExpiresAt = now / 1000 + 1800, stale = false, delayMs = 0;
+  let included = false;
   const calls: string[] = [], limits: number[] = [];
   let strengthMoves: Record<string,number> | null = null;
   let missing: string[] = [], throttled = false;
@@ -55,7 +56,7 @@ function harness() {
   // The lookup has no wallet or persisted watch dependency.
   const purchase = {
     scanMember:async()=>authenticated ? {db:{},userId:"member"} : {denied:respond({},401)},
-    activePass:async()=>now/1000<passExpiresAt ? {expiresAt:passExpiresAt} : null,
+    activePass:async()=>now/1000<passExpiresAt ? {expiresAt:passExpiresAt,included} : null,
   };
   const { GET } = load<{GET:(r: Request)=>Promise<Response>}>("../src/app/api/cashtrap/pair/route.ts",{
     "@/app/api/stream/http":{respond},"@/lib/cashtrap/purchase":purchase,"@/lib/cashtrap/scan":market,
@@ -73,6 +74,7 @@ function harness() {
     market, calls, advance:(s:number)=>{now+=s*1000;}, expiring:()=>{passExpiresAt=now/1000+1;delayMs=2000;},
     close:()=>{now=Date.UTC(2026,11,12,12);passExpiresAt=now/1000+1800;}, stale:()=>{stale=true;},
     signedOut:()=>{authenticated=false;},
+    flowPass:()=>{included=true;passExpiresAt=now/1000+86_400;},
   };
 }
 
@@ -94,6 +96,15 @@ test("a direct lookup requests only the typed broker pair, yielding its own cand
     assert.equal((await h.get(input)).status,400,input);
   }
   assert.equal(h.calls.length,1);
+});
+
+test("FLOW Pass access includes direct chart search and currency strength beyond thirty minutes",async()=>{
+  const h=harness();h.flowPass();h.advance(1801);
+  const pair=await h.get(), strength=await h.strength();
+  assert.equal(pair.status,200);assert.equal(strength.status,200);
+  const pairBody=await pair.json(), strengthBody=await strength.json();
+  assert.equal(pairBody.accessType,"flow_pass");assert.equal(strengthBody.accessType,"flow_pass");
+  assert.equal(pairBody.cost,0);assert.equal(strengthBody.cost,0);
 });
 
 test("a lookup fails closed on expiry during fetch, absent pass, stale data and weekend closure",async()=>{

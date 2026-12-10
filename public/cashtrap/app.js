@@ -26,7 +26,7 @@ function remember(key,value){try{if(value)sessionStorage.setItem(key,value);else
 const pendingKey='cashtrap-included-scan-v1';
 const unlockKey='cashtrap-pending-unlock-v1';
 const changeKey='cashtrap-pass-changed';
-let pass=null, checking=false, unlocking=false, accessRevision=0;
+let pass=null, checking=false, unlocking=false, accessRevision=0, nextAccessCheck=0;
 let pendingUnlock=stored(unlockKey);
 function passActive(){return !!(pass?.active && seconds()<pass.expiresAt);}
 let pendingId=stored(pendingKey), scanning=false, refreshing=false, nextWatchCheck=0, generation=0;
@@ -40,6 +40,7 @@ let lookup=null, lookupTimer, lastRanked='', matchesOpen=false;
 const regularPairs=capturedBrokerList.pairs.map(row=>row.pair);
 function lookupPairs(){return broker.linked()?regularPairs.filter(pair=>broker.has(pair)):regularPairs;}
 function chartContext(){return lookup||basket;}
+function contextAccess(context){return context===lookup?passActive():context?.accessType!=='flow_pass'||(pass?.included&&passActive());}
 function chartRecord(){return lookup?lookup.record:records.get(selected);}
 function activeMap(){return records;}
 function pairs(){return [...records.keys()];}
@@ -47,15 +48,15 @@ function fresh(record){
   if(record?.status!=='fresh'||!record.result)return false;
   const context=lookup&&record===lookup.record?lookup:basket;
   return !!context&&seconds()<record.expiresAt&&seconds()<context.watchExpiresAt&&
-    (context!==lookup||passActive());
+    contextAccess(context);
 }
 function directionOf(record){return fresh(record)?record.result.direction:'WAIT';}
 function scoreRank(pair){const r=records.get(pair);return !fresh(r)?-1:(directionOf(r)==='WAIT'?0:100)+r.result.score;}
 function sortedPairs(){return pairs().sort((a,b)=>scoreRank(b)-scoreRank(a));}
 function missingReason(record){
-  if(lookup&&(!record||record===lookup.record))return !passActive()?'Your scanner pass has ended.':lookup.error||'Loading five-minute candles…';
+  if(lookup&&(!record||record===lookup.record))return !passActive()?'Your scanner access has ended.':lookup.error||'Loading five-minute candles…';
   if(!basket)return passActive()?'Search a pair or scan to see up to ten of the strongest setups.':'Unlock 30 minutes of unlimited scans for 10 credits.';
-  if(seconds()>=basket.watchExpiresAt)return passActive()?'Watch ended. Scan again with your pass.':'Watch ended. Unlock a pass to scan again.';
+  if(seconds()>=basket.watchExpiresAt)return passActive()?'Watch ended. Scan again to refresh your pairs.':'Watch ended. Unlock a pass to scan again.';
   if(seconds()>=basket.scan.expiresAt)return 'Next five-minute call is being checked.';
   return record?.message||'No fresh closed candle for this pair.';
 }
@@ -101,7 +102,7 @@ function stopSelectedTape(){
 
 function usableTick(){
   const context=chartContext();
-  if(!context||seconds()>=context.watchExpiresAt||tapeState.status!=='live'||tapeUpdate?.pair!==selected)return null;
+  if(!context||!contextAccess(context)||seconds()>=context.watchExpiresAt||tapeState.status!=='live'||tapeUpdate?.pair!==selected)return null;
   const now=seconds();
   return now>=tapeUpdate.bar.time&&now<tapeUpdate.bar.time+300&&now-tapeUpdate.timestamp<=20?tapeUpdate:null;
 }
@@ -143,7 +144,7 @@ function paintLiveQuote(){
 // Completed calls, oscillator readings and rankings always come from the server.
 function syncSelectedTape(){
   const context=chartContext();
-  const wanted=!!(context&&seconds()<context.watchExpiresAt&&chartRecord()&&(!lookup||passActive())&&!document.hidden);
+  const wanted=!!(context&&contextAccess(context)&&seconds()<context.watchExpiresAt&&chartRecord()&&!document.hidden);
   const key=wanted?context.id+'|'+selected:'';
   if(key===tapeKey)return;
   stopSelectedTape();
@@ -228,9 +229,9 @@ function paintRanking(){
 
 function paintStatus(){
   paintBroker();
-  const now=seconds(), active=basket&&now<basket.watchExpiresAt, current=active&&now<basket.scan.expiresAt;
+  const now=seconds(), active=basket&&contextAccess(basket)&&now<basket.watchExpiresAt, current=active&&now<basket.scan.expiresAt;
   const r=chartRecord(),live=records.size?pairs().filter(p=>fresh(records.get(p))).length:0;
-  const unlocked=passActive();
+  const unlocked=passActive(), included=unlocked&&pass.included;
   strength.sync(selected,unlocked?pass.expiresAt:0);
   $('unlockBtn').hidden=!pass||unlocked;
   $('unlockBtn').disabled=unlocking||scanning;
@@ -240,11 +241,11 @@ function paintStatus(){
   $('scanBtn').disabled=scanning;
   $('scanBtn').querySelector('span').textContent=scanning?'Scanning…':pendingId?'Retry last scan':'Scan pairs';
   $('modeBadge').className='modebadge '+(unlocked?'live':'pending');
-  setText('modeName',unlocked?'Pass · '+duration(pass.expiresAt-now)+' left':!pass?(checking?'Checking access…':'Access unavailable'):pass.expiresAt?'Pass ended':'30-minute pass');
+  setText('modeName',included?'Included with FLOW Pass':unlocked?'Pass · '+duration(pass.expiresAt-now)+' left':!pass?(checking?'Checking access…':'Access unavailable'):pass.expiresAt?'Access ended':'30-minute pass');
   setText('universeCount',(basket?records.size:0)+' watched');
   if(!basket){
     setText('rankdate','A scan selects up to ten pairs for three five-minute candles.');
-    setText('signalWindow',unlocked?'Unlimited scans during your pass':'30-minute scanner access');
+    setText('signalWindow',included?'Unlimited Cashtrap usage included':unlocked?'Unlimited scans during your pass':'30-minute scanner access');
   }else{
     const candles=Math.ceil(Math.max(0,basket.watchExpiresAt-now)/300);
     setText('rankdate',active?(basket.accessType==='legacy'?'Previous watch · ':'')+candles+' watch candle'+(candles===1?'':'s')+' left · '+live+'/'+records.size+' current':'Watch ended · '+(unlocked?'scan again to select new pairs':'unlock a pass to scan again'));
@@ -253,7 +254,7 @@ function paintStatus(){
   }
   if(lookup){
     const call=lookup.scan;
-    setText('signalWindow',!unlocked?'Pass expired':fresh(r)?fmtClock(call.window)+'–'+fmtClock(call.expiresAt)+' UTC · '+duration(Math.min(call.expiresAt,pass.expiresAt)-now)+' left':lookup.error||'Checking this pair…');
+    setText('signalWindow',!unlocked?'Access ended':fresh(r)?fmtClock(call.window)+'–'+fmtClock(call.expiresAt)+' UTC · '+duration(Math.min(call.expiresAt,pass.expiresAt)-now)+' left':lookup.error||'Checking this pair…');
   }
   $('marketFinder').hidden=!unlocked;
   $('backToRanking').hidden=!lookup||!records.size;
@@ -406,7 +407,9 @@ function setPass(data){
   if(typeof data?.active!=='boolean'||!Number.isFinite(data.serverNow)||
       (data.active&&(!Number.isFinite(data.expiresAt)||data.expiresAt<=data.serverNow)))throw new Error('Invalid pass status');
   serverOffsetMs=data.serverNow*1000-Date.now();
-  pass={active:data.active,expiresAt:data.expiresAt};
+  pass={active:data.active,expiresAt:data.expiresAt,included:data.active&&data.included===true};
+  if(basket?.accessType==='flow_pass'&&!pass.included)basket.watchExpiresAt=Math.min(basket.watchExpiresAt,seconds());
+  nextAccessCheck=seconds()+60;
   showBalance(data.balance);
 }
 async function checkPass(){
@@ -419,12 +422,15 @@ async function checkPass(){
     if(r.status===401||r.status===403){accountError(r.status);return;}
     if(!r.ok)throw new Error();
     const data=await r.json();if(revision!==accessRevision)return;
+    const previouslyIncluded=pass?.included;
     setPass(data);
     if(passActive()&&pendingUnlock){setPendingUnlock(null);notifyBalance(data.balance);feedback();}
+    else if(pass.included)feedback();
+    else if(previouslyIncluded&&!passActive())feedback('Your FLOW Pass access has ended. Unlock 30 minutes for 10 credits to keep scanning.');
     else if(pendingUnlock)feedback('A previous unlock is awaiting confirmation. Retry it to check the same request.');
     else if($('feedbackText').textContent==='Could not check your pass. Check access to try again.')feedback();
   }catch{if(revision===accessRevision&&!pass)feedback('Could not check your pass. Check access to try again.');}
-  finally{if(revision===accessRevision){checking=false;paint();}}
+  finally{if(revision===accessRevision){checking=false;nextAccessCheck=seconds()+60;paint();}}
 }
 async function unlockPass(){
   if(unlocking||!pass||passActive()||scanning)return;
@@ -439,7 +445,7 @@ async function unlockPass(){
     if(r.ok){
       setPass(data);setPendingUnlock(null);notifyBalance(data.balance);
       try{localStorage.setItem(changeKey,crypto.randomUUID());}catch{}
-      toast('Pass active · unlimited scans');return;
+      toast(pass.included?'Cashtrap included with FLOW Pass':'Pass active · unlimited scans');return;
     }
     if(r.status===401||r.status===403){setPendingUnlock(null);accountError(r.status);return;}
     if(r.status===402){setPendingUnlock(null);showBalance(data.balance);feedback('You need 10 credits to unlock 30 minutes of scanning.','Get credits','/portal/credits');return;}
@@ -495,9 +501,10 @@ async function postScan(){
       toast('Watching '+records.size+(records.size===1?' pair':' pairs'));return;
     }
     if(data.error==='pass_required'){
-      rememberPending(null);pass={active:false,expiresAt:seconds()};
-      if(basket?.accessType==='pass')basket.watchExpiresAt=Math.min(basket.watchExpiresAt,seconds());
-      feedback('Your scanner pass has ended. Unlock another 30 minutes to scan again.');
+      const included=pass?.included;
+      rememberPending(null);pass={active:false,expiresAt:seconds(),included:false};
+      if(basket?.accessType==='pass'||basket?.accessType==='flow_pass')basket.watchExpiresAt=Math.min(basket.watchExpiresAt,seconds());
+      feedback(included?'Your FLOW Pass access has ended. Unlock 30 minutes for 10 credits to keep scanning.':'Your scanner pass has ended. Unlock another 30 minutes to scan again.');
       paint();void checkPass();return;
     }
     if(response.status===401||response.status===403){rememberPending(null);accountError(response.status);return;}
@@ -510,7 +517,7 @@ async function postScan(){
     }
     if(response.status===400||response.status===422){rememberPending(null);feedback('The scan request could not be accepted. Start a new scan.');return;}
     if(data.charged===false||data.refunded===true||data.error==='market_unavailable'){
-      rememberPending(null);feedback('Fresh market candles are unavailable. You can scan again during your pass.');return;
+      rememberPending(null);feedback('Fresh market candles are unavailable. Try scanning again shortly.');return;
     }
     feedback('The scan could not be confirmed. Retry the same scan to check its status.');
   }catch{if(epoch===generation)feedback('The connection was interrupted. Retry the same scan to recover its result.');}
@@ -570,7 +577,7 @@ function showModal(kind){
       <div class="guideintro"><b>Trend and range reactions</b><p>At least four of the six checks must agree with market flow at an outer band or range edge. The DMI check for this setup counts a cross back through 10 or 90. The score counts agreeing checks.</p></div>
       <div class="guidelist">${ruleList}</div>
       <div class="guideintro"><b>Entry and expiry</b><p>The entry reference is the tested band or range edge. The zone extends 0.15 × ATR(14) on either side. A call expires at the end of its five-minute window. Your broker’s quote can differ from the chart feed.</p></div>
-      <div class="guideintro"><b>Scanner pass</b><p>Unlock Cashtrap for 10 credits to scan as often as you want for 30 minutes. Search any regular Market Direct pair by ticker to open its candles and entry levels. The timer starts when you unlock and continues if you leave. Each scan selects up to ten pairs. They update at each five-minute close for up to three candles or until your pass ends. Choose Unlock again to start another pass.</p></div>
+      <div class="guideintro"><b>Cashtrap access</b><p>Cashtrap is included with the $99/month FLOW Pass: unlimited scans, pair searches, charts and currency strength while your plan is active, with no Cashtrap credit charges. Members without an active FLOW Pass can unlock 30 minutes of unlimited scanning for 10 credits. That timer starts when you unlock and continues if you leave; another pass is only purchased when you choose Unlock again. Search any regular Market Direct pair by ticker to open its candles and entry levels. Each scan selects up to ten pairs, updating at each five-minute close for up to three candles or until access ends. Scan again whenever you want to select a new watch.</p></div>
       <div class="guideintro"><b>Currency strength</b><p>The 0–100 meters use price changes across Market Direct pairs on the last five-minute close. A reading of 50 is neutral. The comparison gives context alongside your six confirmations.</p></div>
       <div class="guideintro"><b>Chart navigation</b><p>Use +, the scroll wheel, or pinch to zoom down to three candles. Drag to pan through earlier candles at the same size. At tight zoom, the price scale follows the visible highs and lows. Drag up on the right-hand price scale to make movements taller, or drag down to compress them. Double-click to reset.</p></div>
       </div><div class="modalfoot"><button class="secondary closemodal">Done</button></div>`;
@@ -615,6 +622,7 @@ document.addEventListener('keydown',e=>{
 function tick(){
   if(document.hidden)return;
   const now=seconds();
+  if(pass&&!checking&&!unlocking&&now>=nextAccessCheck)void checkPass();
   const key=pairs().map(p=>fresh(records.get(p))?1:0).join('')+'|'+(basket&&now>=basket.watchExpiresAt)+'|'+passActive();
   if(key!==previousFresh){previousFresh=key;visibleKey='';rankKey='';paint();}else{paintLiveQuote();paintStatus();}
   if(lookup&&passActive()&&now>=lookup.nextCheck&&!lookup.loading)refreshLookup(lookup);

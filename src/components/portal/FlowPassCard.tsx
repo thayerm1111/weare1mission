@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * THE FLOW PASS — $99/mo: unlimited GENX, GEN FX, OM AI Plays and FLOW (owner 09-23, widened 11-02).
+ * THE FLOW PASS — $99/mo: unlimited GENX, GEN FX, OM AI Plays, FLOW and Cashtrap.
  *
  * This is the hero offer on the Credits page and the plan card on the Account page. It leads with the
  * arithmetic (a pack lasts about a week of FLOW) and says plainly what the Pass covers and what still
@@ -57,6 +57,7 @@ export function PassBenefits({ credits }: { credits: number }) {
       <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> <span><b>Unlimited GENX and GEN FX</b> — every read, every setup, no credits</span></li>
       <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> <span><b>Unlimited OM AI Plays</b> — generate plays and open their full breakdown, no credits</span></li>
       <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> <span><b>FLOW runs all month</b> — every trade on every account you connect, never paused for credits</span></li>
+      <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> <span><b>Unlimited Cashtrap</b> — scans, pair searches, charts and currency strength, no credits</span></li>
       <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> <span><b>{credits} credits a month</b> for everything else — ATLAS, OM AI chat, Market Pulse, MFXGHOST and the other tools still use credits</span></li>
     </ul>
   );
@@ -204,7 +205,7 @@ export function FlowPassCard() {
           <p className="mt-3 text-sm text-white/80">
             {pass.canUpgrade
               ? "You're on the old $39 plan, which still meters FLOW by the credit. The Pass takes the meter off entirely — we'll cancel the $39 automatically so you're never billed twice."
-              : "Running FLOW costs most members more than a pack a week. The Pass takes the meter off: one price, and GENX, GEN FX, OM AI Plays and FLOW just run."}
+              : "Running FLOW costs most members more than a pack a week. The Pass takes the meter off: one price covers unlimited GENX, GEN FX, OM AI Plays, FLOW and Cashtrap."}
           </p>
           <PassBenefits credits={credits} />
           {!issue && (
