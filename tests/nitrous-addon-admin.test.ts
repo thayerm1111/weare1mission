@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
-import { allowedWriteOrigin } from "../src/lib/nitrous/policy";
+import { allowedWriteOrigin, NITROUS_SUSPENDED } from "../src/lib/nitrous/policy";
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";
 const MEMBER = "22222222-2222-4222-8222-222222222222";
-function endpoint(options: { signedIn?: boolean; role?: string; actorReadError?: boolean; memberExists?: boolean; grantError?: boolean } = {}) {
+function endpoint(options: { signedIn?: boolean; role?: string; actorReadError?: boolean; memberExists?: boolean; suspended?: boolean; grantError?: boolean } = {}) {
   const writes: unknown[][] = [];
   const admin = { from(name: string) {
     assert.equal(name, "profiles");
@@ -21,7 +21,7 @@ function endpoint(options: { signedIn?: boolean; role?: string; actorReadError?:
     stripe: class Stripe {},
     "@/lib/supabase/server": { createClient: () => ({ auth: { getUser: async () => ({ data: { user: options.signedIn === false ? null : { id: ACTOR, user_metadata: { role: "admin" } } }, error: null }) } }) },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
-    "@/lib/nitrous/policy": { allowedWriteOrigin },
+    "@/lib/nitrous/policy": { allowedWriteOrigin, NITROUS_SUSPENDED: options.suspended ?? false },
     "../../nitrous/_shared": { json, bodyOf: async (req: Request) => req.json().catch(() => null) },
     "@/lib/nitrous/addon": { NitrousBillingError: class NitrousBillingError extends Error {}, setAdminNitrousGrant: async (...args: unknown[]) => {
       writes.push(args);
@@ -74,4 +74,12 @@ test("grant failures return an error without leaking provider details or reporti
   assert.equal(response.status, 503);
   const result = await response.json(); assert.equal(result.ok, false);
   assert.doesNotMatch(JSON.stringify(result), /private provider detail/);
+});
+
+test("suspension blocks new grants while preserving explicit removal", async () => {
+  const h = endpoint({ suspended: NITROUS_SUSPENDED });
+  assert.equal((await h.post(h.request())).status, 403);
+  assert.equal(h.writes.length, 0);
+  assert.equal((await h.post(h.request({ userId: MEMBER, enabled: false }))).status, 200);
+  assert.equal(h.writes[0][3], false);
 });

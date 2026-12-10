@@ -39,7 +39,9 @@ test("active trades and finished plans are distinct from finding a new entry", (
 test("the Home launcher offers all eight tools and opens the currency setup finder directly", () => {
   const html = renderToStaticMarkup(React.createElement(HomeApps));
   assert.equal(html.match(/<a /g)?.length, 8);
-  for (const name of ["Atlas","GenX","GenX FX","Strata","OM AI Plays","Pulse","Flow","Nitrous"]) assert.ok(html.includes(">"+name+"<"),name);
+  assert.doesNotMatch(html, /nitrous/i);
+  assert.match(html, /href="\/portal\/gold"/);
+  for (const name of ["Atlas","GenX","GenX FX","Strata","OM AI Plays","Pulse","Flow","Gold"]) assert.ok(html.includes(">"+name+"<"),name);
   assert.match(html,/href="\/portal\/genx\?market=fx"/);
 });
 

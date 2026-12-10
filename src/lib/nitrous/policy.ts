@@ -1,5 +1,7 @@
 import type { NitrousMode, NitrousSetupCapability, NitrousStats } from "./types";
 
+/** Global portal suspension during review. Broker entry control is enforced separately. */
+export const NITROUS_SUSPENDED = true;
 export const NITROUS_CONSENT_VERSION = "nitrous-consent-v1";
 export const NITROUS_FAST_CONSENT_VERSION = "nitrous-consent-v2-fast";
 export const NITROUS_SWEEP_CONSENT_VERSION = "nitrous-consent-v3-sweep";

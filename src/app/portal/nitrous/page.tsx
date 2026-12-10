@@ -3,7 +3,7 @@ import { getProfile } from "@/lib/auth";
 import { PortalNotConfigured } from "@/components/portal/PortalNotConfigured";
 import { NitrousWorkspace } from "@/components/om/nitrous/NitrousWorkspace";
 
-export const metadata = { title: "Nitrous · Slow Drip | One Mission" };
+export const metadata = { title: "Nitrous · Account and billing | One Mission" };
 export const dynamic = "force-dynamic";
 
 export default async function NitrousPage() {

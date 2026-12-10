@@ -44,3 +44,15 @@ test("unknown entitlement disables checkout while retaining a refresh path", () 
   assert.match(html, /disabled=""[^>]*>.*?Add Nitrous · \$19\.99\/month/);
   assert.match(html, /Refresh access/);
 });
+
+test("suspended mode never sells the add-on and keeps recurring billing manageable", () => {
+  for (const addon of [null, locked, { ...locked, adminGranted: true, entitled: true }]) {
+    assert.doesNotMatch(panel(addon, { paused: true }), /Add Nitrous|checkout|Slow Drip|trading modes/i);
+  }
+  const paid: NitrousAddonAccess = { ...locked, entitled: true, source: "subscription",
+    subscription: { status: "active", cancelAtPeriodEnd: false, currentPeriodEnd: "2026-12-25T22:00:00Z" } };
+  const html = panel(paid, { paused: true });
+  assert.match(html, /Cancel renewal/);
+  assert.match(html, /Billing is separate from trading/);
+  assert.doesNotMatch(html, /Add Nitrous|Both trading modes/);
+});

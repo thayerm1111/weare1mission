@@ -11,7 +11,8 @@ function billingDate(value: string | null | undefined) {
 }
 
 /** Billing state comes from the server; returning from Checkout never grants access in the browser. */
-export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated }: {
+export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated, paused = false }: {
+  paused?: boolean;
   addon: NitrousAddonAccess | null; loading: boolean; unavailable: boolean; onUpdated: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState("");
@@ -25,6 +26,7 @@ export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated }: {
     && !addon.subscription.cancelAtPeriodEnd;
 
   const action = useCallback(async (name: "checkout" | "sync" | "cancel", sessionId?: string) => {
+    if (paused && name === "checkout") return;
     setBusy(name); setError(""); setNotice("");
     try {
       const response = await fetch("/api/nitrous/subscription", {
@@ -47,11 +49,11 @@ export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated }: {
       }
       await onUpdated();
       window.dispatchEvent(new Event("nitrous-account-updated"));
-      setNotice(name === "cancel" ? "Nitrous renewal is canceled. Your paid access lasts until the end of this billing period."
+      setNotice(paused ? (name === "cancel" ? "Nitrous renewal is canceled." : "Billing status refreshed.") : name === "cancel" ? "Nitrous renewal is canceled. Your paid access lasts until the end of this billing period."
         : result?.addon?.entitled ? "Nitrous access is ready." : "Access checked. Complete payment or ask your admin to grant Nitrous.");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to update your add-on."); }
     finally { setBusy(""); }
-  }, [onUpdated]);
+  }, [onUpdated, paused]);
 
   useEffect(() => {
     if (returned.current) return;
@@ -63,12 +65,17 @@ export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated }: {
     else setNotice("Checkout canceled. No add-on was activated.");
   }, [action]);
 
+  if (paused && !addon?.subscription && !unavailable && !notice && !error) return null;
   return <section className={`nitrous-panel nitrous-addon ${entitled ? "nitrous-addon-included" : "nitrous-addon-locked"}`} aria-labelledby="nitrous-addon-title">
     <div className="nitrous-addon-heading"><span className="nitrous-icon-disc">{entitled ? <ShieldCheck size={23} /> : <LockKeyhole size={23} />}</span>
       <span className="nitrous-eyebrow">NITROUS ADD-ON</span></div>
-    <h2 id="nitrous-addon-title">{loading && !addon ? "Checking your access…" : unavailable ? "Access check unavailable" : addon?.adminGranted ? "Your access is included." : entitled ? "Your Nitrous add-on" : "Two speeds. One gold engine."}</h2>
+    <h2 id="nitrous-addon-title">{paused ? "Subscription" : loading && !addon ? "Checking your access…" : unavailable ? "Access check unavailable" : addon?.adminGranted ? "Your access is included." : entitled ? "Your Nitrous add-on" : "Two speeds. One gold engine."}</h2>
     {unavailable && <p className="nitrous-addon-intro" role="status">Access check unavailable. Refresh to retry. Existing account controls remain available.</p>}
-    {!entitled && <>
+    {paused && addon?.subscription && <p className="nitrous-addon-intro">
+      {renewalScheduled ? "Billing is separate from trading. You can cancel renewal below." : addon.subscription.cancelAtPeriodEnd ? "Renewal canceled." : "No scheduled renewal."}
+      {end && ` Current period ends ${end}.`}
+    </p>}
+    {!paused && !entitled && <>
       <p className="nitrous-addon-intro">Gold setups, clear charts, and TradeLocker automation. Choose Slow Drip or Nitrous inside your One Mission workspace.</p>
       <div className="nitrous-addon-price"><strong>$19.99</strong><span>USD / month</span></div>
       <div className="nitrous-addon-features"><span><Check size={17} />Gold setups and chart levels</span><span><Check size={17} />Real and demo TradeLocker accounts</span><span><Check size={17} />Balance, results, and account controls</span></div>
@@ -79,14 +86,14 @@ export function NitrousAddonPanel({ addon, loading, unavailable, onUpdated }: {
       <p className="nitrous-addon-terms">Renews monthly. Cancel anytime before renewal. Included when granted by your admin.</p>
       <p className="nitrous-addon-terms">Active One Mission membership is required. Purchasing access does not turn on trading.</p>
     </>}
-    {entitled && <p className="nitrous-addon-intro">{addon?.adminGranted ? "Your admin has granted Nitrous at no add-on charge. Both trading modes are included."
+    {!paused && entitled && <p className="nitrous-addon-intro">{addon?.adminGranted ? "Your admin has granted Nitrous at no add-on charge. Both trading modes are included."
       : addon?.subscription?.cancelAtPeriodEnd ? `Renewal canceled.${end ? ` Access continues through ${end}.` : " Your current paid period remains available."}`
         : `$19.99/month${end ? ` · current period ends ${end}` : ""}. Both trading modes are included.`}</p>}
-    {addon?.adminGranted && addon.subscription?.cancelAtPeriodEnd && <p className="nitrous-addon-terms">Your previous paid add-on will not renew. Complimentary access remains available.</p>}
+    {!paused && addon?.adminGranted && addon.subscription?.cancelAtPeriodEnd && <p className="nitrous-addon-terms">Your previous paid add-on will not renew. Complimentary access remains available.</p>}
     <div className="nitrous-addon-actions"><button type="button" className="nitrous-button nitrous-button-quiet" disabled={!!busy || loading} onClick={() => void action("sync")}>
       <RefreshCw size={15} className={busy === "sync" ? "nitrous-spin" : ""} />{busy === "sync" ? "Checking access…" : "Refresh access"}</button>
       {renewalScheduled && !confirmCancel && <button type="button" className="nitrous-button nitrous-button-quiet" disabled={!!busy} onClick={() => setConfirmCancel(true)}>Cancel renewal</button>}</div>
-    {confirmCancel && <div className="nitrous-addon-cancel" role="group" aria-label="Confirm Nitrous cancellation"><p>Cancel only your Nitrous renewal?{end ? ` You keep paid access through ${end}.` : " You keep the remainder of your paid period."} Your other subscriptions stay active.</p>
+    {confirmCancel && <div className="nitrous-addon-cancel" role="group" aria-label="Confirm Nitrous cancellation"><p>Cancel only your Nitrous renewal?{paused ? "" : end ? ` You keep paid access through ${end}.` : " You keep the remainder of your paid period."} Your other subscriptions stay active.</p>
       <div><button type="button" className="nitrous-button nitrous-button-secondary" disabled={!!busy} onClick={() => setConfirmCancel(false)}>Keep renewal</button><button type="button" className="nitrous-button nitrous-button-secondary" disabled={!!busy} onClick={() => void action("cancel")}>{busy === "cancel" ? "Canceling…" : "Cancel Nitrous renewal"}</button></div></div>}
     {notice && <p className="nitrous-notice" role="status">{notice}</p>}
     {error && <p className="nitrous-error" role="alert">{error}</p>}

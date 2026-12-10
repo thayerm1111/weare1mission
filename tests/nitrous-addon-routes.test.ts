@@ -20,7 +20,7 @@ function load<T>(file: string, dependencies: Record<string, unknown>): T {
   return module.exports;
 }
 
-function fixture(activeMember = true, automationEnabled = false, activation?: { verified: boolean; unresolved?: number; failed?: boolean }) {
+function fixture(activeMember = true, automationEnabled = false, activation?: { verified: boolean; unresolved?: number; failed?: boolean }, suspended = false) {
   const reads: string[] = [], brokerCalls: string[] = [];
   const writes: Array<{ name: string; args: Record<string, unknown> }> = [];
   let addonChecks = 0;
@@ -54,7 +54,7 @@ function fixture(activeMember = true, automationEnabled = false, activation?: { 
     "next/server": { NextResponse: { json: (data: unknown, init: ResponseInit) => new Response(JSON.stringify(data), init) } },
     "@/lib/supabase/server": { createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: USER } }, error: null }) } }) },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
-    "@/lib/nitrous/policy": policy,
+    "@/lib/nitrous/policy": { ...policy, NITROUS_SUSPENDED: suspended },
     "@/lib/nitrous/addon": { getNitrousAddonAccess: async () => {
       addonChecks++;
       return { entitled: !!activation, source: activation ? "admin" : null, adminGranted: !!activation, priceUsd: 19.99, interval: "month", subscription: null };
@@ -63,7 +63,9 @@ function fixture(activeMember = true, automationEnabled = false, activation?: { 
   const unexpectedBroker = (name: string) => () => { brokerCalls.push(name); throw new Error(`Unexpected broker use: ${name}`); };
   const dependencies: Record<string, unknown> = {
     "../_shared": shared,
-    "@/lib/nitrous/policy": policy,
+    stripe: unexpectedBroker("stripe"),
+    "@/lib/nitrous/addon": { NitrousBillingError: class extends Error {} },
+    "@/lib/nitrous/policy": { ...policy, NITROUS_SUSPENDED: suspended },
     "@/lib/nitrous/dashboard": dashboard,
     "@/lib/nitrous/scenarios": scenarios,
     "../../../../../rapid/db": { withNitrousDb: unexpectedBroker("withNitrousDb") },
@@ -142,4 +144,27 @@ test("activation falls back to broker preparation when worker proof is absent an
   assert.equal((await unsettled.route("settings").POST(unsettled.request("settings", confirmActivation))).status, 409);
   assert.deepEqual(unsettled.brokerCalls, []);
   assert.deepEqual(unsettled.writes, []);
+});
+
+test("the deployed suspension rejects entries, scans, purchases and new connections before writes", async () => {
+  const f = fixture(true, false, { verified: true }, policy.NITROUS_SUSPENDED);
+  const denied = [
+    await f.route("analyze").GET(),
+    await f.route("subscription").POST(f.request("subscription", { action: "checkout" })),
+    ...await Promise.all(["connect", "select"].map(action => f.route("connect").POST(f.request("connect", { action })))),
+    ...await Promise.all([confirmActivation, { ...confirmActivation, mode: "slow_drip", riskPct: 0.5 },
+      { accountId: ACCOUNT, mode: "nitrous", riskPct: 3 }].map(body => f.route("settings").POST(f.request("settings", body)))),
+  ];
+  for (const response of denied) {
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "nitrous_suspended");
+  }
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.brokerCalls, []);
+  assert.equal(f.addonChecks(), 0);
+  const pause = fixture(true, true, { verified: true }, policy.NITROUS_SUSPENDED);
+  const result = await pause.route("settings").POST(pause.request("settings", { accountId: ACCOUNT, automationEnabled: false }));
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).automationEnabled, false);
+  assert.equal(pause.writes.length, 1);
 });

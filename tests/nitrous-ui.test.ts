@@ -54,9 +54,9 @@ test("unknown money stays unknown; zero is a valid broker value", () => {
 test("invalid market geometry is refused before chart rendering", () => {
   assert.equal(validAnalyze({ available: true, stale: false, bars: [{ t: NOW, o: 4000, h: 3990, l: 3980, c: 4001 }], flow: [], scenarios: [], health: { state: "ok", reasons: [] } }), false);
 });
-test("Nitrous has a canonical dock destination and stays within Tools on legacy tabs", () => {
+test("Nitrous preserves the legacy management route but has no launcher", () => {
   assert.equal(activeKey("/portal/nitrous", null), "nitrous");
   assert.equal(activeKey("/portal/nitrous/", null), "nitrous");
   assert.equal(activeTabKey("/portal/nitrous", null), "tools");
-  assert.equal(NAV.find(item => item.key === "nitrous")?.href, "/portal/nitrous");
+  assert.equal(NAV.some(item => item.key === "nitrous"), false);
 });

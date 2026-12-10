@@ -143,7 +143,7 @@ export function AdminMembers({ members, billing = {}, nitrousAccess = null }: { 
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.ok) throw new Error(result?.detail || "Nitrous access could not be updated. Please try again.");
       setNitrousMessage(enabled ? "Complimentary Nitrous access enabled. This member will not be charged for future Nitrous renewals."
-        : result.addon?.entitled ? "Complimentary grant removed. Paid Nitrous access remains through the current billing period." : "Complimentary grant removed. This member can add Nitrous for $19.99/month.");
+        : result.addon?.entitled ? "Complimentary grant removed. Paid Nitrous access remains through the current billing period." : "Complimentary grant removed. New Nitrous access is paused.");
       router.refresh();
     } catch (error) { setNitrousError(error instanceof Error ? error.message : "Unable to update Nitrous access."); }
     finally { finishAction(); }
@@ -455,11 +455,11 @@ function Section({
                   </button>
                 </div>
 
-                <button type="button" disabled={!!busy || !nitrousAccess?.[m.id] || nitrousAccess[m.id].verificationUnavailable === true}
-                  onClick={() => onNitrous(m.id, !nitrousAccess?.[m.id]?.adminGranted)}
-                  title={nitrousAccess?.[m.id]?.adminGranted ? "Remove complimentary Nitrous access. Paid access, if any, lasts through its billing period." : "Grant Nitrous at no add-on charge. Any existing Nitrous renewal will be canceled."}
-                  aria-label={`${nitrousAccess?.[m.id]?.adminGranted ? "Remove Nitrous grant" : "Grant Nitrous"} for ${m.full_name || m.email || "member"}`}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60 ${nitrousAccess?.[m.id]?.adminGranted ? "bg-primary/10 text-primary" : "border border-primary/25 text-primary hover:bg-primary/5"}`}><Zap className="h-4 w-4" aria-hidden="true" />{busy === m.id ? "Updating…" : nitrousAccess?.[m.id]?.adminGranted ? "Remove Nitrous grant" : "Grant Nitrous"}</button>
+                {nitrousAccess?.[m.id]?.adminGranted && <button type="button" disabled={!!busy || nitrousAccess[m.id].verificationUnavailable === true}
+                  onClick={() => onNitrous(m.id, false)}
+                  title="Remove complimentary Nitrous access. Existing paid subscriptions are unchanged."
+                  aria-label={`Remove Nitrous grant for ${m.full_name || m.email || "member"}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-sm font-semibold text-primary disabled:opacity-60"><Zap className="h-4 w-4" aria-hidden="true" />{busy === m.id ? "Updating…" : "Remove Nitrous grant"}</button>}
 
                 {/* Grant / revoke Inner Circle creator access */}
                 <button

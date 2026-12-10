@@ -38,7 +38,7 @@ export default async function AdminPage() {
         <h1 className="mt-2 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-navy">
           <ShieldCheck className="h-7 w-7 text-primary" aria-hidden="true" /> Member Approvals
         </h1>
-        <p className="mt-2 text-charcoal/70">Approve new sign-ups, manage member tiers and access, grant complimentary Nitrous, and review purchases and subscriptions.</p>
+        <p className="mt-2 text-charcoal/70">Approve new sign-ups, manage member tiers and access, and review purchases and subscriptions.</p>
       </header>
       <AdminMembers members={(data ?? []) as MemberRow[]} billing={billing} nitrousAccess={nitrousAccess} />
     </div>

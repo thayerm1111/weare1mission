@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NitrousBillingError, setAdminNitrousGrant } from "@/lib/nitrous/addon";
-import { allowedWriteOrigin } from "@/lib/nitrous/policy";
+import { allowedWriteOrigin, NITROUS_SUSPENDED } from "@/lib/nitrous/policy";
 import { bodyOf, json } from "../../nitrous/_shared";
 
 export const runtime = "nodejs";
@@ -27,6 +27,7 @@ export async function POST(req: Request) {
   const target = await admin.from("profiles").select("id").eq("id", body.userId).maybeSingle();
   if (target.error) return json({ ok: false, error: "member_unavailable" }, 503);
   if (!target.data) return json({ ok: false, error: "member_not_found" }, 404);
+  if (NITROUS_SUSPENDED && body.enabled) return json({ ok: false, error: "nitrous_suspended", detail: "New Nitrous grants are paused for review." }, 403);
   try {
     const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY, { timeout: 15_000, maxNetworkRetries: 1 }) : null;
     const addon = await setAdminNitrousGrant(admin, stripe, body.userId, body.enabled, data.user.id);

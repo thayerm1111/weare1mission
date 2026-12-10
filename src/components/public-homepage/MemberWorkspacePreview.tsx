@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpen, ChartCandlestick, ChevronDown, Gauge, Layers3, Link2, LockKeyhole, Orbit, Sparkles } from "lucide-react";
+import { Activity, BookOpen, ChartCandlestick, ChevronDown, Layers3, Link2, LockKeyhole, Orbit, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { NAV } from "@/lib/floor/nav";
 import { guides } from "@/lib/training/guides";
@@ -14,7 +14,6 @@ const tools = {
   strata: { name: "Strata", description: "Price action and retest levels", icon: ChartCandlestick },
   pulse: { name: "Market Pulse", description: "Market scans and ranked pairs", icon: Activity },
   flow: { name: "FLOW", description: "Connected accounts and execution", icon: Link2 },
-  nitrous: { name: "Nitrous", description: "Gold automation and open positions", icon: Gauge },
 } as const;
 
 function isPreviewTool(key: string): key is keyof typeof tools {
@@ -36,7 +35,7 @@ export function MemberWorkspacePreview({ member = false }: { member?: boolean })
         <img src={guides.atlas.poster} width="220" height="124" loading="lazy" alt="" />
         <span className="om-member-copy">
           <strong><BookOpen size={18} aria-hidden="true" /> Tutorial videos</strong>
-          <span>Getting started, Atlas, GenX, Strata, OM AI Plays and Nitrous</span>
+          <span>Getting started, Atlas, GenX, Strata and OM AI Plays</span>
         </span>
       </Link>
       <ul className="om-member-tools" aria-label="OM OS trading tools">

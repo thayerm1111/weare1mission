@@ -8,7 +8,7 @@ import { ProductIcon } from "../ProductIcon";
 import { useExperienceMode } from "../experience";
 import { NitrousMarketDesk, NitrousLiveTrades } from "./NitrousMarketDesk";
 import type { NitrousAccount, NitrousAnalyze, NitrousMode, NitrousPosition } from "@/lib/nitrous/types";
-import { NITROUS_CONSENT_VERSION, NITROUS_PROFILES } from "@/lib/nitrous/policy";
+import { NITROUS_CONSENT_VERSION, NITROUS_PROFILES, NITROUS_SUSPENDED } from "@/lib/nitrous/policy";
 import { useNitrousStatus } from "./useNitrousStatus";
 import { accountIsActive, elapsed, modeName, money, price, shownPnl, shownPnlLabel, validAnalyze } from "./presentation";
 import { liveNitrousPositions } from "@/lib/nitrous/dashboard";
@@ -68,7 +68,7 @@ export function NitrousWorkspace({ isAdmin = false }: { isAdmin?: boolean }) {
   const [notice, setNotice] = useState(""); const [connecting, setConnecting] = useState(false); const [reviewScope, setReviewScope] = useState<string | null>(null);
   const [armConsent, setArmConsent] = useState(NITROUS_CONSENT_VERSION);
   const [closing, setClosing] = useState<NitrousPosition | null>(null);
-  const entitled = status.data?.addon?.entitled === true && !status.error;
+  const entitled = !NITROUS_SUSPENDED && status.data?.addon?.entitled === true && !status.error;
   const accounts = status.data?.accounts ?? [];
   const account = accounts.find(a => a.accountId === accountId) ?? accounts[0] ?? null;
   const selectedScope = account ? account.environment + "/" + account.accountId : null;
@@ -169,6 +169,45 @@ export function NitrousWorkspace({ isAdmin = false }: { isAdmin?: boolean }) {
     if (!account || !canArm || busy) return;
     setArmConsent(accountStrategyConsent(account, mode)); setActionError(""); setReviewScope(selectedScope);
   };
+  // A saved link remains useful for a close, an extra pause, or a billing change.
+  if (NITROUS_SUSPENDED) return <div className="nitrous">
+    <header className="nitrous-header"><div className="nitrous-brand"><Pause aria-hidden="true" />
+      <div><h1>Nitrous is paused</h1><p>New trades, connections and purchases are on hold during our review.</p></div>
+    </div></header>
+    {status.error && <p className="nitrous-error" role="alert">{status.error}</p>}
+    {status.loading && <p role="status">Checking your account…</p>}
+    <div className="nitrous-layout">
+      <div className="nitrous-main-column">
+        {account && <>
+          <section className="nitrous-account nitrous-panel">
+            <div className="nitrous-account-select">
+              <label htmlFor="nitrous-account-choice" className="nitrous-sr-only">Choose linked account</label>
+              <select id="nitrous-account-choice" value={account.accountId} disabled={!!busy || !!closing} onChange={e => { setAccountId(e.target.value); setNotice(""); setActionError(""); }}>
+                {accounts.map(a => <option key={a.accountId} value={a.accountId}>{a.name || "TradeLocker"} {a.masked} · {a.environment}</option>)}
+              </select>
+            </div>
+            <p className="nitrous-health-note">Check TradeLocker for current positions and protective orders. Pausing new entries does not close a position.</p>
+            {account.automationEnabled && <button type="button" className="nitrous-button nitrous-button-secondary" disabled={!!busy}
+              onClick={() => void settings({ automationEnabled: false }, "pause")}>Pause this account</button>}
+            <button type="button" className="nitrous-button nitrous-button-quiet" disabled={!!busy}
+              onClick={() => void refreshAccount()}>Refresh account</button>
+          </section>
+          {account.positions.length > 0 && <NitrousLiveTrades account={account} accountNow={accountClock}
+            referencePrice={null} referenceAt={null} now={status.now} simple={isSimple} busy={!!busy}
+            onClose={position => { setActionError(""); setClosing(position); }} />}
+        </>}
+        {notice && <p className="nitrous-notice" role="status">{notice}</p>}
+        {actionError && !closing && <p className="nitrous-error" role="alert">{actionError}</p>}
+      </div>
+      <aside className="nitrous-side-column" aria-label="Subscription">
+        <NitrousAddonPanel paused addon={status.data?.addon ?? null} loading={status.loading}
+          unavailable={!!status.error || status.data?.addon?.verificationUnavailable === true} onUpdated={status.refresh} />
+      </aside>
+    </div>
+    {closing && account && account.positions.some(p => p.id === closing.id) && <CloseDialog position={closing} account={account}
+      busy={busy === "close"} error={actionError} onCancel={() => { setClosing(null); setActionError(""); }} onConfirm={() => void closePosition()} />}
+  </div>;
+
   return <div className="nitrous" data-mode={mode} data-boost={account ? boostState : undefined}>
     <header className="nitrous-header"><div className="nitrous-brand"><ProductIcon kind="nitrous" size="lg" /><div>{!isSimple && <p className="nitrous-eyebrow">ONE MISSION · GOLD AUTOMATION</p>}<h1>Nitrous</h1><p>{isSimple ? "Gold automation" : "Read the setup. Choose your pace."}</p>
       <ToolWalkthrough tool="nitrous" /></div></div>

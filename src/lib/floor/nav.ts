@@ -28,7 +28,6 @@ export const NAV: NavItem[] = [
   { key: "strata", label: "STRATA", href: "/portal/strata", tab: "Strata" },
   { key: "pulse", label: "Market Pulse", href: "/portal/trading?view=pulse", tab: "Pulse" },
   { key: "flow", label: "FLOW", href: "/portal/trading?view=flow", tab: "FLOW" },
-  { key: "nitrous", label: "Nitrous", href: "/portal/nitrous", tab: "Nitrous" },
   { key: "gold", label: "Gold Automation", href: "/portal/gold", tab: "Gold" },
   { key: "atlas", label: "Atlas Command Center", href: "/command-center", tab: "Atlas", hard: true },
   { key: "cashtrap", label: "Cashtrap", href: "/portal/cashtrap", tab: "Cashtrap" },

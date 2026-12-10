@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { NITROUS_SUSPENDED } from "@/lib/nitrous/policy";
 import { bodyOf, json, requireUser } from "../_shared";
 import { cancelNitrousMemberSubscription, getNitrousAddonAccess, NitrousBillingError, startNitrousCheckout, syncNitrousMemberBilling } from "@/lib/nitrous/addon";
 
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
     if ("error" in auth) return auth.error;
     const body = await bodyOf(req);
     if (!body || !["checkout", "sync", "cancel"].includes(String(body.action))) return json({ error: "invalid_action" }, 400);
+    if (NITROUS_SUSPENDED && body.action === "checkout") return json({ error: "nitrous_suspended", detail: "New Nitrous purchases are paused for review." }, 403);
     // Lapsed members retain the ability to cancel and reconcile their own recurring billing.
     if (body.action === "checkout" && !auth.active) return json({ error: "membership_required", detail: "Active One Mission membership is required before purchasing Nitrous." }, 403);
     const secret = process.env.STRIPE_SECRET_KEY;

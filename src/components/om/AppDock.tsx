@@ -15,7 +15,6 @@ const APPS = [
   { key: "plays" as const, label: "OM AI Plays", dockLabel: "OM AI Plays", href: "/portal/signals", hard: false },
   { key: "pulse" as const, label: "Pulse", dockLabel: "Pulse", href: "/portal/trading?view=pulse", hard: false },
   { key: "flow" as const, label: "FLOW", dockLabel: "FLOW", href: "/portal/trading?view=flow", hard: false },
-  { key: "nitrous" as const, label: "Nitrous · Slow Drip", dockLabel: "Nitrous", href: "/portal/nitrous", hard: false },
   { key: "gold" as const, label: "Gold Automation", dockLabel: "Gold", href: "/portal/gold", hard: false },
   { key: "cashtrap" as const, label: "Cashtrap", dockLabel: "Cashtrap", href: "/portal/cashtrap", hard: false },
 ];
@@ -64,9 +63,9 @@ export function AppDock({ guest = false }: { guest?: boolean } = {}) {
   }}>
     {APPS.map((app) => {
       const href = guest ? "/login?redirect=" + encodeURIComponent(app.href) : app.href;
-      const content = <><ProductIcon kind={app.key} /><span className="om-os-app-title">{app.key === "plays" ? <><span className="om-os-title-full">{app.dockLabel}</span><span className="om-os-title-short">AI Plays</span></> : app.key === "nitrous" ? <>Nitrous<span className="om-dock-live-word"> live</span></> : app.dockLabel}</span></>;
+      const content = <><ProductIcon kind={app.key} /><span className="om-os-app-title">{app.key === "plays" ? <><span className="om-os-title-full">{app.dockLabel}</span><span className="om-os-title-short">AI Plays</span></> : app.dockLabel}</span></>;
       const props = {
-        className: "om-os-app", "data-app": app.key, "aria-label": guest ? `Sign in to use ${app.dockLabel}` : app.key === "nitrous" ? undefined : app.label,
+        className: "om-os-app", "data-app": app.key, "aria-label": guest ? `Sign in to use ${app.dockLabel}` : app.label,
         "aria-current": here === app.key ? "page" as const : undefined,
         onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => returnToTop(event, app.key, href),
       };

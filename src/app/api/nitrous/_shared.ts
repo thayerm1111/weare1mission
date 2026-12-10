@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { allowedWriteOrigin } from "@/lib/nitrous/policy";
+import { allowedWriteOrigin, NITROUS_SUSPENDED } from "@/lib/nitrous/policy";
 import { getNitrousAddonAccess } from "@/lib/nitrous/addon";
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, {
@@ -34,6 +34,8 @@ export async function requireAccount(admin: NonNullable<ReturnType<typeof create
 /** Only new product use needs the add-on. Account recovery and position controls stay available. */
 export async function requireNitrousAddon(admin: NonNullable<ReturnType<typeof createAdminClient>>, userId: string) {
   try {
+    if (NITROUS_SUSPENDED) return { error: json({ error: "nitrous_suspended",
+      detail: "Nitrous is paused for review. New entries and connections are unavailable." }, 403) } as const;
     const addon = await getNitrousAddonAccess(admin, userId);
     if (!addon.entitled) return { error: json({ error: "nitrous_addon_required",
       detail: "Enable the Nitrous add-on to view setups, connect an account, or start new entries." }, 403) } as const;

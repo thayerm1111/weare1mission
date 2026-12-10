@@ -13,7 +13,7 @@ const apps = [
   { name: "OM AI Plays", purpose: "Generate a signal", icon: "plays", href: "/portal/signals" },
   { name: "Pulse", purpose: "Scan markets", icon: "pulse", href: "/portal/trading?view=pulse" },
   { name: "Flow", purpose: "Connect accounts", icon: "flow", href: "/portal/trading?view=flow" },
-  { name: "Nitrous", purpose: "Automate gold trades", icon: "nitrous", href: "/portal/nitrous" },
+  { name: "Gold", purpose: "Review gold setups and paper trades", icon: "gold", href: "/portal/gold" },
 ] as const;
 
 export function HomeApps() {
