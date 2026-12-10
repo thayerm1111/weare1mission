@@ -2,6 +2,7 @@ import { advancePaper, createPaperState, setPaperRunning, validatePaperState } f
 import type { GoldPaperQuote, GoldPaperState } from "./paper";
 import type { GoldAnalyzeInput, GoldPlan, GoldSnapshot } from "./types";
 import type { GoldAdmin } from "./store";
+import { verifyGoldChat } from "./telegram-chat";
 import { analyzeAggressiveGold } from "./engine";
 
 export type Profile = "original" | "aggressive";
@@ -68,6 +69,17 @@ export async function postSignal(target: Target, profile: Profile, plan: GoldPla
   }
 }
 
+// Verify routing on startup, after a destination change and periodically. Never post a test signal.
+let permission: {chat:string; version:string; until:number; ok:boolean} | null = null;
+async function canPost(target:Target,version:string) {
+  if (permission?.chat===target.chat && permission.version===version && Date.now()<permission.until)
+    return permission.ok;
+  const remote = await verifyGoldChat(target.token,target.chat).catch(()=>null);
+  const ok = remote?.channel_id===target.chat && String(remote.bot_id)===target.token.split(":")[0];
+  permission={chat:target.chat,version,ok,until:Date.now()+(ok?900_000:60_000)};
+  return ok;
+}
+
 export async function runGoldSignals(admin: GoldAdmin, input: GoldAnalyzeInput, original: GoldSnapshot,
   quote: GoldPaperQuote | null) {
   const stored = await admin.from("gold_signal_accounts").select("profile,revision,state")
@@ -75,8 +87,9 @@ export async function runGoldSignals(admin: GoldAdmin, input: GoldAnalyzeInput, 
   if (stored.error || !stored.data) throw new Error("signal_storage_unavailable");
   const config = await admin.from("gold_signal_destination").select("enabled,channel_id,bot_id,updated_at")
     .eq("id",1).abortSignal(AbortSignal.timeout(2500)).single();
-  const target = signalTarget(config.data);
-  const result: Record<string,string> = {telegram: target ? "configured" : config.error || config.data?.enabled ? "configuration_error" : "disabled"};
+  const selected = signalTarget(config.data);
+  const target = selected && await canPost(selected,config.data!.updated_at) ? selected : null;
+  const result: Record<string,string> = {telegram: target ? "verified" : selected ? "verification_failed" : config.error || config.data?.enabled ? "configuration_error" : "disabled"};
   for (const profile of ["original","aggressive"] as const) {
     try {
       const row = stored.data.find(r => r.profile === profile);

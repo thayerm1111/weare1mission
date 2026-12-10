@@ -430,3 +430,21 @@ ambiguous request remains recorded and is never blindly submitted again.
 A crash between claim and acknowledgement can miss a message. Inspect
 gold_signal_events and worker logs for failed, unknown or stuck claimed
 events. To pause posting, use Pause Telegram. Do not reset paper journals.
+
+## Live account display
+
+Apply scripts/sql/gold-live-links.sql before publishing the account panel.
+Gold reuses the current member’s connected, live TradeLocker accounts in FLOW.
+The member selects one account with Attach live account. The /api/gold/broker
+route authenticates the member, checks both login and account ownership, and
+only stores the selected ID. Detach removes the Gold preference. Connection
+credentials, broker permissions, order settings and member paper accounts
+are unchanged. Broker readings carry freshness labels. The panel is read-only
+toward the broker and cannot send, copy, resize or close orders. No live account
+values are used by the shared Telegram feeds.
+
+On startup and periodically, the Gold worker uses read-only Telegram API checks
+for the selected bot and destination. A failed verification prevents delivery.
+The scanner logs candle counts, calendar status and quote availability. The
+Gold page indicates when fresh completed candles are missing. The strategy
+continues to wait for all timeframes, including after a provider interruption.

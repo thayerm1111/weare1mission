@@ -26,11 +26,13 @@ export async function GET() {
     }
     const quote = market?.quote && now - market.quote.at <= 15_000 && now - market.quote.at >= -2_000 ? market.quote : null;
     const research = await auth.admin.from("gold_research_runs").select("report,created_at").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const candlesUnavailable = analysis?.session.marketOpen && !analysis.health.fresh;
     return goldJson({ analysis, frames: market?.frames ?? { m5: [], m15: [], h1: [], h4: [] }, quote,
       paper: stored?.state ?? createPaperState(now), research: research.data?.report ?? null,
       access: { active: true, canManageSignals: auth.isAdmin }, worker: { lastHeartbeat: market?.worker_heartbeat_at ?? null, stale },
-      health: { status: !analysis ? "waiting" : stale || market?.error ? "degraded" : "ok",
+      health: { status: !analysis ? "waiting" : stale || market?.error || candlesUnavailable ? "degraded" : "ok",
         message: !analysis ? "Waiting for the gold scanner's first update." : stale ? "Scanner update is delayed. New entries are blocked." :
+          candlesUnavailable ? "Waiting for complete, current XAUUSD candles. New Gold signals are on hold. The scanner retries automatically." :
           analysis.session.marketOpen ? "Background scanner connected. Paper trades use reference prices." : "Market closed. The scanner is connected and waiting for the next session." } });
   } catch { return goldUnavailable(); }
 }
