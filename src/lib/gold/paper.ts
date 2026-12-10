@@ -19,7 +19,7 @@ export type GoldPaperPosition = {
 };
 export type GoldPaperTrade = GoldPaperPosition & {
   closedAt: number; exit: number; pnl: number; netR: number; costUsd: number;
-  outcome: "target" | "stop" | "end_of_data";
+  outcome: "target" | "stop" | "end_of_data" | "session_exit";
   ambiguousEntryBar?: boolean; resolutionNote?: string;
 };
 export type GoldPaperState = {
@@ -82,7 +82,7 @@ function validTrade(raw: unknown): raw is GoldPaperTrade {
   const t = raw as GoldPaperTrade;
   return positive(t.closedAt) && t.closedAt >= t.openedAt && positive(t.exit) &&
     validNumber(t.pnl) && validNumber(t.netR) && validNumber(t.costUsd) && t.costUsd >= 0 &&
-    ["target", "stop", "end_of_data"].includes(t.outcome) &&
+    ["target", "stop", "end_of_data", "session_exit"].includes(t.outcome) &&
     (t.ambiguousEntryBar === undefined || typeof t.ambiguousEntryBar === "boolean") &&
     (t.resolutionNote === undefined || typeof t.resolutionNote === "string");
 }
@@ -219,7 +219,7 @@ function rollDay(state: GoldPaperState, at: number) {
   const current = day(at);
   if (current > state.daily.date) state.daily = { date: current, startEquity: state.equity, realizedLoss: 0 };
 }
-function recordClose(state: GoldPaperState, trade: GoldPaperTrade) {
+export function recordClose(state: GoldPaperState, trade: GoldPaperTrade) {
   const priorDayCorrection = day(trade.closedAt) < state.daily.date;
   rollDay(state, trade.closedAt);
   state.equity = round(state.equity+trade.pnl);
@@ -227,7 +227,7 @@ function recordClose(state: GoldPaperState, trade: GoldPaperTrade) {
   else state.daily.realizedLoss = round(state.daily.realizedLoss+Math.max(0,-trade.pnl));
   state.trades.push(trade);
   state.position = null;
-  state.lastDecision = `${trade.ambiguousEntryBar ? "Ambiguous entry candle conservatively scored as a paper stop" : `Paper ${trade.outcome === "target" ? "target" : "stop"} recorded`}; ${trade.pnl >= 0 ? "+" : ""}$${trade.pnl.toFixed(2)} after modeled costs.`;
+  state.lastDecision = `${trade.ambiguousEntryBar ? "Ambiguous entry candle conservatively scored as a paper stop" : `Paper ${trade.outcome === "target" ? "target" : trade.outcome === "session_exit" ? "session close" : "stop"} recorded`}; ${trade.pnl >= 0 ? "+" : ""}$${trade.pnl.toFixed(2)} after modeled costs.`;
   // Never silently discard the audit trail and resurrect old opportunities.
   if (state.trades.length >= MAX_TRADES) { state.running = false; state.lastDecision = "Paper journal reached its retention limit; export and archive before restarting."; }
 }

@@ -122,6 +122,7 @@ export function replayGold(input:GoldReplayInput,analyze:(input:GoldAnalyzeInput
       "The chronological split uses 70% of M5 bars as the earlier segment and 30% as holdout. Trades crossing the split are excluded from both segment metrics; segment equity ignores their unrealized exposure and later P&L, so segmented equity is not an independent account simulation.",
       "Any open position at the history endpoint is marked closed at the final reference close with modeled exit costs; it is labeled end_of_data.",
     ],warnings:[],validation:{eligibleForLive:false,adequateSample:false,reason:"Research results cannot enable live execution."}};
+  report.warnings.push("This zero-delay benchmark assumes an immediate fill. The scanner waits for candle confirmation and a fresh quote. Entry eligibility and outcomes can change with delay.");
   if(!input.newsHistory) {
     const note="Historical news filtering is omitted because a point-in-time calendar was not supplied. These results do not validate the production news guard.";
     report.warnings.push(note); report.assumptions.push(note);

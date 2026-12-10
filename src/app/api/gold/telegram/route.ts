@@ -1,5 +1,6 @@
 import { goldBody, goldJson, goldUnavailable, requireGoldMember } from "../_shared";
 import { isPriorityEmail } from "@/lib/marketData";
+import { forwardEvidence } from "@/lib/gold/forwardEvidence";
 import { verifyGoldChat } from "@/lib/gold/telegram-chat";
 
 export const dynamic = "force-dynamic";
@@ -13,20 +14,37 @@ async function owner(req: Request) {
   return auth;
 }
 
+type AccountRow = {profile:string; state:unknown; revision:number; updated_at:string};
+function summarize(profiles:string[], rows:AccountRow[]) {
+  return profiles.map(profile=>{
+    const a = rows.find(row=>row.profile===profile);
+    const evidence = forwardEvidence(a?.state);
+    const age = a ? Date.now() - Date.parse(a.updated_at) : Infinity;
+    return {profile, open:evidence?.open??null, closed:evidence?.count??null,
+      fresh:!!evidence && !!a && a.revision>0 && age>=0 && age<90_000, evidence};
+  });
+}
+
 export async function GET(req: Request) {
   try {
     const auth = await owner(req);
     if ("error" in auth) return auth.error;
-    const [config, events, accounts] = await Promise.all([
+    const [config, events, accounts, trials] = await Promise.all([
       auth.admin.from("gold_signal_destination").select("enabled,channel_title").eq("id",1).single(),
       auth.admin.from("gold_signal_events").select("profile,opened_at,delivery").order("opened_at",{ascending:false}).limit(1),
-      auth.admin.from("gold_signal_accounts").select("profile,updated_at,revision,open:state->position->>side,closed:state->trades"),
+      auth.admin.from("gold_signal_accounts").select("profile,updated_at,revision,state"),
+      // A missing table or delayed research read must leave Telegram controls available.
+      (async()=>{
+        try {
+          const trial = await auth.admin.from("gold_validation_accounts").select("profile,updated_at,revision,state")
+            .abortSignal(AbortSignal.timeout(2500));
+          return trial.error ? null : summarize(["fiveDayBreak","alignedSweep"],trial.data);
+        } catch { return null; }
+      })(),
     ]);
     if (config.error || events.error || accounts.error) return goldUnavailable();
     return goldJson({ ...config.data, mainAvailable:!!process.env.TELEGRAM_CHANNEL_ID,
-      last:events.data[0]??null, feeds:accounts.data.map(a=>({profile:a.profile,open:a.open,
-        closed:Array.isArray(a.closed)?a.closed.length:0,
-        fresh:a.revision>0 && Date.now()-Date.parse(a.updated_at)<90_000})) });
+      last:events.data[0]??null, feeds:summarize(["original","aggressive"],accounts.data), trials });
   } catch {return goldUnavailable();}
 }
 
