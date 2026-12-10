@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyzeGold, evaluateGoldNews, goldMarketOpen, goldSession } from "../src/lib/gold/engine";
+import { analyzeAggressiveGold, analyzeGold, evaluateGoldNews, goldMarketOpen, goldSession } from "../src/lib/gold/engine";
+import { openPaperPosition, paperSettings } from "../src/lib/gold/paper";
 import { GOLD_FRAME_MS, GOLD_TIMEFRAMES } from "../src/lib/gold/config";
 import type { GoldAnalyzeInput, GoldBar, GoldNewsInput, GoldTimeframe } from "../src/lib/gold/types";
 
@@ -29,6 +30,80 @@ function lastTwo(input: GoldAnalyzeInput, before: Omit<GoldBar, "t">, signal: Om
   const a = input.frames.m5, n = a.length;
   a[n - 2] = { ...before, t: a[n - 2].t }; a[n - 1] = { ...signal, t: a[n - 1].t };
 }
+
+function hourlySweep(side: "buy" | "sell" = "buy", now = NOW): GoldAnalyzeInput {
+  const input = fixture(now);
+  input.frames.m5.at(-11)!.l = 2593;
+  lastTwo(input, { o: 2599, h: 2600, l: 2597, c: 2598 }, { o: 2598, h: 2599, l: 2590.5, c: 2593.5 });
+  if (side === "sell") for (const tf of GOLD_TIMEFRAMES) {
+    input.frames[tf] = input.frames[tf].map(b => ({ t: b.t, o: 5200 - b.o, h: 5200 - b.l, l: 5200 - b.h, c: 5200 - b.c }));
+  }
+  return input;
+}
+
+test("Aggressive adds both rolling-hour sweep directions without altering Original or its targets", () => {
+  for (const side of ["buy", "sell"] as const) {
+    const input = hourlySweep(side), original = analyzeGold(input), extra = analyzeAggressiveGold(input);
+    assert.equal(original.version, "om-gold-paper-v1");
+    assert.equal(original.status, "waiting");
+    assert.deepEqual(original.candidates.map(c => c.strategy), ["london_breakout", "liquidity_sweep", "trend_continuation"]);
+    assert.deepEqual(analyzeGold(input), original);
+    assert.deepEqual(extra.liquidity, original.liquidity);
+    assert.equal(extra.status, "ready");
+    const plan = extra.candidates[0].plan;
+    assert.ok(plan);
+    assert.equal(plan.mode, "paper");
+    assert.equal(plan.strategy, "liquidity_sweep");
+    assert.equal(plan.side, side);
+    assert.equal(plan.referenceLevel, side === "buy" ? 2593 : 2607);
+    assert.equal(plan.sl, side === "buy" ? 2589.96 : 2610.04);
+    assert.equal(plan.rewardRisk, 2);
+    assert.match(plan.targetBasis, /M5 equal/);
+    assert.notEqual(extra.version, original.version);
+    assert.ok(plan.id.startsWith(extra.version + ":"));
+    assert.ok(openPaperPosition(plan, plan.entry, NOW, 10_000, 200, paperSettings()).position);
+    assert.equal(analyzeAggressiveGold({ ...input, now: NOW + 60_000 }).candidates[0].plan?.id, plan.id);
+    assert.equal(analyzeAggressiveGold({ ...input, now: plan.expiresAt }).candidates[0].plan, null);
+  }
+});
+
+test("Aggressive requires contiguous history, a single sweep direction, and a clear calendar", () => {
+  const afterPause = hourlySweep("buy", Date.parse("2026-12-09T23:35:00Z"));
+  afterPause.frames.m5 = afterPause.frames.m5.filter(b => goldMarketOpen(b.t));
+  const interrupted = analyzeAggressiveGold(afterPause);
+  assert.ok(interrupted.health.fresh, "Scheduled maintenance passes feed validation");
+  assert.ok(interrupted.candidates[0].rules.some(r => r.id === "liquidity" && !r.passed));
+  assert.equal(interrupted.candidates[0].plan, null);
+
+  const both = hourlySweep();
+  both.frames.m5.at(-1)!.h = 2606;
+  const rejected = analyzeAggressiveGold(both).candidates[0];
+  assert.equal(rejected.plan, null);
+  assert.ok(rejected.reasons.some(r => r.includes("ambiguous")));
+
+  const blocked = hourlySweep();
+  blocked.news.events.push({ id: "cpi", currency: "USD", title: "CPI", impact: "high", at: NOW });
+  assert.equal(analyzeAggressiveGold(blocked).status, "blocked");
+  assert.equal(analyzeAggressiveGold(blocked).candidates[0].plan, null);
+});
+
+test("Aggressive suppresses duplicate and opposite signals when Original qualifies", () => {
+  const same = hourlySweep();
+  same.frames.m5.find(b => b.t === Date.parse("2026-12-09T02:00:00Z"))!.l = 2593;
+  const opposite = fixture();
+  opposite.frames.m5.find(b => b.t === Date.parse("2026-12-09T01:00:00Z"))!.h = 2605;
+  opposite.frames.m5.find(b => b.t === Date.parse("2026-12-09T02:00:00Z"))!.l = 2595;
+  opposite.frames.m5.at(-11)!.h = 2608;
+  lastTwo(opposite, { o: 2603, h: 2604.5, l: 2602, c: 2604 }, { o: 2604, h: 2609, l: 2603, c: 2607 });
+  for (const input of [same, opposite]) {
+    const original = analyzeGold(input).candidates.find(c => c.status === "ready");
+    assert.equal(original?.plan?.side, "buy");
+    const extra = analyzeAggressiveGold(input).candidates[0];
+    assert.equal(extra.side, input === same ? "buy" : "sell");
+    assert.deepEqual(extra.rules.filter(r => !r.passed).map(r => r.id), ["priority"]);
+    assert.equal(extra.plan, null);
+  }
+});
 
 function trendFixture(side: "buy" | "sell" = "buy"): GoldAnalyzeInput {
   const frames = Object.fromEntries(GOLD_TIMEFRAMES.map(tf => {

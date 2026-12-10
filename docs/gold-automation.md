@@ -396,3 +396,37 @@ reconciliation. Stopping the worker suspends both new entries and paper-position
 updates until it resumes; disclose any observation gap in subsequent research or
 reports. Since the feature has no broker order path, this operation does not close
 or alter actual positions in the existing trading tools.
+
+## Shared Gold paper alerts
+
+The dedicated Gold worker keeps two independent default paper accounts in
+`gold_signal_accounts`. Member account settings, personal fills and broker
+connections never enter the feed. The Original account calls the same analyzer
+and forward simulator as the member page. Aggressive adds only M5 sweeps and
+reclaims of the previous 12 consecutive completed M5 candles' range. The
+signal candle is excluded. A break in that hour removes the extra levels.
+Either a sweep of both sides or an eligible Original setup on the same candle
+suppresses the extra entry. Both accounts retain the same news, stop, liquidity,
+cost, drift, daily allowance and single-position restrictions. They can hold
+different positions concurrently. Aggressive positions are separate from
+the member's own Gold journal and the original historical report.
+
+Apply scripts/sql/gold-signal-feed.sql before upgrading the worker. Use one
+Railway secret reference for GOLD_TELEGRAM_BOT_TOKEN pointing to the same
+One Mission bot as TELEGRAM_BOT_TOKEN on the site. The worker never guesses
+a channel from another product. The verified active owner chooses a chat in
+Gold Automation under Telegram signals, verifies it, and confirms the named
+destination. A channel needs bot posting rights. Private chats must start the
+bot first. Verification is read-only. Disabling delivery leaves both research
+accounts recording future results. There is no backfill when enabled.
+
+The service-only gold_commit_signal RPC updates each revision and reserves
+one event per signal candle across overlapping workers. Only a new paper
+opening can be submitted. A final check rejects a changed destination, stale
+quote or expired plan. Messages show the signal close, modeled fill, stop,
+TP1–3 and UTC entry expiry. Only TP2 and the stop are modeled exits. Receipt
+state sent requires Telegram to acknowledge a message ID. A failed or
+ambiguous request remains recorded and is never blindly submitted again.
+A crash between claim and acknowledgement can miss a message. Inspect
+gold_signal_events and worker logs for failed, unknown or stuck claimed
+events. To pause posting, use Pause Telegram. Do not reset paper journals.

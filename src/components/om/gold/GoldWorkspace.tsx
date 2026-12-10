@@ -12,13 +12,14 @@ import type { GoldResearchReport } from "@/lib/gold/research";
 import { useExperienceMode } from "../experience";
 import { GoldChart, type ChartLevel, type ChartZone } from "./GoldChart";
 import { GoldResearch } from "./GoldResearch";
+import { GoldTelegram } from "./GoldTelegram";
 import "./gold.css";
 
 type GoldStatus = {
   analysis: GoldSnapshot | null; frames: Record<GoldTimeframe,GoldBar[]>;
   paper: GoldPaperState | null;
   health: { status: "ok" | "waiting" | "degraded"; message: string };
-  access: { active: boolean };
+  access: { active: boolean; canManageSignals?: boolean };
   worker: { lastHeartbeat: string | null; stale: boolean };
   quote?: {price:number;at:number;source:string}|null;
   research?: GoldResearchReport | null;
@@ -154,6 +155,7 @@ export function GoldWorkspace() {
 
     <section className="gold-journal-card" aria-labelledby="gold-journal-title"><div className="gold-section-heading"><div><p className="gold-eyebrow">EVERY OUTCOME COUNTS</p><h2 id="gold-journal-title">Paper trade journal</h2></div><span className="gold-muted">{paper?.trades.length??0} completed · {paper?.position?"1 open":"0 open"}</span></div>{paper?.position&&<div className="gold-open-position"><span className="gold-position-tag"><Activity size={15}/>OPEN PAPER TRADE</span><strong data-direction={paper.position.side==="buy"?"bullish":"bearish"}>{paper.position.side.toUpperCase()} XAUUSD</strong><dl><div><dt>Entry</dt><dd>{price(paper.position.entry)}</dd></div><div><dt>Stop</dt><dd>{price(paper.position.sl)}</dd></div><div><dt>Exit target</dt><dd>{price(paper.position.tp2)}</dd></div><div><dt>Risk</dt><dd>{money(paper.position.riskUsd)}</dd></div></dl></div>}{paper?.trades.length?<div className="gold-table-scroll"><table className="gold-journal-table"><thead><tr><th>Closed (UTC)</th><th>Strategy</th><th>Side</th><th>Entry / exit</th><th>Result</th><th>Net P&amp;L</th></tr></thead><tbody>{[...paper.trades].reverse().slice(0,journalLimit).map(trade=><tr key={trade.id}><td>{dateTime(trade.closedAt).replace(" UTC","")}</td><td>{STRATEGIES.find(s=>s.key===trade.strategy)?.label??trade.strategy}</td><td><span data-direction={trade.side==="buy"?"bullish":"bearish"}>{trade.side.toUpperCase()}</span></td><td>{price(trade.entry)}<span className="gold-table-secondary">{price(trade.exit)}</span></td><td>{trade.ambiguousEntryBar?"Ambiguous stop":trade.outcome==="target"?"Target":trade.outcome==="stop"?"Stopped":"Marked to market"}<span className="gold-table-secondary">{trade.netR.toFixed(2)}R</span>{trade.ambiguousEntryBar&&<details className="gold-trade-resolution"><summary>Entry timing uncertain</summary><p>{trade.resolutionNote??"The entry candle touched the stop, but the wick may have preceded the fill. Conservatively scored as a modeled stop."}</p></details>}</td><td data-direction={trade.pnl>=0?"bullish":"bearish"}>{money(trade.pnl)}</td></tr>)}</tbody></table></div>:<div className="gold-empty-journal"><Layers3 size={27} strokeWidth={1.2}/><div><strong>Your record starts with the first qualified setup.</strong><p>Every simulated trade appears here, including losses and modeled trading costs.</p></div></div>}{paper&&paper.trades.length>journalLimit&&<button type="button" className="gold-button gold-journal-more" onClick={()=>setJournalLimit(limit=>Math.min(paper.trades.length,limit+50))}>Show {Math.min(50,paper.trades.length-journalLimit)} more trades<ChevronDown size={13}/></button>}<p className="gold-paper-model-note">Paper fills use sampled reference prices and completed candles. An entry-candle stop with uncertain timing is marked as an ambiguous modeled stop; its extremes cannot establish a target win. Brief moves between samples may be missed. Full positions exit at TP2.</p><div className="gold-journal-footer"><span>{paper?.lastDecision??"Start paper automation to record qualified gold setups."}</span><span>Worker {data?.worker.stale?"awaiting heartbeat":data?.worker.lastHeartbeat?age(Date.parse(data.worker.lastHeartbeat),now):"not yet observed"}</span></div></section>
 
+    {data?.access.canManageSignals&&<GoldTelegram/>}
     <GoldResearch enabled={data?.access.active===true} initialReport={data?.research??null}/>
     <footer className="gold-workspace-footer"><span><ShieldCheck size={14}/>Paper first. Research every rule.</span><p>This version models orders and costs. It does not place broker orders or establish a proven trading edge.</p><Link href="/portal/academy">Build your gold knowledge<ArrowRight size={14}/></Link></footer>
   </div>;

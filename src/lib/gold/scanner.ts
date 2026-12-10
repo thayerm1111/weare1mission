@@ -1,4 +1,5 @@
 import { createAdminClient } from "../supabase/admin";
+import { runGoldSignals } from "./signals";
 import { analyzeGold } from "./engine";
 import { loadGoldMarket, readGoldQuote } from "./data";
 import { advancePaper, setPaperRunning, validatePaperState } from "./paper";
@@ -42,5 +43,8 @@ export async function scanGoldPaper() {
     cursor = rows[rows.length - 1].user_id;
     if (rows.length < 100) break;
   }
-  return { status: snapshot.status, marketOpen: snapshot.session.marketOpen, candidates: snapshot.candidates.filter(c => c.status === "ready").length, visited, saved, conflicts };
+  // The shared feed runs once per scan, outside all member loops. Its failures cannot undo member saves.
+  const signals = await runGoldSignals(admin, input, snapshot, await readGoldQuote(snapshot.price).catch(() => null))
+    .catch(() => ({ telegram: "signal_storage_error" }));
+  return { signals, status: snapshot.status, marketOpen: snapshot.session.marketOpen, candidates: snapshot.candidates.filter(c => c.status === "ready").length, visited, saved, conflicts };
 }

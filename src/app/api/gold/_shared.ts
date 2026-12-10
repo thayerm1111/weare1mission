@@ -16,7 +16,7 @@ export async function requireGoldMember(req?: Request) {
   const profile = await admin.from("profiles").select("role,status,access_expires_at").eq("id", user.id).maybeSingle();
   if (profile.error) return { error: goldJson({ error: "service_unavailable" }, 503) } as const;
   if (!activeGoldMember(profile.data, Date.now())) return { error: goldJson({ error: "access_inactive", detail: "An approved, active One Mission membership is required." }, 403) } as const;
-  return { admin, user } as const;
+  return { admin, user, isAdmin: profile.data?.role === "admin" && profile.data?.status === "active" } as const;
 }
 export async function goldBody(req: Request): Promise<Record<string, unknown> | null> {
   if (!req.headers.get("content-type")?.includes("application/json")) return null;

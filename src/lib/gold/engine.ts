@@ -380,29 +380,51 @@ function london(ctx: Context): GoldCandidate {
   return candidate(ctx, "london_breakout", "London breakout", signalSide, rules, plan);
 }
 
-function sweep(ctx: Context): GoldCandidate {
+type SweepReference = Pick<GoldLiquidityLevel, "price" | "knownAt" | "side" | "label">;
+
+/** Only the twelve uninterrupted M5 bars before the signal. Never use the signal's own extremes. */
+function previousHour(bars: GoldBar[]): SweepReference[] {
+  const signal = bars.at(-1), prior = bars.slice(-13, -1);
+  if (!signal || prior.length !== 12 ||
+    prior.some((bar, i) => bar.t !== signal.t - (12 - i) * GOLD_FRAME_MS.m5)) return [];
+  return [
+    { side: "above", label: "Previous rolling hour high", price: round(Math.max(...prior.map(b => b.h))), knownAt: signal.t },
+    { side: "below", label: "Previous rolling hour low", price: round(Math.min(...prior.map(b => b.l))), knownAt: signal.t },
+  ];
+}
+
+function sweep(ctx: Context, extra?: { originalReady: boolean }): GoldCandidate {
   const bars = ctx.frames.m5.bars, b = bars.at(-1), prev = bars.at(-2), volatility = ctx.frames.m5.atr ?? 0;
   const buffer = Math.max(ctx.cfg.minBufferUsd, volatility * ctx.cfg.stopAtrBuffer);
   const eligible = ctx.liquidity.filter(l => ["previous_day_high", "previous_day_low", "asia_high", "asia_low"].includes(l.kind) && b && l.knownAt <= b.t);
-  const swept = b && prev ? eligible.filter(l => l.side === "below"
+  // Include all eligible references in the ambiguity check, but only the rolling range
+  // can trigger the extra profile. It never replaces the original opposing target list.
+  const hourly = extra ? previousHour(bars) : [];
+  const swept = b && prev ? [...eligible, ...hourly].filter(l => l.side === "below"
     ? prev.c >= l.price && b.l < l.price - buffer * 0.5 && b.c > l.price
     : prev.c <= l.price && b.h > l.price + buffer * 0.5 && b.c < l.price) : [];
   const bothSides = swept.some(l => l.side === "above") && swept.some(l => l.side === "below");
-  const level = bothSides ? null : swept.sort((a, b2) => b2.knownAt - a.knownAt)[0] ?? null;
+  const level = bothSides ? null : extra ? swept.find(l => hourly.includes(l)) ?? null
+    : swept.sort((a, b2) => b2.knownAt - a.knownAt)[0] ?? null;
   const side: GoldSide | null = level ? level.side === "below" ? "buy" : "sell" : null;
-  const rules = [rule("liquidity", "A completed daily or Asian range supplies a known level", eligible.length > 0,
+  const rules = [extra
+    ? rule("liquidity", "Twelve consecutive M5 bars define the prior hour", hourly.length === 2,
+      hourly.length ? "The rolling high and low were known before the signal candle." : "Waiting for twelve consecutive M5 candles before the signal.")
+    : rule("liquidity", "A completed daily or Asian range supplies a known level", eligible.length > 0,
     eligible.length ? `${eligible.length} eligible reference levels were known before the signal candle.` : "Waiting for a fully observed prior UTC trading day or completed Asian range."),
     rule("sweep", "M5 sweeps liquidity and closes back through the level", !!side,
       bothSides ? "One candle swept both sides; the direction is ambiguous and no entry is allowed."
         : side && level ? `${level.label} at ${level.price.toFixed(2)} was swept and reclaimed on a completed M5 candle.`
           : "Waiting for a wick beyond the known high/low and a completed close back inside, after the preceding close stayed inside.")];
+  if (extra) rules.push(rule("priority", "Original Gold has priority on this candle", !extra.originalReady,
+    extra.originalReady ? "An Original setup already qualifies on this candle. Suppressing additional signals." : "No Original setup qualifies."));
   let plan: GoldPlan | null = null;
   if (b && side && level) {
     const result = buildPlan(ctx, "liquidity_sweep", side, b, side === "buy" ? b.l - buffer : b.h + buffer,
       level.price, opposing(ctx, side, b.c, b.t), true);
     plan = result.plan; rules.push(result.riskRule, result.roomRule);
   }
-  return candidate(ctx, "liquidity_sweep", "Liquidity sweep reversal", side, rules, plan);
+  return candidate(ctx, "liquidity_sweep", extra ? "Rolling hour liquidity sweep" : "Liquidity sweep reversal", side, rules, plan);
 }
 
 function trend(ctx: Context): GoldCandidate {
@@ -441,6 +463,15 @@ function trend(ctx: Context): GoldCandidate {
 
 /** Pure analysis: no broker calls, database writes, network I/O or real-money activation. */
 export function analyzeGold(input: GoldAnalyzeInput): GoldSnapshot {
+  return analyzeGoldProfile(input, false);
+}
+
+/** Additive paper signals only. The original scanner and member journals use analyzeGold. */
+export function analyzeAggressiveGold(input: GoldAnalyzeInput): GoldSnapshot {
+  return analyzeGoldProfile(input, true);
+}
+
+function analyzeGoldProfile(input: GoldAnalyzeInput, aggressive: boolean): GoldSnapshot {
   if (!finite(input.now) || input.now <= 0) throw new Error("Gold analysis needs a valid UTC timestamp.");
   const cfg = goldConfig(input.config), now = input.now;
   const frames = Object.fromEntries(GOLD_TIMEFRAMES.map(tf => [tf, normalizeFrame(input.frames?.[tf], tf, now, cfg)])) as Record<GoldTimeframe, Frame>;
@@ -455,12 +486,16 @@ export function analyzeGold(input: GoldAnalyzeInput): GoldSnapshot {
     rule("session", "The indicative gold market is open", session.marketOpen, session.marketOpen ? "The indicative gold trading session is open." : "Gold is in its scheduled daily or weekend closure."),
     rule("news", "Verified USD calendar is outside the news buffer", news.status === "clear", news.reason)];
   const ctx: Context = { now, cfg, frames, structures, zones, liquidity, session, globalRules, blockers };
-  const candidates = [london(ctx), sweep(ctx), trend(ctx)];
+  const original = [london(ctx), sweep(ctx), trend(ctx)];
+  const version = aggressive ? `${cfg.version}-aggressive-hour-v1` : cfg.version;
+  const candidates = aggressive
+    ? [sweep({ ...ctx, cfg: { ...cfg, version } }, { originalReady: original.some(c => c.status === "ready") })]
+    : original;
   const last = frames.m5.bars.at(-1);
   const overallBias: GoldBias = structures.h4.bias === structures.h1.bias ? structures.h1.bias
     : structures.h4.bias === "unknown" || structures.h1.bias === "unknown" ? "unknown" : "range";
   const macro = normalizeGoldMacro(input.macro, now);
-  return { version: cfg.version, symbol: "XAUUSD", asOf: now, mode: "paper",
+  return { version, symbol: "XAUUSD", asOf: now, mode: "paper",
     status: blockers.length ? "blocked" : candidates.some(c => c.status === "ready") ? "ready" : "waiting",
     price: last ? round(last.c) : null, priceAt: last ? last.t + GOLD_FRAME_MS.m5 : null, overallBias,
     health: { fresh: dataIssues.length === 0, blockers, warnings: [
@@ -468,6 +503,7 @@ export function analyzeGold(input: GoldAnalyzeInput): GoldSnapshot {
       ...(!macro.available ? ["DXY and real-yield data are unavailable; no macro numbers or conclusions are invented."] : []),
     ] }, structures, zones, liquidity, session, news, macro, candidates,
     methodology: [
+      ...(aggressive ? ["Additional paper signals only. A closed M5 candle sweeps and reclaims the previous twelve consecutive M5 bars' high or low. Original setups take priority. The rolling range is never a new target."] : []),
       "Research implementation of three illustrative strategy concepts. Parameters are explicit design choices; no profitability claim is implied.",
       "Pivots need two completed candles on each side. A break must cross a pivot already known before the signal candle opens. Future and forming candles are excluded.",
       "FVGs use three closed candles. Order blocks need a closed displacement through confirmed structure. A full wick fill invalidates either zone.",
