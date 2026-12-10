@@ -274,11 +274,11 @@ export function createChart(element, {onHover, onViewport} = {}) {
     const side=analysis.direction;
     if (side!=='UP' && side!=='DOWN') return;
     // Anchor to the candle used by the signal engine, including while a later bar is forming.
-    const index=closedBars.length-1, bar=closedBars[index], candleX=xAt(index);
+    const index=analysis.live?lastIndex():closedBars.length-1, bar=analysis.live?bars[index]:closedBars[index], candleX=xAt(index);
     if (!bar || candleX<0 || candleX>pw || pw<30 || mainH<48) return;
     const x=clamp(candleX,14,pw-14);
     const up=side==='UP';
-    const wickY=yPrice(up?bar.low:bar.high);
+    const wickY=yPrice(analysis.live?analysis.entry:up?bar.low:bar.high);
     if (wickY<0 || wickY>mainH) return;
     const offset=up?19:-19;
     const preferred=wickY+offset;
@@ -307,7 +307,7 @@ export function createChart(element, {onHover, onViewport} = {}) {
     trapText.style.right=toLeft?'29px':'auto';
     trapText.style.left=toLeft?'auto':'29px';
     trapText.style.display=showText?'block':'none';
-    const caption='Confirmed '+side+' trap'+(momentum?' · Momentum reversal':'')+' · '+dateClock(bar.time+300)+' UTC close'+(numeric(analysis.entry)?' · entry '+analysis.entry.toFixed(digits):'');
+    const caption=(analysis.live?'Live zone touch · ':'Confirmed ')+side+' trap'+(momentum?' · Momentum reversal':'')+' · '+dateClock(bar.time+(analysis.live?0:300))+(analysis.live?' UTC forming':' UTC close')+(numeric(analysis.entry)?' · entry '+analysis.entry.toFixed(digits):'');
     trap.setAttribute('aria-label',caption);
     if (hover && Math.abs(hover.y-y)<=13) {
       const along=(toLeft?-1:1)*(hover.x-x);

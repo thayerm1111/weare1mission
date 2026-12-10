@@ -1,3 +1,4 @@
+import {liveTrap} from './live-trap.js';
 import {createChart} from './chart.js';
 import {createWatchLive} from './watch-live.js';
 import {createStrengthMeter} from './strength-view.js';
@@ -31,6 +32,7 @@ let pendingUnlock=stored(unlockKey);
 function passActive(){return !!(pass?.active && seconds()<pass.expiresAt);}
 let pendingId=stored(pendingKey), scanning=false, refreshing=false, nextWatchCheck=0, generation=0;
 let basket=null, records=new Map(), selected='', query='', filter='ALL', hoverBar=null;
+const liveFeeds=new Map();
 let tape=null,tapeKey='',tapeUpdate=null,tapeState={status:'connecting'},tickFrame=0,lastClockKey='';
 let rankKey='',visibleKey='',revision=0,previousFresh='',toastTimer;
 const overlay={bb:true,ema:true,zone:true};
@@ -50,7 +52,8 @@ function fresh(record){
   return !!context&&seconds()<record.expiresAt&&seconds()<context.watchExpiresAt&&
     contextAccess(context);
 }
-function directionOf(record){return fresh(record)?record.result.direction:'WAIT';}
+function currentResult(record){return fresh(record)?liveTrap(record,liveFeeds.get(record?.pair)?.state.status==='live'?liveFeeds.get(record?.pair)?.tick:null,seconds()):record?.result;}
+function directionOf(record){return fresh(record)?currentResult(record).direction:'WAIT';}
 function scoreRank(pair){const r=records.get(pair);return !fresh(r)?-1:(directionOf(r)==='WAIT'?0:100)+r.result.score;}
 function sortedPairs(){return pairs().sort((a,b)=>scoreRank(b)-scoreRank(a));}
 function missingReason(record){
@@ -93,8 +96,8 @@ const chart=createChart($('chartHost'),{
 });
 function toast(message){$('notice').textContent=message;$('notice').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').classList.remove('show'),4300);}
 function stopSelectedTape(){
-  tapeKey='';const previous=tape;tape=null;
-  previous?.stop();
+  for(const feed of liveFeeds.values())feed.tape.stop();
+  liveFeeds.clear();tape=null;tapeKey='';
   tapeUpdate=null;tapeState={status:'connecting'};lastClockKey='';
   cancelAnimationFrame(tickFrame);tickFrame=0;
   chart.setLive(null);
@@ -108,7 +111,7 @@ function usableTick(){
 }
 function scheduleQuotePaint(){
   if(tickFrame||document.hidden)return;
-  tickFrame=requestAnimationFrame(()=>{tickFrame=0;paintLiveQuote();});
+  tickFrame=requestAnimationFrame(()=>{tickFrame=0;paintInstrument();paintRanking();paintLiveQuote();});
 }
 function setText(id,value){
   const el=$(id);if(el.textContent!==value)el.textContent=value;
@@ -136,27 +139,44 @@ function paintLiveQuote(){
   }
   if(tick)setText('chartDate',fmtDate(b.time)+' · '+fmtClock(b.time)+' candle forming');
   else if(last)setText('chartDate',fmtDate(last.time)+' · '+fmtClock(last.time)+' closed candle');
-  if(fresh(r)&&r.result?.watch?.length&&b)moveWatchPrices(r.result.watch,selected,b.close,!!tick);
+  const watches=currentResult(r)?.watch;
+  if(fresh(r)&&watches?.length&&b)moveWatchPrices(watches,selected,b.close,!!tick);
   paintOHLC();
 }
 
-// Only the selected instrument in an active watch receives provisional price ticks.
-// Completed calls, oscillator readings and rankings always come from the server.
+// Watch the pinned basket as well as a direct lookup. Price touches update the
+// ranking immediately without waiting for the next server candle-close scan.
 function syncSelectedTape(){
-  const context=chartContext();
-  const wanted=!!(context&&contextAccess(context)&&seconds()<context.watchExpiresAt&&chartRecord()&&!document.hidden);
-  const key=wanted?context.id+'|'+selected:'';
-  if(key===tapeKey)return;
-  stopSelectedTape();
-  if(!key)return;
-  tapeKey=key;
-  const valid=data=>tapeKey===key&&data.pair===selected;
-  tape=createWatchLive({pair:selected,provider:'biquote',
-    onStatus(data){if(valid(data)){tapeState=data;scheduleQuotePaint();}},
-    onBar(data){if(valid(data)){tapeUpdate=data;tapeState={status:'live'};scheduleQuotePaint();}}
-  });
-  tape.start();
+  const wanted=new Map();
+  if(!document.hidden){
+    if(basket&&contextAccess(basket)&&seconds()<basket.watchExpiresAt)
+      for(const pair of records.keys())wanted.set(pair,basket.id);
+    if(lookup&&contextAccess(lookup)&&seconds()<lookup.watchExpiresAt&&lookup.record)
+      wanted.set(lookup.pair,lookup.id);
+  }
+  for(const [pair,feed] of liveFeeds){
+    if(wanted.get(pair)!==feed.context){feed.tape.stop();liveFeeds.delete(pair);}
+  }
+  for(const [pair,context] of wanted){
+    if(liveFeeds.has(pair))continue;
+    const feed={context,tick:null,state:{status:'connecting'},tape:null};
+    liveFeeds.set(pair,feed);
+    const changed=()=>{
+      if(liveFeeds.get(pair)!==feed)return;
+      if(pair===selected){tapeUpdate=feed.tick;tapeState=feed.state;}
+      scheduleQuotePaint();
+    };
+    feed.tape=createWatchLive({pair,provider:'biquote',
+      onStatus(data){feed.state=data;if(data.status!=='live')feed.tick=null;changed();},
+      onBar(data){feed.tick=data;feed.state={status:'live'};changed();}
+    });
+    feed.tape.start();
+  }
+  const feed=liveFeeds.get(selected);
+  tape=feed?.tape||null;tapeKey=feed?feed.context+'|'+selected:'';
+  tapeUpdate=feed?.tick||null;tapeState=feed?.state||{status:'connecting'};
 }
+
 function paintOHLC(){
   const b=hoverBar||usableTick()?.bar||chartRecord()?.bars?.at(-1);
   const html=b?['open','high','low','close'].map(k=>'<span><em>'+k[0].toUpperCase()+'</em> '+fmt(b[k],selected)+'</span>').join(''):'';
@@ -166,7 +186,7 @@ function fillCell(title,txt,vote,iconName){
   return '<div class="confirmcell"><div class="celltop"><strong><i>'+icon(iconName)+'</i>'+clean(title)+'</strong><span class="vote '+vote.toLowerCase()+'">'+(vote==='WAIT'?'Neutral':vote)+'</span></div><div class="detail">'+clean(txt)+'</div></div>';
 }
 function paintInstrument(){
-  const context=chartContext(),record=chartRecord(),bars=record?.bars||[],latest=bars.at(-1),r=record?.result;
+  const context=chartContext(),record=chartRecord(),bars=record?.bars||[],latest=bars.at(-1),r=currentResult(record);
   if(!bars.length){
     $('zoomIn').disabled=true;
     $('zoomOut').disabled=true;
@@ -174,26 +194,26 @@ function paintInstrument(){
     $('chartZoom').setAttribute('aria-label','Chart zoom');
   }
   const eligible=!!fresh(record),dir=directionOf(record),cls=dir.toLowerCase(),basis=(dir==='WAIT'?'':dir+' · ')+selected;
-  const key=[selected,revision,eligible,dir,passActive(),context&&seconds()>=context.watchExpiresAt].join(':');
+  const key=[selected,revision,eligible,dir,r?.timing,passActive(),context&&seconds()>=context.watchExpiresAt].join(':');
   if(key===visibleKey)return;visibleKey=key;
   $('instrument').textContent=selected||'Five-minute chart';$('fullname').textContent=selected?selected.split('/').map(currencyName).join(' / '):'Market Direct forex';$('chartFlag').innerHTML=selected?flags(selected):'';
   $('signalPair').textContent=selected;$('direction').textContent=eligible?dir:lookup?(!passActive()?'Expired':lookup.loading?'Loading':lookup.error?'Unavailable':'Pending'):basket&&seconds()>=basket.watchExpiresAt?'Expired':record?'Pending':'Ready';$('directionIcon').innerHTML=trapIcon(dir);
   const reversal=eligible&&r?.setup==='momentum';
   const trapLabel=dir==='UP'?'Buy trap':dir==='DOWN'?'Sell trap':'Entry trap';
-  $('trapTitle').textContent=trapLabel+(dir==='WAIT'?' · 5m':reversal?' · Momentum reversal':' · Confirmed');
+  $('trapTitle').textContent=trapLabel+(dir==='WAIT'?(r?.timing==='away'?' · Move left zone':r?.timing==='quote'?' · Awaiting live quote':' · Watching zone'):' · LIVE zone touch');
   document.querySelector('.strip').className='strip '+cls;
   const watches=eligible&&dir==='WAIT'?r?.watch||[]:[];
   const primary=watches[0],focus=usableTick();
   $('zoneTitle').textContent=primary?'Watch price':'Reaction zone';
   $('reaction').textContent=primary?fmt(primary.level,selected):eligible&&r?.zone?r.zone.map(x=>fmt(x,selected)).join(' – '):'—';
-  $('entryLabel').textContent=primary?(primary.direction==='UP'?'Potential UP':'Potential DOWN')+' · '+primary.source:eligible&&r?.entry?'Entry ref. '+fmt(r.entry,selected):eligible?'No usable price level':context?'Awaiting fresh candles':'Search or scan for a setup';
+  $('entryLabel').textContent=primary?(primary.direction==='UP'?'Potential UP':'Potential DOWN')+' · '+primary.source:eligible&&r?.entry?'Entry ref. '+fmt(r.entry,selected):eligible?(r.timing==='away'?'Move already left · wait for a zone touch':r.timing==='quote'?'Waiting for a fresh live quote':'No usable price level'):context?'Awaiting fresh candles':'Search or scan for a setup';
   paintWatchPlans(watches,selected,focus?.bar.close??latest?.close,!!focus);
   $('marketFlow').textContent=r&&bars.length>=25?r.flow:'—';
   $('flowContext').textContent=r&&bars.length>=25?r.confirmations[0].detail:'Five-minute structure';
   const score=eligible&&r?r.score:null;
   $('score').innerHTML=score==null?'—':'<b>'+score+'</b><em> / 6</em>';
   $('scorebars').innerHTML=Array.from({length:6},(_,i)=>'<i'+(score!=null&&i<score?' class="hit"':'')+'></i>').join('');
-  $('alignCaption').textContent=score==null?'Awaiting fresh candles':reversal?score+' favor '+dir.toLowerCase()+' at the close':r.lean==='WAIT'?'Even directional votes':score+' favor '+r.lean.toLowerCase();
+  $('alignCaption').textContent=score==null?'Awaiting fresh candles':r.live?score+' checks · live, unconfirmed':r.lean==='WAIT'?'Even directional votes':score+' favor '+r.lean.toLowerCase();
   const empty=$('chartEmpty');empty.hidden=!!bars.length;empty.textContent=missingReason(record);
   $('chartDate').textContent=latest?fmtDate(latest.time)+' · '+fmtClock(latest.time)+' candle'+(!eligible?' · Historical':''):'Waiting for price history';
   hoverBar=null; const analysis=r||{series:{},zone:null};
@@ -212,17 +232,17 @@ function paintRanking(){
   const rows=$('rankRows');
   const focused=rows.contains(document.activeElement)?{pair:document.activeElement.dataset.pair,act:document.activeElement.dataset.act}:null;
   rows.innerHTML=visible.map(p=>{
-    const r=activeMap().get(p),valid=!!fresh(r)&&!!r?.result,dir=directionOf(r),badge=!r?'Pending':!valid?(basket&&seconds()>=basket.watchExpiresAt?'Expired':'Inactive'):dir==='WAIT'?'Wait':dir;
+    const r=activeMap().get(p),view=currentResult(r),valid=!!fresh(r)&&!!r?.result,dir=directionOf(r),badge=!r?'Pending':!valid?(basket&&seconds()>=basket.watchExpiresAt?'Expired':'Inactive'):dir==='WAIT'?'Wait':dir;
     const flow=r?.bars?.length>=25?r.result?.flow:'';
     const tip=!valid?missingReason(r):dir==='WAIT'?'Waiting for a qualified reaction':dir+' for the next five-minute candle';
     const stock=badge==='Inactive'?'stale':dir.toLowerCase();
-    const watches=valid&&dir==='WAIT'?r.result.watch||[]:[];
-    const reversal=valid&&r.result.setup==='momentum'&&dir!=='WAIT';
-    const rowNote=reversal?'Momentum reversal':watchNarrative(watches,p);
+    const watches=valid&&dir==='WAIT'?view.watch||[]:[];
+    const reversal=valid&&view.setup==='momentum'&&dir!=='WAIT';
+    const rowNote=dir!=='WAIT'?'Live zone touch · unconfirmed':watchNarrative(watches,p);
     const marked=valid&&dir!=='WAIT';
     const badgeHtml='<span title="'+clean(tip)+'" class="rankbadge '+(marked?'trap-badge ':'')+stock+'">'+(marked?trapIcon(dir):'')+badge+'</span>';
-    const setupNote=reversal?'<span class="rowwatch reversal-note"><b>Momentum reversal</b></span>':rowWatches(watches,p);
-    return '<div role="listitem" class="rankrow '+(p===selected?'selected':'')+'"><button type="button" data-act="pair" data-pair="'+p+'" class="pairpick" aria-pressed="'+(p===selected)+'" aria-label="'+p+', '+clean(badge)+(rowNote?', '+clean(rowNote):'')+', '+(payout(p)==null?'payout unavailable, ':payout(p)+' percent broker payout, ')+(valid?r.result.score+' of 6':'no current score')+'"><span class="pairidentity">'+flags(p)+'<span class="pairlabel"><strong>'+p+'</strong><small>'+clean(flow||(r?'No recent data':'In queue'))+'</small></span></span><span class="ranksignal">'+badgeHtml+'</span><span class="rankpayout" title="Market Direct listed payout">'+(payout(p)==null?'—':payout(p)+'%')+'</span><span class="rankscore">'+(valid?r.result.score+'<em>/6</em>':'—')+'</span>'+setupNote+strength.rowNote(p)+'</button><button type="button" class="savepair '+(saved.has(p)?'starred':'')+'" data-act="save" data-pair="'+p+'" title="'+(saved.has(p)?'Unsave':'Save')+' '+p+'" aria-pressed="'+saved.has(p)+'" aria-label="'+(saved.has(p)?'Unsave':'Save')+' '+p+'">'+icon('star')+'</button></div>';
+    const setupNote=dir!=='WAIT'?'<span class="rowwatch reversal-note"><b>LIVE · Zone touch</b></span>':rowWatches(watches,p);
+    return '<div role="listitem" class="rankrow '+(p===selected?'selected':'')+'"><button type="button" data-act="pair" data-pair="'+p+'" class="pairpick" aria-pressed="'+(p===selected)+'" aria-label="'+p+', '+clean(badge)+(rowNote?', '+clean(rowNote):'')+', '+(payout(p)==null?'payout unavailable, ':payout(p)+' percent broker payout, ')+(valid?view.score+' of 6':'no current score')+'"><span class="pairidentity">'+flags(p)+'<span class="pairlabel"><strong>'+p+'</strong><small>'+clean(flow||(r?'No recent data':'In queue'))+'</small></span></span><span class="ranksignal">'+badgeHtml+'</span><span class="rankpayout" title="Market Direct listed payout">'+(payout(p)==null?'—':payout(p)+'%')+'</span><span class="rankscore">'+(valid?view.score+'<em>/6</em>':'—')+'</span>'+setupNote+strength.rowNote(p)+'</button><button type="button" class="savepair '+(saved.has(p)?'starred':'')+'" data-act="save" data-pair="'+p+'" title="'+(saved.has(p)?'Unsave':'Save')+' '+p+'" aria-pressed="'+saved.has(p)+'" aria-label="'+(saved.has(p)?'Unsave':'Save')+' '+p+'">'+icon('star')+'</button></div>';
   }).join('')||'<div class="listempty">'+(query?'No matching currency pairs.':filter==='SAVED'?'Star a pair to save it here.':filter==='UP'||filter==='DOWN'?'No qualified '+filter+' setups on this candle.':'Your ranked watchlist appears after a scan.')+'</div>';
   if(focused&&focused.pair){const node=Array.from(rows.querySelectorAll('[data-act]')).find(n=>n.dataset.act===focused.act&&n.dataset.pair===focused.pair);node?.focus({preventScroll:true});}
 }
@@ -571,12 +591,12 @@ function showModal(kind){
     ];
     const ruleList=rules.map(([name,detail],i)=>'<div><span class="guideglyph">'+icon(instruments[i])+'</span><section><h3>'+name+'</h3><p>'+detail+'</p></section></div>').join('');
     $('modalContent').innerHTML=dialogHead('Signal guide','book')+`<div class="modalbody">
-      <div class="guideintro"><b>Reading the next five minutes</b><p>A blue Trap marks UP and a red Trap marks DOWN. A Trap appears on the candle that confirms it and applies to the next five-minute candle. WAIT shows the price zone for a possible reaction.</p></div>
-      <div class="guideintro"><b>Momentum reversal</b><p>For DOWN, price rejects the upper band or range high, then closes below both its open and the previous close. RSI crosses below its average from the overbought area, Stochastic falls through 80, and DMI Stochastic turns down from 90 or higher. All three oscillator signals must land on the confirming candle. The broader trend and EMA can still point up.</p><p>For UP, the candle rejects the lower edge and closes above its open and the previous close. RSI crosses above its average from the oversold area, Stochastic rises through 20, and DMI Stochastic turns up from 10 or lower.</p></div>
+      <div class="guideintro"><b>Reading the next five minutes</b><p>A blue Trap marks UP and a red Trap marks DOWN. A LIVE Trap appears on the forming candle as a fresh quote touches a prepared zone with at least four checks. It can disappear before the candle closes. WAIT shows the next zone to watch; a past wick touch does not trigger a new entry.</p></div>
+      <div class="guideintro"><b>Momentum reversal</b><p>For DOWN, price rejects the upper band or range high, then closes below both its open and the previous close. RSI crosses below its average from the overbought area, Stochastic falls through 80, and DMI Stochastic turns down from 90 or higher. These are the separate closed-candle confirmation rules. Live countertrend traps arm when all three oscillators are at their extremes and activate at the prepared band zone before the close. The broader trend and EMA can still point up.</p><p>For UP, the candle rejects the lower edge and closes above its open and the previous close. RSI crosses above its average from the oversold area, Stochastic rises through 20, and DMI Stochastic turns up from 10 or lower.</p></div>
       <details class="momentum-example"><summary>Review the USD/JPY example<time datetime="2026-12-07T22:45:00-06:00">Dec 7, 2026 · 10:45 p.m. CT</time></summary><div class="example-body"><div class="example-result"><span class="trap-badge down">${trapIcon('DOWN')}Sell / DOWN</span><strong>Momentum reversal</strong></div><p class="example-window">Historical window · 10:45–10:50 p.m. CT</p><dl class="example-measures"><div><dt>Upper band tested</dt><dd>160.5298</dd></div><div><dt>Last close</dt><dd>160.5245</dd></div></dl><div class="example-facts">RSI crossed below its signal as it fell from 87.9 to 81.2. Stochastic fell from 86.0 to 78.5. DMI Stochastic turned down from 100.0 to 91.4.</div></div></details>
       <div class="guideintro"><b>Trend and range reactions</b><p>At least four of the six checks must agree with market flow at an outer band or range edge. The DMI check for this setup counts a cross back through 10 or 90. The score counts agreeing checks.</p></div>
       <div class="guidelist">${ruleList}</div>
-      <div class="guideintro"><b>Entry and expiry</b><p>The entry reference is the tested band or range edge. The zone extends 0.15 × ATR(14) on either side. A call expires at the end of its five-minute window. Your broker’s quote can differ from the chart feed.</p></div>
+      <div class="guideintro"><b>Entry and expiry</b><p>The entry reference is the tested band or range edge. Levels and oscillator checks are prepared from the previous completed candle, then every watched pair is monitored for a live zone touch. The zone extends 0.15 × ATR(14) on either side. A live entry is actionable only while a fresh quote is inside its zone. Once price leaves, the display returns to WAIT. Each setup also expires at the end of its five-minute window. Your broker’s quote can differ from the chart feed.</p></div>
       <div class="guideintro"><b>Cashtrap access</b><p>Cashtrap is included with the $99/month FLOW Pass: unlimited scans, pair searches, charts and currency strength while your plan is active, with no Cashtrap credit charges. Members without an active FLOW Pass can unlock 30 minutes of unlimited scanning for 10 credits. That timer starts when you unlock and continues if you leave; another pass is only purchased when you choose Unlock again. Search any regular Market Direct pair by ticker to open its candles and entry levels. Each scan selects up to ten pairs, updating at each five-minute close for up to three candles or until access ends. Scan again whenever you want to select a new watch.</p></div>
       <div class="guideintro"><b>Currency strength</b><p>The 0–100 meters use price changes across Market Direct pairs on the last five-minute close. A reading of 50 is neutral. The comparison gives context alongside your six confirmations.</p></div>
       <div class="guideintro"><b>Chart navigation</b><p>Use +, the scroll wheel, or pinch to zoom down to three candles. Drag to pan through earlier candles at the same size. At tight zoom, the price scale follows the visible highs and lows. Drag up on the right-hand price scale to make movements taller, or drag down to compress them. Double-click to reset.</p></div>
@@ -624,7 +644,7 @@ function tick(){
   const now=seconds();
   if(pass&&!checking&&!unlocking&&now>=nextAccessCheck)void checkPass();
   const key=pairs().map(p=>fresh(records.get(p))?1:0).join('')+'|'+(basket&&now>=basket.watchExpiresAt)+'|'+passActive();
-  if(key!==previousFresh){previousFresh=key;visibleKey='';rankKey='';paint();}else{paintLiveQuote();paintStatus();}
+  if(key!==previousFresh){previousFresh=key;visibleKey='';rankKey='';paint();}else{paintInstrument();paintRanking();paintLiveQuote();paintStatus();}
   if(lookup&&passActive()&&now>=lookup.nextCheck&&!lookup.loading)refreshLookup(lookup);
   if(basket&&now<basket.watchExpiresAt){
     const waitingForClose=now-basket.scan.window<90&&pairs().some(p=>!fresh(records.get(p)));

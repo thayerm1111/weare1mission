@@ -7,7 +7,9 @@ const path = require('node:path');
 function scanner(initial) {
   let now = Date.UTC(2026, 11, 10, 2);
   let access = { ...initial };
-  const nodes = new Map(), requests = [], strengthChecks = [];
+  const nodes = new Map(), requests = [], strengthChecks = [], feeds = new Map();
+  const liveModule = {exports:{}};
+  vm.runInNewContext(readFileSync(path.join(__dirname,'../public/cashtrap/live-trap.js'),'utf8').replace('export function','function')+'\nmodule.exports={liveTrap};',{module:liveModule});
   class Clock extends Date {
     constructor(value) { super(value ?? now); }
     static now() { return now; }
@@ -40,7 +42,8 @@ function scanner(initial) {
     Event: class {}, Option: class {}, matchMedia: () => ({ matches: false }),
     setTimeout: () => 1, clearTimeout() {}, setInterval() {}, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     createChart: () => ({ setData() {}, setLive() {}, zoom() {}, reset() {}, setOverlays() {} }),
-    createWatchLive: () => ({ start() {}, stop() {} }),
+    liveTrap: liveModule.exports.liveTrap,
+    createWatchLive: callbacks => { feeds.set(callbacks.pair,callbacks);return { start() {}, stop() { feeds.delete(callbacks.pair); } }; },
     createStrengthMeter: () => ({ sync: (pair,end) => strengthChecks.push({ pair,end }), rowNote: () => '' }),
     createBrokerBook: () => ({ linked: () => false, rate: () => 90, observedAt: () => now, symbols: () => [], reason: () => '', request() {} }),
     capturedBrokerList: { pairs: [{ pair: 'USD/JPY' }] },
@@ -62,9 +65,11 @@ function scanner(initial) {
     },
   };
   const source = readFileSync(path.join(__dirname, '../public/cashtrap/app.js'), 'utf8').replace(/^import .*;\n/gm, '');
-  vm.runInNewContext(source + '\nglobalThis.controls = { tick, checkPass };', sandbox);
+  vm.runInNewContext(source + '\nglobalThis.controls = { tick, checkPass, installPayload, selectPair };', sandbox);
   const settle = () => new Promise(resolve => setImmediate(resolve));
-  return { nodes, requests, strengthChecks, settle, node,
+  return { nodes, requests, strengthChecks, settle, node, feeds,
+    install: payload => sandbox.controls.installPayload(payload,payload.requestId,true),
+    select: pair => sandbox.controls.selectPair(pair),
     access: value => { access = value; },
     tick: async seconds => { now += seconds * 1000; sandbox.controls.tick(); await settle(); },
     check: async () => { await sandbox.controls.checkPass(); await settle(); },
@@ -113,4 +118,35 @@ test('members without FLOW Pass still explicitly unlock a ten-credit timed pass'
   assert.equal(h.node('modeName').textContent, 'Pass · 30:00 left');
   assert.equal(h.node('scanBtn').hidden, false);
   assert.equal(h.requests.filter(r => r.url === '/api/cashtrap/pass' && r.method === 'POST').length, 1);
+});
+
+
+test('all ten watched pairs trigger at the zone; selection, stale ticks and departed prices stay consistent', async () => {
+  const h=scanner({active:true,included:true,remaining:86400});await h.settle();
+  const slot=Date.UTC(2026,11,10,2)/1000;
+  const symbols=['AUD/JPY','USD/JPY','EUR/USD','GBP/USD','AUD/USD','NZD/USD','USD/CAD','USD/CHF','EUR/JPY','GBP/JPY'];
+  const records=symbols.map(pair=>({pair,payout:90,status:'fresh',barTime:slot-300,expiresAt:slot+300,
+    bars:[{time:slot-300,open:106.2,high:106.23,low:106.18,close:106.21}],
+    result:{direction:'WAIT',lean:'DOWN',flow:'Uptrend',score:4,series:{},watch:[],
+      confirmations:Array.from({length:6},()=>({name:'Check',vote:'DOWN',detail:'Armed'})),
+      traps:[{direction:'DOWN',level:106.219,zone:[106.210,106.228],score:4,setup:'momentum',confirmations:[]}]}}));
+  h.install({requestId:'basket',watchExpiresAt:slot+900,accessType:'flow_pass',scan:{window:slot,expiresAt:slot+300,asOf:slot,records}});
+  assert.equal(h.feeds.size,10);
+  const touch=pair=>({pair,status:'live',timestamp:slot,bar:{time:slot,open:106.2,high:106.228,low:106.18,close:106.219}});
+  h.feeds.get('USD/JPY').onBar(touch('USD/JPY'));
+  await h.tick(0);
+  assert.match(h.node('rankRows').innerHTML,/DOWN/);
+  h.select('USD/JPY');
+  assert.equal(h.node('direction').textContent,'DOWN');
+  assert.match(h.node('trapTitle').textContent,/LIVE zone touch/);
+  h.feeds.get('USD/JPY').onBar({...touch('USD/JPY'),bar:{...touch('USD/JPY').bar,close:106.182}});
+  await h.tick(0);
+  assert.equal(h.node('direction').textContent,'WAIT');
+  assert.match(h.node('trapTitle').textContent,/Move left zone/);
+  h.feeds.get('USD/JPY').onBar(touch('USD/JPY'));await h.tick(0);
+  assert.equal(h.node('direction').textContent,'DOWN');
+  await h.tick(6);
+  assert.equal(h.node('direction').textContent,'WAIT');
+  await h.tick(901);
+  assert.equal(h.feeds.size,0);
 });

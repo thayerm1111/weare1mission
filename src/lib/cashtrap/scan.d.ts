@@ -4,6 +4,7 @@ export type BrokerCatalog = BrokerSnapshot & { pairs: BrokerPayout[] };
 export type MarketDirection = 'UP' | 'DOWN' | 'WAIT';
 export type MarketCandle = [number, number, number, number, number];
 export type MarketAnalysis = {
+  traps?: {direction: 'UP' | 'DOWN'; level: number; zone: [number,number]; score: number; confirmations: MarketAnalysis['confirmations']; setup: 'momentum' | 'reaction'}[];
   direction: MarketDirection;
   lean: MarketDirection;
   flow: 'Range' | 'Uptrend' | 'Downtrend';

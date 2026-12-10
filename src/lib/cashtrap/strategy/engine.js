@@ -306,6 +306,33 @@ function momentumTurn(bars, series, atr, flow, band) {
   return null
 }
 
+// Freeze levels and qualification before the live candle. A fresh tick must touch
+// the zone; a prior wick or a completed reversal is never a new entry.
+function armedTraps(bars, series, atr, flow, confirmations) {
+  const i = bars.length - 1
+  if (i < 199 || !(atr > 0) || bars[i].time - bars[i-1].time !== 300) return []
+  const traps = []
+  for (const side of [UP,DOWN]) {
+    const up = side === UP
+    const rsi = confirmations[2].vote === side
+    const stoch = confirmations[3].vote === side
+    const dmi = series.dmi[i] != null && (up ? series.dmi[i] <= 10 : series.dmi[i] >= 90)
+    const aligned = flow.vote === side
+    // Countertrend entries require all three oscillators at their extremes.
+    if (!aligned && !(rsi && stoch && dmi)) continue
+    const anchor = up ? series.lower[i] : series.upper[i]
+    if (!(anchor > 0) || series.upper[i] - series.lower[i] < 0.3 * atr) continue
+    const checks = confirmations.map(c => ({...c}))
+    checks[1] = confirmation('Bollinger Bands',side,'Live price must touch the prepared zone')
+    checks[5] = confirmation('DMI Stoch',dmi ? side : WAIT,dmi ? 'Armed at the oscillator extreme' : level(series.dmi[i]))
+    const score = checks.filter(c => c.vote === side).length
+    if (score < 4) continue
+    traps.push({direction:side,level:anchor,zone:[anchor-0.15*atr,anchor+0.15*atr],
+      score,confirmations:checks,setup:aligned ? 'reaction' : 'momentum'})
+  }
+  return traps
+}
+
 // Supply completed bars only. A result refers to the single five-minute interval after the last bar.
 export function analyze(bars) {
   validate(bars)
@@ -329,13 +356,14 @@ export function analyze(bars) {
     confirmation('EMA 200',emaVote,ema == null ? 'Warming up' : emaVote === UP ? 'Price above EMA' : emaVote === DOWN ? 'Price below EMA' : 'Price at EMA'),
     confirmation('DMI Stoch',dmi,dmi === UP ? 'Crossed above 10' : dmi === DOWN ? 'Crossed below 90' : level(series.dmi[i]))
   ]
+  const traps = armedTraps(bars,series,a,flow,confirmations)
   const turn = momentumTurn(bars,series,a,flow,band)
   if (turn?.entry != null) {
     confirmations[2] = confirmation('RSI',turn.side,turn.rsi)
     confirmations[3] = confirmation('Stochastic',turn.side,turn.stoch)
     confirmations[5] = confirmation('DMI Stoch',turn.side,turn.dmi)
     const score = confirmations.filter(c => c.vote === turn.side).length
-    return {series,flow:flow.flow,direction:turn.side,lean:turn.side,score,confirmations,
+    return {traps,series,flow:flow.flow,direction:turn.side,lean:turn.side,score,confirmations,
       entry:turn.entry,zone:[turn.entry-0.15*a,turn.entry+0.15*a],watch:[],setup:'momentum'}
   }
   const up = confirmations.filter(c => c.vote === UP).length
@@ -363,5 +391,5 @@ export function analyze(bars) {
       watch.sort((left,right) => left.distance-right.distance || right.votes-left.votes)
     }
   }
-  return {series,flow:flow.flow,direction,lean,score,confirmations,zone,entry,watch,setup:direction === WAIT ? null : 'reaction'}
+  return {traps,series,flow:flow.flow,direction,lean,score,confirmations,zone,entry,watch,setup:direction === WAIT ? null : 'reaction'}
 }
