@@ -7,6 +7,7 @@ import { BroadcastStudio } from "./BroadcastStudio";
 import { StreamViewerCount } from "./StreamViewerCount";
 import { StreamLiveIdeas } from "./StreamLiveIdeas";
 import { PersonalCallComposer } from "./PersonalCallComposer";
+import { attachLivePlayback } from "./live-playback";
 
 type Broadcast = { state: "checking" | "offline" | "live" | "unavailable"; url?: string };
 
@@ -18,75 +19,11 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    let cancelled = false;
-    let release = () => {};
-    let stalled = 0;
-    let failedPlayback = false;
-    let lastPosition = el.currentTime;
-    let lastProgress = Date.now();
-    const stopped = () => { window.clearTimeout(stalled); onPlaybackChange(url, false); };
-    const playing = () => {
-      if (cancelled || failedPlayback) return;
-      window.clearTimeout(stalled);
-      stalled = 0;
-      lastPosition = el.currentTime;
-      lastProgress = Date.now();
-      onPlaybackChange(url, true);
-    };
-    const progressed = () => {
-      if (!el.paused && !el.ended && el.currentTime !== lastPosition) playing();
-    };
-    const buffering = () => {
-      if (stalled || cancelled || failedPlayback) return;
-      stalled = window.setTimeout(() => {
-        stalled = 0;
-        if (Date.now() - lastProgress >= 20000) stopped();
-        else buffering();
-      }, Math.max(0, 20000 - (Date.now() - lastProgress)));
-    };
-    const failed = () => { if (!cancelled) { failedPlayback = true; setError(true); stopped(); } };
-    stopped();
-    el.addEventListener("playing", playing);
-    el.addEventListener("timeupdate", progressed);
-    el.addEventListener("pause", stopped);
-    el.addEventListener("ended", stopped);
-    el.addEventListener("waiting", buffering);
-    el.addEventListener("stalled", buffering);
-    setError(false);
-    setNeedsTap(false);
-    const start = () => { void el.play().catch(reason => {
-      if (!cancelled && reason?.name === "NotAllowedError") setNeedsTap(true);
-    }); };
-    el.addEventListener("canplay", start, { once: true });
-    if (el.canPlayType("application/vnd.apple.mpegurl")) {
-      el.addEventListener("error", failed);
-      el.src = url;
-    } else {
-      import("hls.js").then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (!Hls.isSupported()) { failed(); return; }
-        const hls = new Hls({ backBufferLength: 30 });
-        release = () => hls.destroy();
-        hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) failed(); });
-        hls.loadSource(url);
-        hls.attachMedia(el);
-      }).catch(failed);
-    }
-    return () => {
-      cancelled = true;
-      stopped();
-      el.removeEventListener("playing", playing);
-      el.removeEventListener("timeupdate", progressed);
-      el.removeEventListener("pause", stopped);
-      el.removeEventListener("ended", stopped);
-      el.removeEventListener("waiting", buffering);
-      el.removeEventListener("stalled", buffering);
-      el.removeEventListener("canplay", start);
-      el.removeEventListener("error", failed);
-      release();
-      el.removeAttribute("src");
-      el.load();
-    };
+    return attachLivePlayback(el, url, {
+      playing: playing => onPlaybackChange(url, playing),
+      error: setError,
+      needsTap: setNeedsTap,
+    });
   }, [url, retry, onPlaybackChange]);
 
   return <>
@@ -112,6 +49,8 @@ export function StreamRoom({ relay, host }: { relay: string | null; host: boolea
     let timer = 0;
     let deadline = 0;
     let active: AbortController | null = null;
+    let liveUrl: string | null = null;
+    let offlineChecks = 0;
     async function poll() {
       const request = new AbortController();
       active = request;
@@ -124,15 +63,23 @@ export function StreamRoom({ relay, host }: { relay: string | null; host: boolea
         if (data.live === true && typeof data.playbackUrl === "string") {
           const url = new URL(data.playbackUrl, relay!);
           if (url.origin !== relay) throw Error();
-          setState({ state: "live", url: url.href });
+          liveUrl = url.href;
+          offlineChecks = 0;
+          setState(previous => previous.state === "live" && previous.url === url.href ? previous : { state: "live", url: url.href });
         } else if (data.live === false) {
-          setState({ state: "offline" });
+          offlineChecks++;
+          // Keep the current player through one missed heartbeat; confirm a real end.
+          if (!liveUrl || offlineChecks >= 2) {
+            liveUrl = null;
+            setState({ state: "offline" });
+          }
         } else throw Error();
       } catch {
+        offlineChecks = 0;
         if (!controller.signal.aborted) setState(previous => previous.state === "live" ? previous : { state: "unavailable" });
       } finally {
         window.clearTimeout(deadline);
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 4500);
+        if (!controller.signal.aborted) timer = window.setTimeout(poll, liveUrl && offlineChecks === 0 ? 10000 : 4500);
       }
     }
     void poll();
