@@ -30,30 +30,51 @@ export function CreditsClient() {
   const [packs, setPacks] = useState<Pack[]>([]);
   const [costs, setCosts] = useState<Costs>({});
   const [flowPassActive, setFlowPassActive] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
-  const [banner, setBanner] = useState<"success" | "canceled" | "pass" | "">("");
+  const [banner, setBanner] = useState<"success" | "confirmed" | "pending" | "canceled" | "pass" | "">("");
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(true); setLoadFailed(false);
     try {
       const r = await fetch("/api/credits", { cache: "no-store" });
       const d = await r.json();
-      if (d.balance) setBalance(d.balance);
+      if (!r.ok || !d.balance || !Array.isArray(d.packs) || !d.packs.length) throw new Error("missing_packs");
+      setBalance(d.balance);
       if (Array.isArray(d.packs)) setPacks(d.packs);
       if (d.costs) setCosts(d.costs);
       setFlowPassActive(d.pass === true);
-    } catch { /* ignore */ }
+    } catch { setLoadFailed(true); }
     finally { setLoading(false); }
   }, []);
+
+  useEffect(() => {
+    if (loading || loadFailed) return;
+    if (window.location.hash === "#packs") document.getElementById("packs")?.scrollIntoView();
+  }, [loading, loadFailed]);
 
   useEffect(() => {
     void load();
     try {
       const p = new URLSearchParams(window.location.search);
       if (p.get("pass")) { setBanner("pass"); window.history.replaceState({}, "", "/portal/credits"); }
-      else if (p.get("success")) { setBanner("success"); window.history.replaceState({}, "", "/portal/credits"); }
+      else if (p.get("success")) {
+        setBanner("success");
+        const confirmSession = p.get("pack_session");
+        window.history.replaceState({}, "", "/portal/credits");
+        if (confirmSession) {
+          void fetch("/api/stripe/checkout", { method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ confirmSession }) })
+            .then(r => r.json()).then(async d => {
+              const confirmed = d.result === "credited" || d.result === "duplicate";
+              setBanner(confirmed ? "confirmed" : "pending");
+              await load();
+              window.dispatchEvent(new Event("credits-updated"));
+            }).catch(() => setBanner("pending"));
+        }
+      }
       else if (p.get("canceled")) { setBanner("canceled"); window.history.replaceState({}, "", "/portal/credits"); }
     } catch { /* ignore */ }
   }, [load]);
@@ -83,9 +104,17 @@ export function CreditsClient() {
         <p className="mt-1 text-sm text-charcoal/60">Free credits reset every week. Buy more anytime — purchased credits never expire.</p>
       </div>
 
+      <div className="flex flex-wrap gap-3 text-sm font-semibold">
+        <a href="#packs" className="rounded-xl bg-slate-950 px-4 py-3 text-white">Buy credits once</a>
+        <a href="#autorefill" className="rounded-xl border border-current px-4 py-3">Manage auto-refill</a>
+      </div>
+      {loadFailed && <div role="alert">Couldn’t load credit packs. <button className="underline" onClick={() => void load()}>Try again</button></div>}
+
+      {banner === "confirmed" && <p role="status">Payment confirmed. Your credits have been added.</p>}
+      {banner === "pending" && <p role="status">Payment confirmation is pending. Check your balance before buying again. <a href="/portal/support" className="underline">Contact support</a></p>}
       {banner === "success" && (
         <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-navy/[0.04] px-4 py-3 text-sm text-navy">
-          <Check className="h-4 w-4" /> Payment received — your credits have been added. Thanks!
+          <Check className="h-4 w-4" /> Back from Stripe. Your balance updates after payment confirmation.
         </div>
       )}
       {banner === "pass" && (
@@ -108,9 +137,9 @@ export function CreditsClient() {
           <p className="mt-0.5 text-[11px] text-charcoal/45">credits ready to use</p>
         </div>
         <div className="rounded-2xl border border-[#E7E4DD] bg-white p-5 shadow-card">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-charcoal/45">Free today</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-charcoal/45">Weekly credits</div>
           <div className="mt-1 font-serif text-3xl font-bold text-navy">{loading ? "—" : dailyLeft}<span className="text-base font-normal text-charcoal/40">/{allowance}</span></div>
-          <p className="mt-0.5 text-[11px] text-charcoal/45">resets at midnight UTC</p>
+          <p className="mt-0.5 text-[11px] text-charcoal/45">resets Monday at 00:00 UTC</p>
         </div>
         <div className="rounded-2xl border border-[#E7E4DD] bg-white p-5 shadow-card">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-charcoal/45">Purchased</div>
@@ -148,7 +177,7 @@ export function CreditsClient() {
       </div>
 
       {/* Packs */}
-      <div>
+      <div id="packs" className="scroll-mt-24">
         <h2 className="text-[11px] font-bold uppercase tracking-wide text-charcoal/45">Buy more credits</h2>
         {msg && (
           <div className="mt-2 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">

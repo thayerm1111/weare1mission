@@ -25,8 +25,12 @@ async function run(): Promise<Response> {
   try {
     // Leave time for the member already in progress. A terminated worker is resumed using the
     // original attempt and idempotency key; a scheduler retry cannot start a second charge.
-    return json(await runAutoRefillSweep(admin, new Stripe(secret), { maxMembers: 40, budgetMs: 30_000 }));
+    const sweep = await runAutoRefillSweep(admin, new Stripe(secret), { maxMembers: 40, budgetMs: 30_000 });
+    const { considered, charged, paidUncredited, requiresSetup, requiresAction, retryable, reconciliationRequired, remaining } = sweep;
+    console.info("autorefill_sweep", { considered, charged, paidUncredited, requiresSetup, requiresAction, retryable, reconciliationRequired, remaining });
+    return json(sweep);
   } catch {
+    console.error("autorefill_sweep_failed");
     return json({ ok: false, reason: "billing_unavailable" }, 503);
   }
 }

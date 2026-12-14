@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import Stripe from "stripe";
+import { fulfillCreditPack } from "@/lib/fulfillCreditPack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncSubscription, grantSuiteMonth, subscriptionIdOfInvoice } from "@/lib/subscriptionSync";
 import { planById, VOICE_PRODUCT_TAG } from "@/lib/voicePlan";
@@ -128,7 +129,8 @@ export async function POST(req: NextRequest) {
     return json({ error: "nitrous_reconciliation_failed" }, 500);
   }
 
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" ||
+      (event.type === "checkout.session.async_payment_succeeded" && event.data.object.metadata?.pack)) {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.user_id;
 
@@ -193,41 +195,17 @@ export async function POST(req: NextRequest) {
       return json({ received: true }, 200);
     }
 
-    // Credit-pack (one-time) purchase → top up balance.
-    const credits = Number(session.metadata?.credits || 0);
-    const pack = session.metadata?.pack || "pack";
-    if (userId && Number.isFinite(credits) && credits > 0) {
+    // Delayed payment confirmation and the signed-in return use the same session key.
+    if (session.mode === "payment" && session.metadata?.pack) {
       const admin = createAdminClient();
-      if (!admin) return json({ error: "no_admin_client" }, 200); // don't retry-storm; alert via logs
-
-      // IDEMPOTENCY (audit 2026-09-11, P1): Stripe delivers events AT LEAST ONCE, so the
-      // same completed checkout can arrive more than once (retries / replays). Claim the
-      // checkout SESSION id first — the primary key on stripe_fulfillments makes the claim
-      // atomic, so only the FIRST delivery grants credits and any redelivery hits the
-      // conflict and is a no-op. Without this a retried webhook double-credited the member.
-      const claim = await admin.from("stripe_fulfillments")
-        .insert({ session_id: session.id, event_id: event.id, user_id: userId, credits, kind: `pack_${pack}` })
-        .select("session_id").maybeSingle();
-      if (claim.error) {
-        // 23505 = unique_violation → this session was already fulfilled → ACK without
-        // re-granting (idempotent). Any other write error → let Stripe retry.
-        if ((claim.error as { code?: string }).code === "23505") return json({ received: true, deduped: true }, 200);
-        return json({ error: "claim_failed", detail: claim.error.message.slice(0, 120) }, 500);
+      if (!admin) return json({ error: "billing_unavailable" }, 503);
+      try {
+        const result = await fulfillCreditPack(admin, session, event.id);
+        return json({ received: true, result }, 200);
+      } catch {
+        console.error("credit_pack_fulfillment_failed");
+        return json({ error: "credit_failed" }, 500);
       }
-
-      const { error } = await admin.rpc("add_purchased_credits", { p_user: userId, p_amount: credits, p_feature: `pack_${pack}` });
-      if (error) {
-        // Grant failed AFTER we claimed: release the claim so Stripe's retry can complete
-        // the grant — a failed grant must never leave a paying member uncredited.
-        await admin.from("stripe_fulfillments").delete().eq("session_id", session.id);
-        return json({ error: "credit_failed", detail: error.message.slice(0, 120) }, 500); // let Stripe retry
-      }
-      // Stamp the claim credited: a claimed-but-uncredited row (a crash between claim and
-      // grant) is then visible for reconciliation instead of silently double-granting.
-      await admin.from("stripe_fulfillments").update({ credited_at: new Date().toISOString() }).eq("session_id", session.id);
-      // Buying credits is a one-time purchase. It does not opt the member into
-      // automatic charges, overwrite their saved refill card, or resume a pause.
-
     }
   }
 

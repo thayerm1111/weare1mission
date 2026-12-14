@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { X, Zap, TrendingUp, ArrowUp, ArrowDown, Loader2, ShieldCheck, Flame } from "lucide-react";
 import { LOW_BALANCE_THRESHOLD, opensOnItsOwn, whatSpendsCredits } from "@/lib/lowBalance";
@@ -64,7 +65,11 @@ function ago(iso: string): string {
 export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
   const [open, setOpen] = useState(false);
   const prompts = useEntryPrompts(memberId);
-  const visible = open && prompts.canShowCredits;
+  const path = usePathname();
+  const billingPage = path === "/portal/credits" || path === "/portal/account";
+  const visible = open && prompts.canShowCredits && !billingPage;
+  const [repair, setRepair] = useState(false);
+
   const panel = useRef<HTMLDivElement>(null), dismissButton = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
@@ -99,6 +104,25 @@ export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
     return { total: null, pass: false };
   }, []);
 
+  useEffect(() => {
+    if (billingPage) { setOpen(false); return; }
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const r = await fetch("/api/autorefill", { cache: "no-store", signal: controller.signal });
+        if (!r.ok) return;
+        const view = await r.json();
+        if (!controller.signal.aborted && view.ok) {
+          setRepair(view.enabled === true && !!(view.needsAuthorization || view.needsCardSetup || view.setupPending));
+        }
+      } catch { /* A settings outage must not block one-time checkout. */ }
+    }
+    const onFocus = () => { void refresh(); void loadBalance(); };
+    void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => { controller.abort(); window.removeEventListener("focus", onFocus); };
+  }, [billingPage, memberId, loadBalance]);
+
   // Real GENX track record (member-safe, anonymized aggregate).
   const loadStats = useCallback(async () => {
     try {
@@ -115,7 +139,7 @@ export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
       const { total: t, pass: holds } = await loadBalance();
       if (cancelled) return;
       const snoozed = (() => { try { return sessionStorage.getItem(SNOOZE_KEY) === "1"; } catch { return false; } })();
-      if (opensOnItsOwn({ total: t, pass: holds, snoozed, forced })) {
+      if (!billingPage && opensOnItsOwn({ total: t, pass: holds, snoozed, forced })) {
         setOpen(true);
         void loadStats();
       }
@@ -140,7 +164,7 @@ export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
       window.removeEventListener("open-credits-flyer", onForce);
       window.removeEventListener("credits-updated", onUpdated);
     };
-  }, [forced, loadBalance, loadStats]);
+  }, [forced, loadBalance, loadStats, billingPage]);
 
   // The queued credit prompt takes focus only when it is actually on screen.
   useEffect(() => {
@@ -195,7 +219,18 @@ export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
     finally { setBuying(null); }
   }
 
-  if (!mounted || !visible) return null;
+  if (!mounted) return null;
+  if (!visible) {
+    const low = !pass && total !== null && total <= 10;
+    if (billingPage || (!repair && !low) || !prompts.canShowCredits) return null;
+    return createPortal(
+      <aside aria-label="Credit status" className="fixed left-1/2 z-40 flex w-max max-w-[94vw] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-white/20 bg-slate-950 px-4 py-2 text-center text-xs text-white shadow-lg"
+        style={{ bottom: "calc(6rem + env(safe-area-inset-bottom))" }}>
+        <strong>{repair ? "Auto-refill needs authorization" : total === 0 ? "Out of credits" : total + " credits left"}</strong>
+        {repair && <a className="py-2 font-bold text-sky-300 underline" href="/portal/credits#autorefill">Review card</a>}
+        <a className="py-2 font-bold text-white underline" href="/portal/credits#packs">Buy once</a>
+      </aside>, document.body);
+  }
 
   // ── Honest GENX headline from real data ────────────────────────────────────
   const decided = genx?.decided ?? 0;
@@ -351,11 +386,11 @@ export function LowBalanceFlyer({ memberId = "" }: { memberId?: string } = {}) {
           {/* Auto-refill — the "never think about this again" option. Routes to the account
               page's Auto-refill card (anchor #autorefill) where a card goes on file. */}
           <button
-            onClick={() => { dismiss(); window.location.href = "/portal/account#autorefill"; }}
+            onClick={() => { dismiss(); window.location.href = "/portal/credits#autorefill"; }}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-[13px] font-bold text-white transition hover:brightness-110"
             style={{ borderColor: "rgba(46,232,143,0.5)", background: "linear-gradient(180deg,rgba(46,232,143,0.16),rgba(46,232,143,0.02))" }}
           >
-            <Zap className="h-4 w-4" style={{ color: BULL }} /> Set up Auto-Refill — never run out again
+            <Zap className="h-4 w-4" style={{ color: BULL }} /> {repair ? "Review card and restart auto-refill" : "Set up auto-refill"}
           </button>
           <p className="mt-1.5 text-center text-[10px] leading-relaxed text-white/35">
             Keep a card on file and credits top up automatically whenever you drop below your threshold.

@@ -103,6 +103,12 @@ export function AutoRefillCard({ managementOnly = false }: { managementOnly?: bo
     finally { busyRef.current = false; setBusy(false); }
   }
 
+  useEffect(() => {
+    if (d && !managementOnly && (location.hash === "#autorefill" || new URLSearchParams(location.search).has("autorefill"))) {
+      document.getElementById("autorefill")?.scrollIntoView();
+    }
+  }, [!!d, managementOnly]);
+
   if (!d) return error ? <section className="rounded-2xl border border-red-200 p-6 text-sm text-red-700" role="alert">{error}</section> : null;
   const option = d.options?.find(o => o.credits === selected);
   const credits = option?.credits ?? d.refillCredits;
@@ -142,7 +148,7 @@ export function AutoRefillCard({ managementOnly = false }: { managementOnly?: bo
       {needsSetup && (
         <div className="mt-4 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>Your saved card needs authorization for automatic refills. Review your amount, then complete secure card setup. A one-time credit purchase does not turn auto-refill on.</p>
+          <p>Automatic refills are paused. Choose an amount, check the authorization box and complete card setup with Stripe. Buying credits once leaves automatic refills off.</p>
         </div>
       )}
       {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -184,10 +190,10 @@ export function AutoRefillCard({ managementOnly = false }: { managementOnly?: bo
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CreditCard className="h-4 w-4" aria-hidden="true" />}
           {active && !needsSetup ? "Replace authorized card" : needsSetup || !d.hasCard ? "Authorize card & enable refill" : "Enable auto-refill"}
         </button>
-        {planChanged && <button type="button" onClick={() => void act("plan")} disabled={busy || !authorized}
+        {planChanged && !needsSetup && <button type="button" onClick={() => void act("plan")} disabled={busy || !authorized}
           className="rounded-xl border border-[#E4DCCB] px-4 py-3 text-sm font-semibold text-navy disabled:opacity-50">Save refill amount</button>}
-        {d.enabled && <button type="button" onClick={() => void act("off")} disabled={busy}
-          className="rounded-xl border border-[#E4DCCB] px-4 py-3 text-sm font-semibold text-navy disabled:opacity-50">Turn off</button>}
+        {(d.enabled || d.setupPending) && <button type="button" onClick={() => void act("off")} disabled={busy}
+          className="rounded-xl border border-[#E4DCCB] px-4 py-3 text-sm font-semibold text-navy disabled:opacity-50">{d.enabled ? "Turn off" : "Cancel pending setup"}</button>}
       </div>
 
       <button type="button" onClick={() => void act("manual")} disabled={busy}

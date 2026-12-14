@@ -149,8 +149,8 @@ export async function POST(req: NextRequest) {
         mode: "setup", customer: customerId, payment_method_types: ["card"], client_reference_id: user.id,
         metadata, setup_intent_data: { metadata: { ...metadata, kind: "autorefill" } },
         custom_text: { submit: { message: `Authorize automatic charges of $${(cents / 100).toFixed(2)} for ${credits} credits whenever your balance is below ${threshold}. Repeats as credits are used until you switch it off in your One Mission account. No payment is taken on this card-setup screen.` } },
-        success_url: `${origin}/portal/account?autorefill=setup&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/portal/account?autorefill=cancel`,
+        success_url: `${origin}/portal/credits?autorefill=setup&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/portal/credits?autorefill=cancel`,
       });
       const saved = await admin.from("user_autorefill").update({
         setup_session_id: session.id, setup_requested_at: now, settings_revision: randomUUID(), threshold, refill_credits: credits,
@@ -196,14 +196,14 @@ export async function POST(req: NextRequest) {
 
   if (action === "manual") {
     try {
-      const customerId = await refillCustomerFor(admin, stripe, user.id, user.email);
+      // A missing or outdated refill customer must not prevent a one-time purchase.
       const session = await stripe.checkout.sessions.create({
-        mode: "payment", customer: customerId, payment_method_types: ["card"], client_reference_id: user.id,
+        mode: "payment", customer_email: user.email || undefined, payment_method_types: ["card"], client_reference_id: user.id,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: AUTOREFILL.manualPriceCents,
           product_data: { name: `1 Mission — ${AUTOREFILL.manualCredits} credits`, description: "One-time credit top-up. Does not enable auto-refill." } } }],
         payment_intent_data: { metadata: { user_id: user.id, credits: String(AUTOREFILL.manualCredits), pack: "refill" } },
         metadata: { user_id: user.id, credits: String(AUTOREFILL.manualCredits), pack: "refill", kind: "manual_topup" },
-        success_url: `${origin}/portal/account?topup=on`, cancel_url: `${origin}/portal/account?topup=cancel`,
+        success_url: `${origin}/portal/credits?success=1&pack_session={CHECKOUT_SESSION_ID}`, cancel_url: `${origin}/portal/credits?canceled=1`,
         managed_payments: { enabled: false },
       } as Stripe.Checkout.SessionCreateParams);
       return json({ ok: true, url: session.url });

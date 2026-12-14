@@ -1,5 +1,7 @@
 import { type NextRequest } from "next/server";
 import Stripe from "stripe";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { fulfillCreditPack } from "@/lib/fulfillCreditPack";
 import { createClient } from "@/lib/supabase/server";
 import { packById } from "@/lib/creditConfig";
 
@@ -21,12 +23,25 @@ export async function POST(req: NextRequest) {
   const secret = process.env.STRIPE_SECRET_KEY;
   if (!secret) return json({ error: "stripe_not_configured", detail: "Payments aren't switched on yet." }, 200);
 
-  let b: { packId?: string } = {};
+  let b: { packId?: string; confirmSession?: string } = {};
   try { b = await req.json(); } catch { /* empty */ }
+  if (b.confirmSession !== undefined) {
+    if (typeof b.confirmSession !== "string" || !/^cs_[a-zA-Z0-9_]{10,240}$/.test(b.confirmSession))
+      return json({ error: "invalid_return" }, 400);
+    const admin = createAdminClient();
+    if (!admin) return json({ error: "billing_unavailable" }, 503);
+    try {
+      const session = await new Stripe(secret).checkout.sessions.retrieve(b.confirmSession);
+      if (session.metadata?.user_id !== user.id || session.client_reference_id !== user.id)
+        return json({ error: "invalid_return" }, 403);
+      const result = await fulfillCreditPack(admin, session, null);
+      return json({ result }, 200);
+    } catch { return json({ error: "confirmation_unavailable" }, 503); }
+  }
   const pack = packById(String(b.packId || ""));
   if (!pack) return json({ error: "bad_pack" }, 400);
 
-  const origin = req.headers.get("origin") || `https://${req.headers.get("host")}`;
+  const origin = new URL(req.url).origin;
   const stripe = new Stripe(secret);
 
   try {
@@ -47,7 +62,7 @@ export async function POST(req: NextRequest) {
       client_reference_id: user.id,
       customer_email: user.email || undefined,
       metadata: { user_id: user.id, credits: String(pack.credits), pack: pack.id },
-      success_url: `${origin}/portal/credits?success=1`,
+      success_url: `${origin}/portal/credits?success=1&pack_session={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/portal/credits?canceled=1`,
       // This account has Stripe Managed Payments enabled by default, which rejects
       // line items without an eligible tax_code. Disable it per-request so credit

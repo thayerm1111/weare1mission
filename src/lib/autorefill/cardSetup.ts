@@ -23,8 +23,14 @@ export async function refillCustomerFor(admin: SupabaseClient, stripe: Stripe, u
   if (error) throw new Error("billing_storage_unavailable");
   const existing = data?.stripe_customer_id as string | null | undefined;
   if (existing) {
-    const customer = await stripe.customers.retrieve(existing);
-    if (!customer.deleted) {
+    const customer = await stripe.customers.retrieve(existing).catch((error: unknown) => {
+      // A stale customer can be replaced during explicit setup. Never treat a
+      // network failure or rejected credentials as a missing customer.
+      const failure = error as { code?: string; statusCode?: number };
+      if (failure?.code === "resource_missing" && failure.statusCode === 404) return null;
+      throw error;
+    });
+    if (customer && !customer.deleted) {
       if (customer.metadata?.user_id && customer.metadata.user_id !== userId) throw new Error("customer_owner_mismatch");
       return existing;
     }
