@@ -129,8 +129,13 @@ export async function POST(req: NextRequest) {
     return json({ error: "nitrous_reconciliation_failed" }, 500);
   }
 
-  if (event.type === "checkout.session.completed" ||
-      (event.type === "checkout.session.async_payment_succeeded" && event.data.object.metadata?.pack)) {
+  if (event.type === "checkout.session.async_payment_succeeded") {
+    const delayed = event.data.object as Stripe.Checkout.Session;
+    if (delayed.mode === "payment" && delayed.metadata?.pack) return deliverPack(delayed, event.id);
+    return json({ received: true }, 200);
+  }
+
+  if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.user_id;
 
@@ -197,15 +202,7 @@ export async function POST(req: NextRequest) {
 
     // Delayed payment confirmation and the signed-in return use the same session key.
     if (session.mode === "payment" && session.metadata?.pack) {
-      const admin = createAdminClient();
-      if (!admin) return json({ error: "billing_unavailable" }, 503);
-      try {
-        const result = await fulfillCreditPack(admin, session, event.id);
-        return json({ received: true, result }, 200);
-      } catch {
-        console.error("credit_pack_fulfillment_failed");
-        return json({ error: "credit_failed" }, 500);
-      }
+      return deliverPack(session, event.id);
     }
   }
 
@@ -245,6 +242,18 @@ export async function POST(req: NextRequest) {
   }
 
   return json({ received: true }, 200);
+}
+
+async function deliverPack(session: Stripe.Checkout.Session, eventId: string) {
+  const admin = createAdminClient();
+  if (!admin) return json({ error: "billing_unavailable" }, 503);
+  try {
+    const result = await fulfillCreditPack(admin, session, eventId);
+    return json({ received: true, result }, 200);
+  } catch {
+    console.error("credit_pack_fulfillment_failed");
+    return json({ error: "credit_failed" }, 500);
+  }
 }
 
 function json(obj: unknown, status: number) {
