@@ -1,6 +1,8 @@
 import { call, member, idOf, setNow, T, T0 } from "./_routes";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { OWNER_ID } from "../src/lib/sports/gate";
+import { manualDelegateAccess } from "../src/lib/stream-manual-access";
 import { snapshotStreamDraft, snapshotStreamSource, StreamIdeaSourceError } from "../src/lib/stream-idea-source";
 import { streamIdeaFromRow, streamIdeaIsAvailable, streamIdeaSource, streamIdeaText, validStreamLevels,
   STREAM_IDEA_LABELS, STREAM_IDEA_TTL_MS, STREAM_SOURCE_MAX_AGE_MS, type StreamIdeaDraft } from "../src/lib/stream-ideas";
@@ -173,7 +175,17 @@ test("withdrawn, expired and previous-session snapshots are unavailable, while c
   assert.ok(!text.includes("2,640"));
 });
 
-const admin = member("stream-admin", { role: "admin" });
+const admin = member("stream-owner", { role: "admin", id: OWNER_ID });
+const delegate = member("Delegate");
+const second = member("second");
+const pending = member("pending");
+const unconfirmed = member("unconfirmed");
+const roster = {
+  "delegate@example.test": idOf(delegate),
+  "second@example.test": idOf(second),
+  "pending@example.test": "email-link",
+};
+process.env.STREAM_MANUAL_SENDERS = JSON.stringify(roster);
 const regular = member("stream-member");
 const peer = member("another-admin", { role: "admin" });
 let relay: unknown = { live: true, playbackUrl: `https://relay.example/live/${session}/index.m3u8` };
@@ -186,7 +198,13 @@ globalThis.fetch = async (input, init) => {
     if (relayUnavailable) throw Error("Relay unavailable");
     return new Response(JSON.stringify(relay), { status: 200 });
   }
-  return originalFetch(input, init);
+  const result = await originalFetch(input, init);
+  if (url.pathname === "/auth/v1/user" && result.ok) {
+    const user = await result.json();
+    if (user.id !== idOf(unconfirmed)) user.email_confirmed_at = iso();
+    return Response.json(user);
+  }
+  return result;
 };
 const post = (body: unknown, token: string | null = admin) => call("stream/ideas", "POST", "/api/stream/ideas", token, body);
 function reset() {
@@ -309,12 +327,70 @@ test("draft validation rejects malformed, oversized, stale, future or expired ca
   assert.equal(clean.entry_condition, "Retest first");
 });
 
-test("personal calls require admin authorization and cannot smuggle execution flags or private fields", async () => {
+test("manual delegates can send copy-only drafts but cannot use any host or tool actions", async () => {
+  for (const token of [delegate, second]) {
+    reset();
+    const access = await call("stream/ideas", "GET", "/api/stream/ideas?capabilities=1", token);
+    assert.equal(access.json.canSendManual, true);
+    assert.equal(access.json.canShare, false);
+    assert.ok(!access.text.includes("@example.test"));
+    const body = { source: "manual", sourceId, draft: { ...draft(), execution_allowed: true } };
+    const sent = await post(body, token);
+    assert.equal(sent.status, 200, sent.text);
+    assert.equal(sent.json.idea.executionAllowed, false);
+    const revoke = { action: "withdraw", id: sent.json.idea.id };
+    for (const other of [revoke, { ...body, ...revoke }, { source: "atlas", sourceId },
+      { ...body, source: "strata" }, { ...body, action: "other" }]) {
+      assert.equal((await post(other, token)).status, 403);
+    }
+    assert.equal((await call("stream/publish", "POST", "/api/stream/publish", token)).status, 403);
+    assert.equal((await call("stream/zoom", "GET", "/api/stream/zoom", token)).status, 403);
+    assert.equal((await call("stream/chat", "POST", "/api/stream/chat", token, { action: "pause", paused: true })).status, 403);
+    assert.equal(T("stream_trade_ideas").length, 1);
+    assert.ok(!T("stream_trade_ideas")[0].revoked_at);
+    relay = { live: false };
+    assert.equal((await post(body, token)).status, 409);
+  }
+});
+
+test("a reserved email requires a signed inbox login for that account", async () => {
+  const user = { email: "Pending@example.test", id: idOf(pending), email_confirmed_at: iso() };
+  const check = (method: string, overrides = {}) => manualDelegateAccess(user, {
+    getClaims: async () => ({ data: { claims: { sub: user.id, email: user.email, amr: [{ method }], ...overrides } }, error: null }),
+  } as unknown as Parameters<typeof manualDelegateAccess>[1]);
+  assert.equal(await check("password"), "verify");
+  assert.equal(await check("otp", { phone: "+15555555555" }), "verify");
+  assert.equal(await check("magiclink", { sub: idOf(regular) }), "verify");
+  assert.equal(await check("magiclink", { email: "other@example.test" }), "verify");
+  assert.equal(await check("magiclink"), "send");
+  assert.equal(await check("otp"), "send");
+});
+
+test("manual posting fails closed for mismatched IDs, unconfirmed emails, and invalid configuration", async () => {
+  reset();
+  const body = { source: "manual", sourceId, draft: draft(), email: "delegate@example.test", id: idOf(delegate) };
+  try {
+    for (const [token, config] of [
+      [regular, JSON.stringify({ "stream-member@example.test": idOf(delegate) })],
+      [unconfirmed, JSON.stringify({ "unconfirmed@example.test": idOf(unconfirmed) })],
+      [delegate, JSON.stringify({ ...roster, "extra@example.test": idOf(regular) })],
+      [delegate, "{"], [delegate, ""],
+    ]) {
+      process.env.STREAM_MANUAL_SENDERS = config;
+      assert.equal((await post(body, token)).status, 403);
+    }
+    assert.equal(T("stream_trade_ideas").length, 0);
+  } finally { process.env.STREAM_MANUAL_SENDERS = JSON.stringify(roster); }
+});
+
+test("only owner and manual delegates may publish personal calls, without execution flags or private fields", async () => {
   reset();
   const body = { source: "manual", sourceId, draft: { ...draft(), execution_allowed: true, executionAllowed: true,
     entryMode: "market", user_id: "secret-account", private_note: "keep private" }, execution_allowed: true };
   assert.equal((await post(body, null)).status, 403);
   assert.equal((await post(body, regular)).status, 403);
+  assert.equal((await post(body, peer)).status, 403);
+  assert.equal((await post(body, pending)).status, 403);
   assert.equal(T("stream_trade_ideas").length, 0);
   const response = await post(body);
   assert.equal(response.status, 200, response.text);

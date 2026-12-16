@@ -181,7 +181,7 @@ export function StreamLiveIdeas({ playbackUrl, live, host }: { playbackUrl?: str
         <div className="stream-idea-copy-row"><span>Tap any price to copy</span><CopyIdea idea={idea} /></div>
         {idea.entryCondition && <p className="stream-idea-condition">{idea.entryCondition}</p>}
         {!available && <p className="stream-idea-status" role="status">{status}. These are the saved reference levels; execution is unavailable.</p>}
-        {available && !idea.executionAllowed && <p className="stream-idea-status">{idea.source === "manual" ? "Personal call from your host." : "Shared reference call."} Copy the prices and review the entry conditions. Direct execution is unavailable for this card.</p>}
+        {available && !idea.executionAllowed && <p className="stream-idea-status">{idea.source === "manual" ? "Personal call." : "Shared reference call."} Copy the prices and review the entry conditions. Direct execution is unavailable for this card.</p>}
         <StreamIdeaTicket key={idea.id} idea={idea} available={available && idea.executionAllowed} onExecutionState={executionChanged} />
         {executionState === "pending" && <p className="stream-idea-ticket-note" role="status">Keep this ticket open while your order is confirmed.</p>}
         {executionState === "result" && latestId && latestId !== idea.id && <p className="stream-idea-ticket-note">A new idea is waiting. Dismiss this result to view the latest card.</p>}

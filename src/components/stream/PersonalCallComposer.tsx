@@ -40,7 +40,7 @@ function readFields(fields: Fields): { draft: Omit<StreamIdeaDraft, "generatedAt
     entryCondition: fields.orderType === "limit" ? "Wait for price to reach the shared entry level." : null } };
 }
 
-/** The host prepares a call here; only submitting the form publishes it. */
+/** Only submitting the form publishes a personal call. */
 export function PersonalCallComposer({ live }: { live: boolean }) {
   const [open, setOpen] = useState(false);
   const [fields, setFields] = useState<Fields>(emptyFields);
@@ -68,7 +68,7 @@ export function PersonalCallComposer({ live }: { live: boolean }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending.current || sent) return;
-    if (!live) { setError("Go live before sending your personal call. Your draft is ready to keep editing."); return; }
+    if (!live) { setError("Wait for the stream to go live. You can keep editing your call."); return; }
     const result = readFields(fields);
     if (!result.draft) { setError(result.error); return; }
     const fingerprint = JSON.stringify(result.draft);
@@ -111,7 +111,7 @@ export function PersonalCallComposer({ live }: { live: boolean }) {
 
   return <section className="personal-call" aria-labelledby="personal-call-title">
     <div className="personal-call-heading">
-      <div><span className="personal-call-eyebrow">HOST CONTROLS</span><h2 id="personal-call-title">Your personal call</h2></div>
+      <div><span className="personal-call-eyebrow">LIVE TRADING</span><h2 id="personal-call-title">Your personal call</h2></div>
       <button type="button" className="personal-call-toggle" aria-expanded={open} aria-controls="personal-call-form"
         disabled={busy} onClick={() => setOpen(value => !value)}>
         {open ? <ChevronDown size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{open ? "Close form" : "Create personal call"}
@@ -157,7 +157,7 @@ export function PersonalCallComposer({ live }: { live: boolean }) {
       </div>}
       {notice && <p className="personal-call-notice" role="status">{notice}</p>}
       {sent ? <div className="personal-call-success"><p role="status"><Check size={17} aria-hidden="true" /><span>Personal call sent to live. Everyone watching can see and copy your levels.</span></p><button type="button" className="personal-call-another" onClick={another}><Plus size={15} aria-hidden="true" />Create another call</button></div>
-        : <div className="personal-call-submit-row"><p>{live ? "Viewers can copy your entry, stop loss, and targets." : "You can prepare your call now. Go live to send it."}</p>
+        : <div className="personal-call-submit-row"><p>{live ? "Viewers can copy your entry, stop loss, and targets." : "You can prepare your call now and send it when the stream goes live."}</p>
           <button type="submit" className="personal-call-submit" disabled={busy || !live} aria-busy={busy}>{busy ? <Loader2 size={16} className="personal-call-spinner" aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}{busy ? "Sending…" : "Send personal call to live"}</button></div>}
     </form>}
   </section>;

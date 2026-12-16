@@ -81,7 +81,7 @@ test("opening and editing a personal call never publishes, and offline drafting 
   assert.equal(h.requests.length, 0);
   fill(h);
   assert.match(h.text(), /BUY XAUUSD/);
-  assert.match(h.text(), /Go live to send it/);
+  assert.match(h.text(), /send it when the stream goes live/);
   assert.equal(h.button("Send personal call to live").props.disabled, true);
   h.submit();
   assert.equal(h.requests.length, 0);
