@@ -1,37 +1,18 @@
-import type { SupabaseClient, User } from "@supabase/supabase-js";
-
-export type ManualAccess = "none" | "verify" | "send";
+import type { User } from "@supabase/supabase-js";
 
 /**
- * Private deployment configuration maps exact lowercase email addresses to
- * existing auth IDs. "email-link" reserves a seat for a future signup. Trial
- * and partner signups can pre-confirm addresses without opening the inbox.
+ * Only call with the authenticated user from the server's auth.getUser().
+ * Bind each exact email to an existing account ID so a new signup with the
+ * same address cannot inherit posting privileges. Never expose the roster.
  */
-export async function manualDelegateAccess(
-  user: Pick<User, "id" | "email" | "email_confirmed_at" | "phone" | "is_anonymous">,
-  auth: Pick<SupabaseClient["auth"], "getClaims">,
-): Promise<ManualAccess> {
+export function isManualDelegate(user: Pick<User, "id" | "email" | "email_confirmed_at" | "is_anonymous">): boolean {
   const email = user.email?.toLowerCase();
-  if (!email || !user.email_confirmed_at || user.is_anonymous) return "none";
+  if (!email || !user.id || !user.email_confirmed_at || user.is_anonymous) return false;
   try {
     const roster = JSON.parse(process.env.STREAM_MANUAL_SENDERS || "{}");
-    if (!roster || typeof roster !== "object" || Array.isArray(roster)
-        || Object.keys(roster).length > 3 || !Object.hasOwn(roster, email)) return "none";
-    const binding = roster[email];
-    if (binding === user.id) return "send";
-    if (binding !== "email-link") return "none";
-
-    // Check the signed login method for THIS user and address. A password
-    // session or an SMS code cannot establish ownership of an email inbox.
-    const { data, error } = await auth.getClaims();
-    const claims = data?.claims;
-    if (error || !claims || claims.sub !== user.id || claims.email?.toLowerCase() !== email) return "verify";
-    const throughEmail = claims.amr?.some(entry => {
-      const method = typeof entry === "string" ? entry : entry.method;
-      return method === "magiclink" || (method === "otp" && !user.phone && !claims.phone);
-    });
-    return throughEmail ? "send" : "verify";
+    return roster !== null && typeof roster === "object" && !Array.isArray(roster)
+      && Object.keys(roster).length <= 3 && Object.hasOwn(roster, email) && roster[email] === user.id;
   } catch {
-    return "none";
+    return false;
   }
 }

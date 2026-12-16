@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = streamMetadata;
 
 export default async function StreamPage() {
-  const { manualAccess, member } = await streamVisitor();
+  const { canSendManual, member } = await streamVisitor();
   if (member) redirect("/portal/stream");
-  return <StreamWorkspace manualAccess={manualAccess} member={false} host={false} />;
+  return <StreamWorkspace canSendManual={canSendManual} member={false} host={false} />;
 }

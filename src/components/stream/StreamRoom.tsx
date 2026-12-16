@@ -6,8 +6,6 @@ import { StreamChat } from "./StreamChat";
 import { BroadcastStudio } from "./BroadcastStudio";
 import { StreamViewerCount } from "./StreamViewerCount";
 import { StreamLiveIdeas } from "./StreamLiveIdeas";
-import type { ManualAccess } from "@/lib/stream-manual-access";
-import { VerifyCallEmail } from "./VerifyCallEmail";
 import { PersonalCallComposer } from "./PersonalCallComposer";
 
 type Broadcast = { state: "checking" | "offline" | "live" | "unavailable"; url?: string };
@@ -102,7 +100,7 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
   </>;
 }
 
-export function StreamRoom({ relay, host, manualAccess }: { relay: string | null; host: boolean; manualAccess: ManualAccess }) {
+export function StreamRoom({ relay, host, canSendManual }: { relay: string | null; host: boolean; canSendManual: boolean }) {
   const [state, setState] = useState<Broadcast>({ state: "checking" });
   const [playingUrl, setPlayingUrl] = useState<string | null>(null);
   const playbackChanged = useCallback((url: string, playing: boolean) => {
@@ -155,8 +153,7 @@ export function StreamRoom({ relay, host, manualAccess }: { relay: string | null
       <span className={`stream-status${state.state === "live" ? " stream-now" : ""}`}><i />{state.state === "live" ? "On air" : state.state === "offline" ? "Off air" : "Connecting"}</span>
       <StreamViewerCount playbackUrl={state.url} live={state.state === "live"} watching={!host && playingUrl === state.url} viewed={state.state === "live" && playingUrl === state.url} />
     </div><span>Free to watch</span></div>
-    {manualAccess === "verify" && <VerifyCallEmail />}
-    {manualAccess === "send" && <PersonalCallComposer live={state.state === "live"} />}
+    {canSendManual && <PersonalCallComposer live={state.state === "live"} />}
     <StreamLiveIdeas playbackUrl={state.url} live={state.state === "live"} host={host} />
     </div><StreamChat host={host} /></div>
     {host && <BroadcastStudio enabled={Boolean(relay)} liveElsewhere={state.state === "live"} />}
