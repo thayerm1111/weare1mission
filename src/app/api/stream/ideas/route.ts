@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   try {
     const capabilities = new URL(request.url).searchParams.get("capabilities") === "1";
     const [session, visitor] = await Promise.all([getLiveStreamSession(), capabilities ? streamVisitor() : null]);
-    if (visitor) return respond({ canShare: Boolean(visitor.adminId), canSendManual: visitor.canSendManual, ...session });
+    if (visitor) return respond({ canShare: Boolean(visitor.adminId), canSendManual: visitor.manualAccess === "send", ...session });
     if (!session.live || !session.sessionId) return respond({ ...session, idea: null });
     const db = createAdminClient();
     if (!db) return respond({ error: "Live ideas are temporarily unavailable." }, 503);
@@ -32,11 +32,11 @@ export async function POST(request: Request) {
   try {
     const body = await smallJson(request, 8192);
     if (!body) return respond({ error: "Invalid live idea request." }, 400);
-    const { adminId, canSendManual } = await streamVisitor();
+    const { adminId, manualAccess } = await streamVisitor();
     // Only a new manual draft uses the delegated permission. No other action
     // (including withdrawal with an extra source field) may use that grant.
     if (body.source === "manual" && !Object.hasOwn(body, "action")) {
-      if (!canSendManual) return respond({ error: "You cannot send personal calls from this account." }, 403);
+      if (manualAccess !== "send") return respond({ error: "You cannot send personal calls from this account." }, 403);
       if (!Object.hasOwn(body, "draft")) return respond({ error: "Include your personal call details." }, 400);
     } else if (!adminId) {
       return respond({ error: "Only an administrator can perform this stream action." }, 403);

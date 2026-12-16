@@ -2,6 +2,8 @@ import { call, member, idOf, setNow, T, T0 } from "./_routes";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OWNER_ID } from "../src/lib/sports/gate";
+import { AuthClient } from "@supabase/supabase-js";
+import { manualDelegateAccess } from "../src/lib/stream-manual-access";
 import { snapshotStreamDraft, snapshotStreamSource, StreamIdeaSourceError } from "../src/lib/stream-idea-source";
 import { streamIdeaFromRow, streamIdeaIsAvailable, streamIdeaSource, streamIdeaText, validStreamLevels,
   STREAM_IDEA_LABELS, STREAM_IDEA_TTL_MS, STREAM_SOURCE_MAX_AGE_MS, type StreamIdeaDraft } from "../src/lib/stream-ideas";
@@ -182,6 +184,7 @@ const unconfirmed = member("unconfirmed");
 const roster = {
   "delegate@example.test": idOf(delegate),
   "second@example.test": idOf(second),
+  "pending@example.test": "email-link",
 };
 process.env.STREAM_MANUAL_SENDERS = JSON.stringify(roster);
 const regular = member("stream-member");
@@ -351,6 +354,42 @@ test("manual delegates can send copy-only drafts but cannot use any host or tool
   }
 });
 
+test("a reserved email requires a signed inbox login for that account", async () => {
+  const user = { email: "Pending@example.test", id: idOf(pending), email_confirmed_at: iso() };
+  const check = (method: string, overrides = {}) => manualDelegateAccess(user, {
+    getClaims: async () => ({ data: { claims: { sub: user.id, email: user.email, amr: [{ method }], ...overrides } }, error: null }),
+  } as unknown as Parameters<typeof manualDelegateAccess>[1]);
+  assert.equal(await manualDelegateAccess(user, { getClaims: async () => { throw Error("unavailable"); } }), "verify");
+  assert.equal(await check("password"), "verify");
+  assert.equal(await check("otp", { phone: "+15555555555" }), "verify");
+  assert.equal(await check("magiclink", { sub: idOf(regular) }), "verify");
+  assert.equal(await check("magiclink", { email: "other@example.test" }), "verify");
+  assert.equal(await check("magiclink"), "send");
+  assert.equal(await check("otp"), "send");
+});
+
+test("a verified inbox session can send only personal calls and loses access after password login", async t => {
+  reset();
+  const body = { source: "manual", sourceId, draft: draft() };
+  let method = "magiclink";
+  t.mock.method(AuthClient.prototype, "getClaims", async () => ({
+    data: { claims: { email: "pending@example.test", sub: idOf(pending), amr: [{ method }] } },
+    error: null,
+  }));
+  const access = await call("stream/ideas", "GET", "/api/stream/ideas?capabilities=1", pending);
+  assert.equal(access.json.canSendManual, true);
+  assert.equal(access.json.canShare, false);
+  assert.equal((await call("stream/publish", "POST", "/api/stream/publish", pending)).status, 403);
+  const sent = await post(body, pending);
+  assert.equal(sent.status, 200, sent.text);
+  assert.equal(sent.json.idea.executionAllowed, false);
+  assert.equal((await post({ ...body, action: "withdraw", id: sent.json.idea.id }, pending)).status, 403);
+  assert.equal((await post({ ...body, source: "strata" }, pending)).status, 403);
+  method = "password";
+  assert.equal((await post({ ...body, amr: ["magiclink"] }, pending)).status, 403);
+  assert.equal(T("stream_trade_ideas").length, 1);
+});
+
 test("manual posting fails closed for mismatched IDs, unconfirmed emails, and invalid configuration", async () => {
   reset();
   const body = { source: "manual", sourceId, draft: draft(), email: "delegate@example.test", id: idOf(delegate) };
@@ -358,7 +397,7 @@ test("manual posting fails closed for mismatched IDs, unconfirmed emails, and in
     for (const [token, config] of [
       [regular, JSON.stringify({ "stream-member@example.test": idOf(delegate) })],
       [unconfirmed, JSON.stringify({ "unconfirmed@example.test": idOf(unconfirmed) })],
-      [delegate, JSON.stringify({ ...roster, "extra@example.test": idOf(regular), "fourth@example.test": idOf(peer) })],
+      [delegate, JSON.stringify({ ...roster, "extra@example.test": idOf(regular) })],
       [delegate, JSON.stringify({ "other@example.test": idOf(delegate) })],
       [delegate, "{"], [delegate, ""],
     ]) {

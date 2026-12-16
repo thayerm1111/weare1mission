@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { isManualDelegate } from "@/lib/stream-manual-access";
+import { manualDelegateAccess, type ManualAccess } from "@/lib/stream-manual-access";
 import { memberProfileIsActive } from "@/lib/memberAccess";
 import { OWNER_EMAIL, OWNER_ID } from "@/lib/sports/gate";
 
@@ -13,24 +13,24 @@ export function relayOrigin() {
   }
 }
 
-type Visitor = { hostId: string | null; adminId: string | null; member: boolean; canSendManual: boolean };
+type Visitor = { hostId: string | null; adminId: string | null; member: boolean; manualAccess: ManualAccess };
 
 export async function streamVisitor(): Promise<Visitor> {
-  const guest: Visitor = { hostId: null, adminId: null, member: false, canSendManual: false };
+  const guest: Visitor = { hostId: null, adminId: null, member: false, manualAccess: "none" };
   const client = createClient();
   if (!client) return guest;
   try {
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user) return guest;
     if (user.id === OWNER_ID || (user.email_confirmed_at && user.email?.toLowerCase() === OWNER_EMAIL)) {
-      return { hostId: user.id, adminId: user.id, member: true, canSendManual: true };
+      return { hostId: user.id, adminId: user.id, member: true, manualAccess: "send" };
     }
     const { data } = await client.from("profiles").select("role, status, access_expires_at").eq("id", user.id).maybeSingle();
     return {
       hostId: null,
       adminId: data?.role === "admin" ? user.id : null,
       member: memberProfileIsActive(data),
-      canSendManual: isManualDelegate(user),
+      manualAccess: await manualDelegateAccess(user, client.auth),
     };
   } catch {
     // Free viewing remains available during a temporary sign-in service outage.
