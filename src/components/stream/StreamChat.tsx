@@ -25,6 +25,7 @@ export function StreamChat({ host }: { host: boolean }) {
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
+  const [chatBlocked, setChatBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const draftId = useRef("");
   const list = useRef<HTMLDivElement>(null);
@@ -93,12 +94,16 @@ export function StreamChat({ host }: { host: boolean }) {
   async function request(payload: object) {
     const res = await fetch("/api/stream/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const result = await res.json();
+    if (res.status === 403 && result.blocked === true) {
+      setChatBlocked(true);
+      setBody("");
+    }
     if (!res.ok) throw new Error(result.error || "Chat could not be updated.");
   }
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (writing.current || !body.trim() || (!host && (!name.trim() || room.paused))) return;
+    if (chatBlocked || writing.current || !body.trim() || (!host && (!name.trim() || room.paused))) return;
     writing.current = true;
     setBusy(true); setError("");
     try {
@@ -122,7 +127,7 @@ export function StreamChat({ host }: { host: boolean }) {
       setRoom(previous => apply(previous, action === "remove" ? { type: "remove", id: id! } : { type: "paused", paused }));
     } catch (e) { setError(e instanceof Error ? e.message : "Try again."); }
   }
-  const blocked = !loaded || (room.paused && !host);
+  const blocked = chatBlocked || !loaded || (room.paused && !host);
   return <aside className="live-chat" aria-labelledby="stream-chat-title">
     <header><h2 id="stream-chat-title"><MessageCircle size={19} aria-hidden="true" />Live chat</h2>
       {host && loaded && <button type="button" onClick={() => void moderate("pause")}>{room.paused ? "Resume chat" : "Pause chat"}</button>}
@@ -140,7 +145,7 @@ export function StreamChat({ host }: { host: boolean }) {
         </div><p>{m.body}</p>
       </article>)}
     </div>
-    <form onSubmit={send}>
+    {chatBlocked ? <p role="status">You’ve been blocked from posting in live chat.</p> : <form onSubmit={send}>
       {!host && <input aria-label="Display name" placeholder="Your display name" maxLength={32} autoComplete="nickname" value={name} disabled={busy}
         onChange={e => { setName(e.target.value); draftId.current = ""; }} />}
       <div className="chat-compose"><textarea ref={input} rows={1} maxLength={400} aria-label="Chat message" placeholder={room.paused && !host ? "Chat is paused" : "Write a message…"}
@@ -149,6 +154,6 @@ export function StreamChat({ host }: { host: boolean }) {
         <button className="chat-send" aria-label="Send message" disabled={busy || blocked || !body.trim() || (!host && !name.trim())}><Send size={18}/></button>
       </div>
       {(error || room.paused || unavailable) && <p role="status">{error || (room.paused ? "The host has paused viewer messages." : "Reconnecting to chat…")}</p>}
-    </form>
+    </form>}
   </aside>;
 }

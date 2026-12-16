@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { CHAT_COOKIE, chatBrowser } from "@/lib/stream-chat-identity";
 import { streamVisitor } from "@/app/stream/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { respond, smallJson } from "../http";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   if (!data) return respond({ error: "Invalid chat request." }, 400);
   const db = createAdminClient();
   if (!db) return respond({ error: "Chat is temporarily unavailable." }, 503);
-  const { hostId } = await streamVisitor();
+  const { hostId, userId } = await streamVisitor();
   if (data.action === "pause" || data.action === "remove") {
     if (!hostId) return respond({ error: "Only the host can moderate chat." }, 403);
     if (data.action === "pause" && typeof data.paused === "boolean") {
@@ -40,10 +41,27 @@ export async function POST(request: Request) {
   }
   if (!body || body.length > 400) return respond({ error: "Enter a message of up to 400 characters." }, 400);
   const address = (request.headers.get("x-vercel-forwarded-for") || request.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
-  const scope = createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY!).update("public-stream-chat\0" + address).digest("hex");
-  const { data: result, error } = await db.rpc("post_stream_chat", { p_id: data.id, p_name: name, p_body: body, p_host: Boolean(hostId), p_scope: scope });
-  if (error) return respond({ error: "Message could not be confirmed. Try again." }, 503);
-  if (result === "paused") return respond({ error: "The host has paused chat." }, 409);
-  if (result === "slow_down") return respond({ error: "Give others a turn. Try again in a few seconds." }, 429);
-  return result === "sent" ? respond({ sent: true }) : respond({ error: "Chat is temporarily unavailable." }, 503);
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) return respond({ error: "Chat is temporarily unavailable." }, 503);
+  const scope = createHmac("sha256", secret).update("public-stream-chat\0" + address).digest("hex");
+  const browser = chatBrowser(request.headers.get("cookie"), secret);
+  const { data: result, error } = await db.rpc("post_moderated_stream_chat", {
+    p_id: data.id, p_name: name, p_body: body, p_host: Boolean(hostId), p_scope: scope,
+    p_browser: browser.key, p_account: userId,
+  });
+
+  // Set the cookie even on the very first rejected message. Older tabs use this same endpoint.
+  function reply(payload: object, status: number) {
+    const response = respond(payload, status);
+    response.cookies.set(CHAT_COOKIE, browser.cookie, {
+      httpOnly: true, sameSite: "lax", secure: new URL(request.url).protocol === "https:",
+      path: "/api/stream/chat", maxAge: 365 * 24 * 60 * 60,
+    });
+    return response;
+  }
+  if (error) return reply({ error: "Message could not be confirmed. Try again." }, 503);
+  if (result === "blocked") return reply({ blocked: true, error: "You’ve been blocked from posting in live chat." }, 403);
+  if (result === "paused") return reply({ error: "The host has paused chat." }, 409);
+  if (result === "slow_down") return reply({ error: "Give others a turn. Try again in a few seconds." }, 429);
+  return result === "sent" ? reply({ sent: true }, 200) : reply({ error: "Chat is temporarily unavailable." }, 503);
 }
