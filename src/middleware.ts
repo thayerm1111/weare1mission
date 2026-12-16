@@ -43,6 +43,24 @@ function corsHeaders(origin: string): Record<string, string> {
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
+  // External campaign frames get only the public player. Never render the
+  // personalized workspace inside another site's frame, even for a host.
+  if (request.method === "GET" || request.method === "HEAD") {
+    if (path === "/stream/embed") return NextResponse.next();
+    if (path === "/stream" || path === "/portal/stream") {
+      const dest = request.headers.get("sec-fetch-dest");
+      if ((dest === "iframe" || dest === "frame") && request.headers.get("sec-fetch-site") !== "same-origin") {
+        const player = request.nextUrl.clone();
+        player.pathname = "/stream/embed";
+        const redirect = NextResponse.redirect(player);
+        redirect.headers.set("Cache-Control", "private, no-store");
+        redirect.headers.set("Vary", "Sec-Fetch-Dest, Sec-Fetch-Site");
+        return redirect;
+      }
+      if (path === "/stream" && request.nextUrl.searchParams.get("watch") === "1") return NextResponse.next();
+    }
+  }
+
   // 1) App CORS — only for API calls coming from an app origin.
   const origin = request.headers.get("origin") ?? "";
   if (APP_ORIGINS.has(origin) && path.startsWith("/api/")) {

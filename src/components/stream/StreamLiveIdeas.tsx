@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Copy, Link2, Loader2, Radio, ShieldCheck, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { streamSessionId } from "@/lib/stream-viewers";
+import { streamClientId, streamSessionId } from "@/lib/stream-viewers";
 import { STREAM_IDEA_LABELS, streamIdeaIsAvailable, streamIdeaText, type StreamTradeIdea } from "@/lib/stream-ideas";
 import type { StreamExecutionAccount, StreamExecutionResult, StreamTradePreview } from "@/lib/stream-execution-types";
 import { pairName, priceFor } from "@/lib/flow/display";
@@ -90,7 +90,7 @@ export function StreamLiveIdeas({ playbackUrl, live, host }: { playbackUrl?: str
     const visible = () => { if (!document.hidden) void refresh(); };
     document.addEventListener("visibilitychange", visible);
     const client = createClient();
-    const channel = client?.channel(`stream-ideas:${sessionId}:${crypto.randomUUID()}`)
+    const channel = client?.channel(`stream-ideas:${sessionId}:${streamClientId()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "stream_trade_ideas", filter: `session_id=eq.${sessionId}` }, () => void refresh())
       .subscribe(status => { if (status === "SUBSCRIBED") void refresh(); });
     void refresh();
@@ -111,6 +111,10 @@ export function StreamLiveIdeas({ playbackUrl, live, host }: { playbackUrl?: str
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
+    if (typeof element.showModal !== "function") {
+      element.toggleAttribute("open", open);
+      return;
+    }
     if (open && !element.open) element.showModal();
     else if (!open && element.open) element.close();
   }, [open, idea?.id]);

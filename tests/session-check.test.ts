@@ -75,6 +75,9 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
     assert.equal(where(await go("/portal/floor", sessionCookie())), "page");
     assert.deepEqual(asked, ["/auth/v1/user"]);
     assert.equal(where(await go("/portal/cashtrap", sessionCookie())), "page");
+    const memberStream = await go("/portal/stream", sessionCookie());
+    assert.equal(where(memberStream), "page");
+    assert.equal(memberStream.headers.get("x-middleware-request-x-om-stream-entry"), "1");
     // The service says the session is no good: to the login page, as before.
     answer = () => json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
     assert.equal(where(await go("/portal/floor", sessionCookie())), "-> /login?redirect=%2Fportal%2Ffloor");
@@ -98,6 +101,8 @@ test("the middleware itself: a member is sent to /login only when the sign-in se
       answer = down;
       assert.equal(where(await go("/portal/floor", sessionCookie())), "page");
     }
+    answer = () => new Response("bad gateway", { status: 502 });
+    assert.equal(where(await go("/portal/stream?utm_source=invite", sessionCookie())), "-> /stream?utm_source=invite&watch=1");
     // It never answers: the middleware waits its few seconds and lets the request go on — it does not hang, and does not bounce.
     mock.timers.enable({ apis: ["setTimeout"] });
     try {
@@ -130,4 +135,29 @@ test("every guarded page checks the sign-in itself, so 'could not tell' opens no
   const mw = code("src/middleware.ts").replace(/\/\/.*$/gm, "");
   assert.match(mw, /export const config = \{\s*matcher: \[[\s\S]*?\],\s*\};/);
   assert.ok(!/regions\s*:/.test(mw));
+});
+
+test("guest links and external campaign frames never require an account", async () => {
+  const { middleware } = await import("../src/middleware");
+  const { NextRequest } = await import("next/server");
+  const go = (path: string, headers: Record<string, string> = {}) =>
+    middleware(new NextRequest("https://weare1mission.com" + path, { headers }));
+  const frame = { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site", cookie: sessionCookie() };
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("No sign-in service"); };
+  try {
+    for (const path of ["/portal/stream", "/stream"]) {
+      const redirect = await go(path + "?utm_source=event", frame);
+      assert.equal(redirect.headers.get("location"), "https://weare1mission.com/stream/embed?utm_source=event");
+      assert.equal(redirect.headers.get("cache-control"), "private, no-store");
+    }
+    for (const path of ["/stream?watch=1", "/stream/embed"]) {
+      assert.equal((await go(path, { cookie: sessionCookie() })).headers.get("x-middleware-next"), "1");
+    }
+    assert.equal((await go("/portal/stream?ref=abc")).headers.get("location"), "https://weare1mission.com/stream?ref=abc");
+    assert.equal((await go("/stream", { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" })).headers.get("x-middleware-next"), "1");
+    assert.match((await go("/portal/trading?watch=1", { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" })).headers.get("location")!, /\/login\?/);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = realFetch; }
 });

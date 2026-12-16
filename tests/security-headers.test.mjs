@@ -2,22 +2,34 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import nextConfig from "../next.config.mjs";
 
-test("all routes reject external framing while allowing the installed same-origin app", async () => {
-  const rules = await nextConfig.headers();
-  const siteRule = rules.find((rule) => rule.source === "/:path*");
-  assert.ok(siteRule, "the policy must cover pages and directly requested assets");
-  const headers = new Map(siteRule.headers.map(({ key, value }) => [key.toLowerCase(), value]));
-  const ancestors = headers.get("content-security-policy")
-    ?.split(";")
-    .map((directive) => directive.trim())
-    .find((directive) => directive.startsWith("frame-ancestors "))
-    ?.split(/\s+/)
-    .slice(1);
+import { createRequire } from "node:module";
+const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp");
 
-  assert.deepEqual(ancestors, ["'self'"], "same-origin PWA frames remain allowed; external sites do not");
-  assert.equal(headers.get("x-frame-options"), "SAMEORIGIN");
-  assert.equal(headers.get("x-content-type-options"), "nosniff");
-  assert.equal(headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+test("only the video-only stream embed can be framed by an external HTTPS campaign", async () => {
+  const rules = await nextConfig.headers();
+  function headersFor(path) {
+    const matches = rules.filter(rule => pathToRegexp(rule.source).test(path));
+    const result = new Map();
+    for (const { key, value } of matches.flatMap(rule => rule.headers)) {
+      assert.ok(!result.has(key.toLowerCase()), "no conflicting policy for " + path);
+      result.set(key.toLowerCase(), value);
+    }
+    assert.equal(result.get("x-content-type-options"), "nosniff");
+    assert.equal(result.get("referrer-policy"), "strict-origin-when-cross-origin");
+    return result;
+  }
+
+  for (const path of ["/", "/login", "/portal", "/portal/stream", "/stream", "/stream/embed/admin",
+    "/stream/embedded", "/app/index.html", "/api/stream/ideas", "/api/stream/execute", "/images/test.png"]) {
+    const headers = headersFor(path);
+    assert.equal(headers.get("content-security-policy"), "frame-ancestors 'self'", path);
+    assert.equal(headers.get("x-frame-options"), "SAMEORIGIN", path);
+  }
+
+  const embed = headersFor("/stream/embed");
+  assert.equal(embed.get("content-security-policy"), "frame-ancestors 'self' https:");
+  assert.equal(embed.has("x-frame-options"), false);
+  assert.match(embed.get("permissions-policy"), /camera=\(\), microphone=\(\)/);
 });
 
 test("production does not publish original browser source maps or framework identification", () => {

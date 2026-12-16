@@ -18,6 +18,9 @@
 .stream-play-prompt{background:#080c1640}
 .stream-caption{padding:16px 2px 30px;gap:12px;font-size:.875rem;color:#bac6d9;flex-wrap:wrap}
 .stream-caption-meta{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.stream-share{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;min-height:40px;border:1px solid currentColor;border-radius:24px;cursor:pointer;color:inherit;font:inherit}
+.stream-share:hover{background:#94a5e520}
+.stream-share-link{min-width:0;width:min(100%,320px);background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:6px}
 .stream-caption .stream-status{display:inline-flex;gap:8px;align-items:center;color:#eff3ff;white-space:nowrap}
 .stream-viewers{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .stream-viewers svg{color:#bca5df}
@@ -62,3 +65,10 @@
 .om-stream--member .stream-caption,
 .om-stream--member .stream-caption .stream-status { color: var(--om-text-2, #4c5263); }
 .om-stream--member .om-member-preview { max-width: none; width: 100%; }
+.stream-embed .stream-stage { width: 100%; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; border-radius: 0; }
+.stream-embed { min-height: 0; }
+body:has(.stream-embed) > div[data-no-i18n].fixed { display: none; }
+@media (max-height: 230px) {
+  .stream-embed .stream-standby svg { display: none; }
+  .stream-embed .stream-overlay { gap: 4px; padding: 6px; }
+}

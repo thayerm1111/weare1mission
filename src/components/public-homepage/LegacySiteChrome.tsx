@@ -7,5 +7,5 @@ import type { ReactNode } from "react";
 export function LegacySiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const segment = useSelectedLayoutSegment();
-  return pathname === "/" || pathname === "/login" || segment === "login" || pathname === "/stream" || pathname === "/academy" || pathname.startsWith("/academy/") || pathname === "/tutorials" || pathname === "/one-mission" || pathname === "/coneqtx" ? null : children;
+  return pathname === "/" || pathname === "/login" || segment === "login" || pathname === "/stream" || pathname === "/stream/embed" || pathname === "/academy" || pathname.startsWith("/academy/") || pathname === "/tutorials" || pathname === "/one-mission" || pathname === "/coneqtx" ? null : children;
 }

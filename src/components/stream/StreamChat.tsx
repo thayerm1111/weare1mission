@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MessageCircle, Reply, Send, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { restrictedChatInsertion, restrictedChatText } from "@/lib/stream-chat-filter";
+import { streamClientId } from "@/lib/stream-viewers";
 import "./stream-chat.css";
 
 type Message = { id: string; created_at: string; display_name: string; body: string; is_host: boolean };
@@ -127,11 +128,15 @@ export function StreamChat({ host }: { host: boolean }) {
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (rejected || chatBlocked || writing.current || !body.trim() || (!host && (!name.trim() || room.paused))) return;
+    if (rejected || chatBlocked || writing.current || !body.trim() || (!host && room.paused)) return;
+    if (!host && !name.trim()) {
+      event.currentTarget.querySelector("input")?.focus();
+      return;
+    }
     writing.current = true;
     setBusy(true); setError("");
     try {
-      if (!draftId.current) draftId.current = crypto.randomUUID();
+      if (!draftId.current) draftId.current = streamClientId();
       await request({ action: "send", id: draftId.current, name, body });
       try { if (!host) localStorage.setItem("om-stream-display-name", name.trim()); } catch {}
       draftId.current = "";
@@ -170,7 +175,7 @@ export function StreamChat({ host }: { host: boolean }) {
       </article>)}
     </div>
     {chatBlocked ? <p role="status">You’ve been blocked from posting in live chat.</p> : <form onSubmit={send}>
-      {!host && <input aria-label="Display name" placeholder="Your display name" maxLength={32} autoComplete="nickname" value={name} disabled={busy}
+      {!host && body.trim() && <input aria-label="Display name for chat only" placeholder="Name for chat only" maxLength={32} autoComplete="nickname" value={name} disabled={busy}
         onBeforeInput={beforeInput} onPaste={e => guardInsertion(e, e.clipboardData.getData("text/plain"))}
         onChange={e => edit(setName, e.currentTarget.value)} />}
       <div className="chat-compose"><textarea key={blocked ? "paused" : "ready"} ref={input} rows={1} maxLength={400} aria-label="Chat message" placeholder={room.paused && !host ? "Chat is paused" : "Write a message…"}

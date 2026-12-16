@@ -3,6 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const viewerStorageKey = "om-stream-viewer:v1";
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
+/** Browser and message IDs, including Safari and webviews before randomUUID. */
+export function streamClientId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 /** A new broadcast gets its own audience, independent of previous sessions. */
 export function streamSessionId(playbackUrl: string): string | null {
   try {
@@ -18,7 +28,7 @@ export function streamViewersTopic(playbackUrl: string): string | null {
 
 /** Anonymous and shared across tabs, but rotated for each broadcast. */
 export function streamViewerKey(topic: string): string {
-  const key = crypto.randomUUID();
+  const key = streamClientId();
   try {
     const stored = JSON.parse(localStorage.getItem(viewerStorageKey) ?? "null");
     if (stored?.topic === topic && typeof stored.key === "string" && uuid.test(stored.key)) return stored.key;
@@ -59,7 +69,7 @@ export function subscribeStreamViewers(
   let sent: boolean | null = null;
   let revision = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  const channel = client.channel(topic, { config: { presence: { key: crypto.randomUUID() } } });
+  const channel = client.channel(topic, { config: { presence: { key: streamClientId() } } });
 
   function updateCount() {
     if (!disposed && connected && synced) onCount(countStreamViewers(channel.presenceState<ViewerPresence>()));

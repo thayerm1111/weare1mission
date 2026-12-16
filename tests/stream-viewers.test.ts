@@ -73,6 +73,20 @@ function browserStorage(t: TestContext, initial: string | null = null, inaccessi
   return () => value;
 }
 
+test("a webview without randomUUID or storage can join a live audience", t => {
+  browserStorage(t, null, true);
+  const previous = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
+  Object.defineProperty(crypto, "randomUUID", { configurable: true, value: undefined });
+  t.after(() => {
+    if (previous) Object.defineProperty(crypto, "randomUUID", previous);
+    else Reflect.deleteProperty(crypto, "randomUUID");
+  });
+  const id = streamViewerKey(topic);
+  assert.match(id, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  const { created } = audience(t);
+  assert.notEqual(created[0].options.config.presence.key, id);
+});
+
 test("each valid broadcast has a stable audience topic independent of URL query parameters", () => {
   assert.equal(streamViewersTopic(`https://relay.example/live/${firstSession}/index.m3u8`), topic);
   assert.equal(streamViewersTopic(`https://relay.example/live/${firstSession}/index.m3u8?cache=123`), topic);

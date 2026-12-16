@@ -30,7 +30,7 @@ export function GuestStreamNav() {
               onClick={() => window.dispatchEvent(new Event("om-lang-toggle"))}>
               <Globe size={16} aria-hidden="true" />EN / ES
             </button>
-            <Link href={"/login?redirect=" + encodeURIComponent(path || "/stream")} className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />Sign in</Link>
+            <Link href={"/login?redirect=" + encodeURIComponent(path || "/stream")} className="guest-stream-signin"><UserRound size={16} aria-hidden="true" />{inStream ? "Member sign in" : "Sign in"}</Link>
           </div>
         </div>
         <nav className="om-workspace-links" aria-label="Workspace sections">

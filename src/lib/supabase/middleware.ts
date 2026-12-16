@@ -58,6 +58,13 @@ export async function updateSession(
   opts?: { rewriteTo?: string; protect?: boolean },
 ) {
   const buildResponse = () => {
+    // The portal layout also checks account approval. This exact-route hint
+    // can only redirect an unavailable account to public viewing.
+    if (request.nextUrl.pathname === "/portal/stream") {
+      const headers = new Headers(request.headers);
+      headers.set("x-om-stream-entry", "1");
+      return NextResponse.next({ request: { headers } });
+    }
     if (!opts?.rewriteTo) return NextResponse.next({ request });
     // Clone keeps the QUERY STRING — the Floor's tool switch lives in ?view=, so a
     // rewrite that dropped it would snap every tool click back to the Floor home.
@@ -123,6 +130,12 @@ export async function updateSession(
 
   // Signed out for certain → the login page. Could not tell → the page checks for itself (see above).
   if (guarded && check === "signed-out") return signedOutDestination();
+  if ((path === "/portal/stream" || path === "/stream") && check === "unknown") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/stream";
+    url.searchParams.set("watch", "1");
+    return NextResponse.redirect(url);
+  }
 
   return response;
 }

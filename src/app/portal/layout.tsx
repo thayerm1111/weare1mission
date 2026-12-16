@@ -18,6 +18,7 @@ import { PassNewsBanner } from "@/components/portal/PassNewsBanner";
 import RiskConsentGate from "@/components/command-center/RiskConsentGate";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getProfile as readProfile } from "@/lib/auth";
+import { memberProfileIsActive } from "@/lib/memberAccess";
 import { TIER_LABELS } from "@/lib/access";
 
 const PORTAL_METADATA: Metadata = { title: "Member Portal", robots: { index: false, follow: false } };
@@ -76,6 +77,10 @@ const EMBED_CSS =
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const configured = isSupabaseConfigured;
   const profile = configured ? await getProfile() : null;
+  // Leave the member shell entirely for pending, expired or absent profiles.
+  if (headers().get("x-om-stream-entry") === "1" && !memberProfileIsActive(profile)) {
+    redirect("/stream?watch=1");
+  }
   if (configured && !profile) redirect("/login");
 
   const isAdmin = profile?.role === "admin";

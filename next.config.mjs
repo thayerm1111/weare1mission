@@ -16,13 +16,24 @@ const nextConfig = {
       {
         source: "/:path*",
         headers: [
-          // The installed /app shell frames relative, same-origin portal routes.
-          // Desktop windows load this site directly. Neither needs an external
-          // frame ancestor, and API CORS is independent of this policy.
-          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      // Only the standalone, read-only player can be framed on external HTTPS
+      // pages. Keep the full stream, member actions and all APIs same-origin.
+      {
+        source: "/((?!stream/embed$).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+      {
+        source: "/stream/embed",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self' https:" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
       {

@@ -10,6 +10,7 @@ export function StreamWorkspace({ member, host, manualAccess }: { member: boolea
     <div className="stream-content">
       <div className="stream-heading">
         <h1>One Mission <span>Live</span></h1>
+        {!member && <p>Watch free. No sign-in required.</p>}
       </div>
       <StreamRoom relay={relayOrigin()} host={host} manualAccess={manualAccess} />
       <MissionOverview member={member} compact />
