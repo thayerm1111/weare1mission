@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
@@ -41,6 +41,49 @@ function json(res, status, data, headOnly = false) {
   res.end(headOnly ? undefined : JSON.stringify(data));
 }
 
+// Revalidate a playlist against the same private admission that guards chat.
+// The relay never receives names, emails, database credentials or a chat pass.
+const validations = new Map();
+const pendingChecks = new Map();
+const cacheTime = process.env.NODE_ENV === 'test' ? 500 : 10_000;
+const segmentSecret = randomBytes(32);
+function segmentKey(session, file) {
+  return createHmac('sha256', segmentSecret).update(session + '/' + file).digest('base64url');
+}
+
+async function checkViewer(session, pass) {
+  if (!pass || !/^(?:[0-9a-f-]{36}|host)\.[\w-]{43}$/.test(pass)) return 403;
+  const key = session + ':' + pass;
+  const previous = validations.get(key);
+  if (previous > Date.now()) return 200;
+  if (pendingChecks.has(key)) return pendingChecks.get(key);
+  if (pendingChecks.size >= 512) return 503;
+  const verify = async () => {
+    try {
+      const result = await fetch(authOrigin + '/api/stream/playback', {
+        method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session, pass }), signal: AbortSignal.timeout(4000),
+      });
+      if (result.status === 403 || result.status === 401) {
+        validations.delete(key);
+        return 403;
+      }
+      if (result.ok && (await result.json()).valid === true) {
+        if (validations.size >= 50000) validations.delete(validations.keys().next().value);
+        validations.set(key, Date.now() + cacheTime);
+        return 200;
+      }
+    } catch { /* Short grace only for a previously authorized player, never for a denial. */ }
+    return previous && Date.now() - previous < 10000 ? 200 : 503;
+  };
+  const checking = verify().finally(() => pendingChecks.delete(key));
+  pendingChecks.set(key, checking);
+  return checking;
+}
+setInterval(() => {
+  for (const [key, until] of validations) if (until + 10_000 < Date.now()) validations.delete(key);
+}, 30000).unref();
+
 const server = createServer(async (req, res) => {
   const head = req.method === 'HEAD';
   if (req.method !== 'GET' && !head) return json(res, 405, { error: 'Method not allowed' });
@@ -54,17 +97,26 @@ const server = createServer(async (req, res) => {
       const live = Boolean(playlist && Date.now() - playlist.mtimeMs < 25_000 && host === session && !session.ending);
       return json(res, 200, { live, playbackUrl: live ? `${publicOrigin}/live/${session.id}/index.m3u8` : null }, head);
     }
-    const match = /^\/live\/([a-f0-9-]{36})\/(index\.m3u8|part\d{6,9}\.ts)$/.exec(route);
+    const match = /^\/live\/([a-f0-9-]{36})\/(?:(index\.m3u8)|([\w-]{43})\/(part\d{6,9}\.ts))$/.exec(route);
     if (!match) return json(res, 404, { error: 'Not found' }, head);
-    const file = path.join(root, match[1], match[2]);
-    const playlist = match[2] === 'index.m3u8';
+    const [, session, playlist, signature, segment] = match;
+    const file = path.join(root, session, playlist || segment);
     const headers = { 'Content-Type': playlist ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
-      'Cache-Control': playlist ? 'no-store' : 'public, max-age=60, immutable',
+      'Cache-Control': playlist ? 'no-store' : 'public, max-age=12, immutable',
       'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
     if (playlist) {
-      const body = await readFile(file);
+      const pass = new URL(req.url, publicOrigin).searchParams.get('pass');
+      const decision = await checkViewer(session, pass);
+      if (decision !== 200) return json(res, decision, { error: 'Join the broadcast to watch' }, head);
+      // Keep the CDN cache shared without exposing predictable future chunks. Only
+      // segments actually listed in this authorized playlist get a signed path.
+      const list = await readFile(file, 'utf8');
+      const body = Buffer.from(list.replace(/^part\d{6,9}\.ts$/gm, part => segmentKey(session, part) + '/' + part));
       res.writeHead(200, { ...headers, 'Content-Length': body.length });
       return res.end(head ? undefined : body);
+    }
+    if (!timingSafeEqual(Buffer.from(signature), Buffer.from(segmentKey(session, segment)))) {
+      return json(res, 403, { error: 'Invalid segment' }, head);
     }
     // Segment names are unique and ffmpeg publishes them with an atomic rename.
     const info = await stat(file);

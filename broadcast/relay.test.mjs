@@ -33,14 +33,26 @@ function fixture(format) {
   return result.stdout;
 }
 
-test('guest HLS playback, authenticated single host, and a clean second broadcast', { timeout: 45_000 }, async t => {
+test('admitted HLS playback, authenticated single host, and a clean second broadcast', { timeout: 45_000 }, async t => {
   const zoomKey = randomBytes(32).toString('base64url');
   const tickets = new Set();
+  const viewer = 'a76f93bc-f8a0-4b3e-b6b3-15b956c33771.' + randomBytes(32).toString('base64url');
+  let allowedSession;
+  let revoked = false;
+  async function playlistFor(url) {
+    allowedSession = new URL(url).pathname.split('/')[2];
+    return fetch(url + '?pass=' + viewer);
+  }
   function issue() { const key = randomBytes(32).toString('base64url'); tickets.add(key); return key; }
   const redeem = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    const key = JSON.parse(body).token;
+    const { token: key, session, pass } = JSON.parse(body);
+    if (req.url === '/api/stream/playback') {
+      const valid = !revoked && req.method === 'POST' && session === allowedSession && pass === viewer;
+      res.writeHead(valid ? 200 : 403, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ valid }));
+    }
     const valid = req.method === 'POST' && (req.url === '/api/stream/zoom/verify' ? key === zoomKey :
       req.url === '/api/stream/redeem' && tickets.delete(key));
     res.writeHead(valid ? 200 : 403, { 'Content-Type': 'application/json' });
@@ -93,17 +105,27 @@ test('guest HLS playback, authenticated single host, and a clean second broadcas
     assert.match((await connect(issue())).message.message, /already in progress/);
     for (let i = 0; i < media.length; i += 4096) ws.send(media.subarray(i, i + 4096));
     const playbackUrl = await until(async () => (await status()).playbackUrl);
-    const response = await fetch(playbackUrl);
+    assert.equal((await fetch(playbackUrl)).status, 403);
+    assert.equal((await fetch(playbackUrl + '?pass=host.' + 'a'.repeat(43))).status, 403);
+    const response = await playlistFor(playbackUrl);
+    assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(response.headers.get('access-control-allow-origin'), '*');
     const list = await response.text();
-    const segment = list.split('\n').find(line => /^part\d+\.ts$/.test(line));
+    const segment = list.split('\n').find(line => /^[\w-]{43}\/part\d+\.ts$/.test(line));
     assert.ok(segment);
+    assert.ok(!list.includes(viewer));
+    assert.equal((await fetch(new URL(segment.split('/')[1], playbackUrl))).status, 404);
+    assert.equal((await fetch(new URL(segment.replace(/part[0-9]+/, 'part888888'), playbackUrl))).status, 403);
     const ts = await fetch(new URL(segment, playbackUrl));
     assert.equal(ts.headers.get('content-type'), 'video/mp2t');
     const data = Buffer.from(await ts.arrayBuffer());
     const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:v', '-map', '0:a', '-f', 'null', '-'], { input: data });
     assert.equal(decoded.status, 0, decoded.stderr.toString());
+    revoked = true;
+    await delay(550);
+    assert.equal((await playlistFor(playbackUrl)).status, 403);
+    revoked = false;
     const end = once(ws, 'close');
     ws.send(JSON.stringify({ type: 'end' }));
     const [code] = await end;
@@ -119,8 +141,8 @@ test('guest HLS playback, authenticated single host, and a clean second broadcas
     const rawPlayback = spawnSync('ffmpeg', ['-v', 'error', '-i', 'rtmp://127.0.0.1:1935/zoom/live', '-t', '1', '-f', 'null', '-'], { timeout: 3000 });
     assert.equal(rawPlayback.error, undefined);
     assert.notEqual(rawPlayback.status, 0);
-    const playlist = await (await fetch(playbackUrl)).text();
-    const segment = playlist.split('\n').find(line => /^part\d+\.ts$/.test(line));
+    const playlist = await (await playlistFor(playbackUrl)).text();
+    const segment = playlist.split('\n').find(line => /^[\w-]{43}\/part\d+\.ts$/.test(line));
     assert.ok(segment);
     const packet = Buffer.from(await (await fetch(new URL(segment, playbackUrl))).arrayBuffer());
     const result = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:a', '-map', '0:v', '-f', 'null', '-'], { input: packet });
