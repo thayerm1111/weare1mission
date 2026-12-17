@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { readPass, streamAddress } from "@/lib/stream-admission";
+import { getLiveStreamSession } from "@/lib/stream-session";
 import { CHAT_COOKIE, chatBrowser } from "@/lib/stream-chat-identity";
 import { streamVisitor } from "@/app/stream/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,20 +35,23 @@ export async function POST(request: Request) {
     return respond({ error: "Invalid moderation request." }, 400);
   }
   if (data.action !== "send" || typeof data.id !== "string" || !messageId.test(data.id)) return respond({ error: "Invalid message." }, 400);
-  const name = hostId ? "Matthew Thayer" : clean(data.name);
   const body = clean(data.body);
-  if (!name || name.length > 32) return respond({ error: "Enter a display name of up to 32 characters." }, 400);
-  if (!hostId && /^(?:matthew(?: cole)? thayer|matty pips|host|moderator|admin|one mission)$/i.test(name)) {
-    return respond({ error: "Choose a different display name." }, 400);
-  }
   if (!body || body.length > 400) return respond({ error: "Enter a message of up to 400 characters." }, 400);
-  const address = (request.headers.get("x-vercel-forwarded-for") || request.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+  const address = streamAddress(request);
+  if (!address) return respond({ error: "Chat is temporarily unavailable." }, 503);
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) return respond({ error: "Chat is temporarily unavailable." }, 503);
+  const attendee = readPass(data.pass, "room", secret);
+  // The public watch link always treats the browser as a guest, even with a host login.
+  const asHost = !!hostId && data.pass === undefined;
+  if (!asHost && !attendee) return respond({ error: "Join the call to send a message." }, 403);
+  const session = asHost ? null : await getLiveStreamSession().catch(() => null);
+  if (!asHost && !session) return respond({ error: "Reconnecting to the stream." }, 503);
   const scope = createHmac("sha256", secret).update("public-stream-chat\0" + address).digest("hex");
   const browser = chatBrowser(request.headers.get("cookie"), secret);
-  const { data: result, error } = await db.rpc("post_moderated_stream_chat", {
-    p_id: data.id, p_name: name, p_body: body, p_host: Boolean(hostId), p_scope: scope,
+  const { data: result, error } = await db.rpc("post_admitted_stream_chat", {
+    p_attendee: attendee, p_session: session?.sessionId ?? null, p_ip: address,
+    p_id: data.id, p_body: body, p_host: asHost, p_scope: scope,
     p_browser: browser.key, p_account: userId,
   });
 
@@ -60,6 +65,7 @@ export async function POST(request: Request) {
     return response;
   }
   if (error) return reply({ error: "Message could not be confirmed. Try again." }, 503);
+  if (result === "rejoin") return reply({ error: "Rejoin the call to send messages." }, 403);
   if (result === "blocked") return reply({ blocked: true, error: "You’ve been blocked from posting in live chat." }, 403);
   if (result === "paused") return reply({ error: "The host has paused chat." }, 409);
   if (result === "slow_down") return reply({ error: "Give others a turn. Try again in a few seconds." }, 429);

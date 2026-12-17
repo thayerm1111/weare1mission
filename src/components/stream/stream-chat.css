@@ -22,3 +22,8 @@
 .live-chat button:disabled{opacity:.4}
 .live-chat form p{color:#d0dafa;font-size:.86rem;margin:0}
 @media(max-width:840px){.stream-watch-grid{grid-template-columns:1fr;gap:0}.live-chat{height:365px}.stream-program .stream-caption{padding-bottom:13px}.stream-content:has(.stream-watch-grid){width:calc(100% - 28px)}}
+
+.om-reactions{display:flex;align-items:center;gap:6px}
+.om-reactions button{flex:1;display:grid;place-items:center;min-height:40px;border:1px solid #ffffff10;border-radius:10px;background:#ffffff06;font-size:21px;transition:background .16s,transform .16s}
+.om-reactions button:enabled:hover,.om-reactions button:enabled:focus-visible{background:#a7c0ff24}
+.om-reactions button:enabled:active{transform:scale(.92)}

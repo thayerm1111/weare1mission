@@ -1,0 +1,48 @@
+.om-call-tools,.om-call-brand,.om-admit,.om-door button,.om-roster-info,.om-roster-info div,.om-roster-search,.om-roster-guest,.om-manage>button:first-child{display:flex;align-items:center;gap:9px}
+.om-call-tools{flex-wrap:wrap}
+.om-door{display:grid;place-items:center;min-height:260px;aspect-ratio:16/8;border-radius:18px;background:linear-gradient(150deg,#141e37ce,#070b14f5),url(/images/homepage/hero-poster.jpg) center/cover}
+.stream-embed .om-door{aspect-ratio:auto;height:100dvh;min-height:0}
+.om-door button,.om-admit{justify-content:center;font-weight:650;color:#101b35;background:#bbd5ff;border-radius:12px;min-height:50px;padding:0 24px}
+.om-attend-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;border:1px solid #c8daff38;border-radius:24px;padding:clamp(22px,4vw,34px);color:#f6f9ff;background:radial-gradient(ellipse at 0 0,#1c2d50,transparent 57%),#0e1421;box-shadow:0 25px 100px #02061577;width:min(460px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;font:400 16px/1.45 Inter,system-ui,sans-serif;color-scheme:dark}
+.om-attend-dialog::backdrop{background:#020612bd;backdrop-filter:blur(9px)}
+body:has(.om-attend-dialog[open]){overflow:hidden}
+.om-attend-dialog button{cursor:pointer}
+.om-attend-dialog button:disabled{cursor:default;opacity:.5}
+.om-attend-dialog .om-close{display:grid;place-items:center;position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;color:#c9d5e8}
+.om-attend-dialog .om-close:hover,.om-roster-guest button:hover{background:#ffffff18}
+.om-attend-dialog :focus-visible{outline:2px solid #9bc9ff;outline-offset:2px}
+.om-call-brand{font-size:12px;color:#b4d4ff;letter-spacing:.13em;text-transform:uppercase;font-weight:650}
+.om-attend-dialog h2{margin:19px 0 4px;font-size:clamp(28px,5vw,36px);letter-spacing:-.05em;line-height:1.15;font-weight:650;color:inherit}
+.om-attend-dialog p{font-size:15px;margin:6px 0;color:#bdcce1}
+.om-attend-dialog [role=status],.om-attend-dialog [role=alert]{font-size:14px;border-radius:10px;background:#7eabff1c;padding:10px 12px;color:#d7e8ff}
+.om-attend-dialog [role=alert]{color:#ffcbcf;background:#ff666613}
+.om-join form{display:grid;gap:16px;margin-top:24px}
+.om-join label{display:grid;gap:7px;color:#e5ecff;font-weight:550;font-size:14px}
+.om-join input,.om-roster-search{width:100%;min-width:0;box-sizing:border-box;border:1px solid #a1bcf038;background:#070d18c9;border-radius:11px;padding:13px 14px}
+.om-attend-dialog input{font-size:16px;font-weight:400;color:#fff}
+.om-attend-dialog input::placeholder{color:#8394b0}
+.om-attend-dialog small{font-size:12px;line-height:1.55;color:#a3b4cc}
+.om-admit:enabled:hover,.om-door button:hover{background:#d1e5ff}
+.om-roster{width:min(640px,calc(100% - 22px))}
+.om-roster-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:20px 0 12px;padding:4px;background:#0004;border-radius:12px}
+.om-roster-tabs button{color:#bfcee4;font-size:14px;border-radius:9px;min-height:38px;white-space:nowrap}
+.om-roster-tabs button[aria-pressed=true]{background:#2b4166;color:white}
+.om-roster-search{padding:10px 12px;color:#93afdb}
+.om-roster-search input{flex:1;min-width:0;background:transparent;border:0}
+.om-roster-info,.om-roster-guest{justify-content:space-between;flex-wrap:wrap}
+.om-roster-info{min-height:44px;color:#aec3e5;font-size:13px}
+.om-roster-info button{padding:6px 0;color:#ddedff}
+.om-roster-list{max-height:45dvh;overflow:auto;scrollbar-width:thin}
+.om-roster-guest{padding:14px 0;border-top:1px solid #ffffff17}
+.om-roster-guest>div{display:grid;gap:2px;overflow-wrap:anywhere;min-width:0;flex:1}
+.om-roster-guest span,.om-manage span{color:#c7d6ee;font-size:14px}
+.om-roster-guest button{font-size:13px;font-weight:550;color:#cfe1ff;border:1px solid #ffffff24;border-radius:10px;padding:10px 12px}
+.om-manage{display:grid;overflow-wrap:anywhere}
+.om-manage>button:first-child{margin:10px 0 20px;color:#b4d4ff;font-size:14px;min-height:32px}
+.om-manage p{margin:16px 0 2px;font-size:14px}
+.om-manage [data-action]{display:grid;gap:3px;text-align:left;border-radius:12px;background:#adccff0e;border:1px solid #adccff29;padding:14px;margin-top:12px}
+.om-manage [data-action=permanent]{background:#ff607109;color:#ffb5bc;border-color:#ff677433}
+.om-manage [data-action]:hover{border-color:currentColor}
+@media(max-width:520px){.om-roster{padding:22px 16px}.om-roster-tabs button{font-size:12px}.om-roster-guest{gap:6px}.om-roster-guest button{font-size:12px;padding:10px 8px}}
+@media(max-height:480px){.om-attend-dialog{padding:18px}.om-join form{gap:10px;margin-top:12px}.om-join h2{margin-top:10px;font-size:24px}}
+.om-attend-dialog h2[tabindex="-1"]:focus{outline:none}

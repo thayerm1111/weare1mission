@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 
 const relay = "https://relay.example";
-const playbackUrl = relay + "/live/18c9cf1f-11e7-4de5-936e-426870509d28/index.m3u8";
+const playbackUrl = relay + "/live/18c9cf1f-11e7-4de5-936e-426870509d28/index.m3u8?pass=test-ticket";
 const fileName = require.resolve("../src/components/stream/BroadcastPlayer.tsx");
 const code = ts.transpileModule(fs.readFileSync(fileName, "utf8"), {
   fileName, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -41,7 +41,7 @@ function guest(t, embedded = false) {
   const jsx = (type, props) => ({ type, props });
   const player = {};
   vm.runInNewContext(code, {
-    exports: player, URL, AbortController,
+    exports: player, URL, AbortController, Date, document: new EventTarget(),
     require(name) {
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
@@ -55,7 +55,7 @@ function guest(t, embedded = false) {
     if (Array.isArray(node)) return node.map(visit).join("");
     if (!node || typeof node !== "object") return typeof node === "string" ? node : "";
     if (typeof node.type === "function") return visit(node.type(node.props));
-    assert.ok(!["form", "input", "dialog"].includes(node.type), "the public player has no account form or modal");
+    assert.ok(!["form", "input", "dialog"].includes(node.type), "the player itself has no additional form after admission");
     const label = visit(node.props.children).trim();
     if (node.type === "video") { node.props.ref.current = video; controls.video = node.props; }
     if (node.type === "button") controls[label] = node.props.onClick;
@@ -65,11 +65,8 @@ function guest(t, embedded = false) {
   function render() {
     index = 0;
     controls = {};
-    if (embedded) visit(player.EmbeddedBroadcast({ relay }));
-    else {
-      state = player.useBroadcast(relay);
-      visit(player.BroadcastStage({ state, muted: false, onPlaybackChange }));
-    }
+    state = player.useBroadcast(relay, "room-pass");
+    visit(player.BroadcastStage({ state, muted: false, onPlaybackChange }));
     slots.splice(index).forEach(slot => slot?.cleanup?.());
     effects.splice(0).forEach(effect => effect());
   }
@@ -84,14 +81,15 @@ function guest(t, embedded = false) {
       timers.delete(fn);
       fn();
     },
-    async poll(data, ok = true) {
+    async poll(data, ok = true, status = ok ? 200 : 503) {
       if (!requests.length) this.nextTimer();
       assert.equal(requests.length, 1);
       const { url, options, resolve } = requests.shift();
-      assert.equal(String(url), relay + "/status");
-      assert.equal(options.credentials, "omit");
+      assert.equal(String(url), "/api/stream/attendance");
+      assert.deepEqual(JSON.parse(options.body), { action: "check", pass: "room-pass" });
+      assert.equal(options.credentials, "same-origin");
       assert.equal(options.cache, "no-store");
-      resolve({ ok, json: async () => data });
+      resolve({ ok, status, json: async () => data });
       await this.flush();
       return state?.state;
     },
@@ -137,4 +135,13 @@ test("a failed status request or foreign playlist cannot start video, and the ne
   assert.equal(g.video.src, undefined);
   assert.equal(await g.poll({ live: true, playbackUrl }), "live");
   assert.equal(g.video.src, playbackUrl);
+});
+
+test("an expired or removed admission tears down playback and stops polling", async t => {
+  const g = guest(t);
+  assert.equal(await g.poll({ live: true, playbackUrl }), "live");
+  g.nextTimer(); // Mobile play prompt precedes the access poll.
+  assert.equal(await g.poll({ denied: "remove" }, false, 403), "unavailable");
+  assert.equal(g.video.src, undefined);
+  assert.equal(g.controls.video, undefined);
 });

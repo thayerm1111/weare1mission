@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Radio, RefreshCw } from "lucide-react";
 
-type Broadcast = { state: "checking" | "offline" | "live" | "unavailable"; url?: string };
+export type Broadcast = { denied?: string; state: "checking" | "offline" | "live" | "unavailable"; url?: string };
 
 function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: boolean; onPlaybackChange: (url: string, playing: boolean) => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -104,7 +104,7 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
   </>;
 }
 
-export function useBroadcast(relay: string | null) {
+export function useBroadcast(relay: string | null, pass?: string) {
   const [state, setState] = useState<Broadcast>({ state: "checking" });
   useEffect(() => {
     if (!relay) { setState({ state: "unavailable" }); return; }
@@ -112,32 +112,50 @@ export function useBroadcast(relay: string | null) {
     let timer = 0;
     let deadline = 0;
     let active: AbortController | null = null;
+    let checking = false;
+    let goodUntil = 0;
     async function poll() {
+      if (checking || controller.signal.aborted) return;
+      window.clearTimeout(timer);
+      checking = true;
       const request = new AbortController();
       active = request;
       deadline = window.setTimeout(() => request.abort(), 7000);
       try {
-        const r = await fetch(new URL("/status", relay!), { cache: "no-store", credentials: "omit", signal: request.signal });
-        if (!r.ok) throw Error();
+        const r = await fetch("/api/stream/attendance", {
+          method: "POST", credentials: "same-origin", cache: "no-store", signal: request.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pass ? { action: "check", pass } : { action: "host" }),
+        });
         const data = await r.json();
         if (controller.signal.aborted) return;
+        if (r.status === 403) {
+          setState({ state: "unavailable", denied: data.denied || "expired" });
+          controller.abort();
+          return;
+        }
+        if (!r.ok) throw Error();
         if (data.live === true && typeof data.playbackUrl === "string") {
           const url = new URL(data.playbackUrl, relay!);
-          if (url.origin !== relay) throw Error();
+          if (url.origin !== relay || !url.searchParams.get("pass")) throw Error();
+          goodUntil = Date.now() + 35000;
           setState({ state: "live", url: url.href });
         } else if (data.live === false) {
           setState({ state: "offline" });
         } else throw Error();
       } catch {
-        if (!controller.signal.aborted) setState(previous => previous.state === "live" ? previous : { state: "unavailable" });
+        if (!controller.signal.aborted) setState(previous => previous.state === "live" && Date.now() < goodUntil ? previous : { state: "unavailable" });
       } finally {
+        checking = false;
         window.clearTimeout(deadline);
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 4500);
+        if (!controller.signal.aborted) timer = window.setTimeout(poll, pass ? 7000 : 4500);
       }
     }
+    const refresh = () => { if (!document.hidden) void poll(); };
+    document.addEventListener("visibilitychange", refresh);
     void poll();
-    return () => { controller.abort(); active?.abort(); window.clearTimeout(deadline); window.clearTimeout(timer); };
-  }, [relay]);
+    return () => { document.removeEventListener("visibilitychange", refresh); controller.abort(); active?.abort(); window.clearTimeout(deadline); window.clearTimeout(timer); };
+  }, [relay, pass]);
 
   return state;
 }
@@ -157,11 +175,4 @@ export function BroadcastStage({ state, muted, onPlaybackChange }: {
         </div>}
     </section>
   );
-}
-
-// A funnel gets public video only, even if the browser has a member session.
-const ignorePlayback = () => {};
-export function EmbeddedBroadcast({ relay }: { relay: string | null }) {
-  const state = useBroadcast(relay);
-  return <BroadcastStage state={state} muted={false} onPlaybackChange={ignorePlayback} />;
 }

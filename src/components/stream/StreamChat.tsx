@@ -20,11 +20,12 @@ function apply(room: Room, event: Change): Room {
   return { ...room, messages: next.slice(-historySize) };
 }
 
-export function StreamChat({ host }: { host: boolean }) {
+const reactions = [["🔥", "Fire"], ["💰", "Money bag"], ["🚀", "Rocket"], ["👏", "Applause"], ["🙌", "Celebrate"]];
+
+export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
   const [room, setRoom] = useState<Room>({ messages: [], paused: false });
   const [loaded, setLoaded] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [chatBlocked, setChatBlocked] = useState(false);
@@ -38,10 +39,6 @@ export function StreamChat({ host }: { host: boolean }) {
   const writing = useRef(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("om-stream-display-name") ?? "";
-      if (saved.length <= 32 && !restrictedChatText(saved)) setName(saved);
-    } catch {}
     const client = createClient();
     if (!client) { setUnavailable(true); return; }
     let alive = true;
@@ -126,24 +123,20 @@ export function StreamChat({ host }: { host: boolean }) {
     draftId.current = "";
   }
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (rejected || chatBlocked || writing.current || !body.trim() || (!host && room.paused)) return;
-    if (!host && !name.trim()) {
-      event.currentTarget.querySelector("input")?.focus();
-      return;
-    }
+  async function send(emoji?: string) {
+    if (blocked || writing.current || (!emoji && (rejected || !body.trim()))) return;
     writing.current = true;
     setBusy(true); setError("");
     try {
-      if (!draftId.current) draftId.current = streamClientId();
-      await request({ action: "send", id: draftId.current, name, body });
-      try { if (!host) localStorage.setItem("om-stream-display-name", name.trim()); } catch {}
-      draftId.current = "";
+      if (!emoji && !draftId.current) draftId.current = streamClientId();
+      await request({ action: "send", id: emoji ? streamClientId() : draftId.current, pass, body: emoji || body });
+      if (!emoji) {
+        draftId.current = "";
+        setBody("");
+        input.current?.focus();
+      }
       stick.current = true;
-      setBody("");
       refresh.current();
-      input.current?.focus();
     } catch (e) { setError(e instanceof Error ? e.message : "Try sending again."); }
     finally { setBusy(false); writing.current = false; }
   }
@@ -156,7 +149,7 @@ export function StreamChat({ host }: { host: boolean }) {
       setRoom(previous => apply(previous, action === "remove" ? { type: "remove", id: id! } : { type: "paused", paused }));
     } catch (e) { setError(e instanceof Error ? e.message : "Try again."); }
   }
-  const blocked = chatBlocked || !loaded || (room.paused && !host);
+  const blocked = chatBlocked || !loaded || room.paused;
   return <aside className="live-chat" aria-labelledby="stream-chat-title">
     <header><h2 id="stream-chat-title"><MessageCircle size={19} aria-hidden="true" />Live chat</h2>
       {host && loaded && <button type="button" onClick={() => void moderate("pause")}>{room.paused ? "Resume chat" : "Pause chat"}</button>}
@@ -174,19 +167,20 @@ export function StreamChat({ host }: { host: boolean }) {
         </div><p>{m.body}</p>
       </article>)}
     </div>
-    {chatBlocked ? <p role="status">You’ve been blocked from posting in live chat.</p> : <form onSubmit={send}>
-      {!host && body.trim() && <input aria-label="Display name for chat only" placeholder="Name for chat only" maxLength={32} autoComplete="nickname" value={name} disabled={busy}
-        onBeforeInput={beforeInput} onPaste={e => guardInsertion(e, e.clipboardData.getData("text/plain"))}
-        onChange={e => edit(setName, e.currentTarget.value)} />}
-      <div className="chat-compose"><textarea key={blocked ? "paused" : "ready"} ref={input} rows={1} maxLength={400} aria-label="Chat message" placeholder={room.paused && !host ? "Chat is paused" : "Write a message…"}
+    {chatBlocked ? <p role="status">You’ve been blocked from posting in live chat.</p> : <form onSubmit={e => { e.preventDefault(); void send(); }}>
+      <div className="om-reactions" role="group" aria-label="Quick reactions">
+        {reactions.map(([emoji, label]) => <button type="button" key={emoji} aria-label={"Send " + label}
+          disabled={busy || blocked} onClick={() => void send(emoji)}>{emoji}</button>)}
+      </div>
+      <div className="chat-compose"><textarea key={blocked ? "paused" : "ready"} ref={input} rows={1} maxLength={400} aria-label="Chat message" placeholder={room.paused ? "Chat is paused" : "Write a message…"}
         value={body} readOnly={busy} disabled={blocked}
         onBeforeInput={beforeInput} onPaste={e => guardInsertion(e, e.clipboardData.getData("text/plain"))}
         onChange={e => edit(setBody, e.currentTarget.value)}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-        <button className="chat-send" aria-label="Send message" disabled={rejected || busy || blocked || !body.trim() || (!host && !name.trim())}><Send size={18}/></button>
+        <button className="chat-send" aria-label="Send message" disabled={rejected || busy || blocked || !body.trim()}><Send size={18}/></button>
       </div>
       {rejected ? <p role="status">That term isn’t allowed. Edit your text to continue.</p>
-        : (error || room.paused || unavailable) && <p role="status">{error || (room.paused ? "The host has paused viewer messages." : "Reconnecting to chat…")}</p>}
+        : (error || room.paused || unavailable) && <p role="status">{error || (room.paused ? "The host has paused chat and reactions." : "Reconnecting to chat…")}</p>}
     </form>}
   </aside>;
 }

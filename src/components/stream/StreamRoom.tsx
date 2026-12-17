@@ -2,7 +2,9 @@
 
 import { Component, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Share2 } from "lucide-react";
-import { BroadcastStage, useBroadcast } from "./BroadcastPlayer";
+import { BroadcastStage, type Broadcast } from "./BroadcastPlayer";
+import { StreamAdmission } from "./StreamAdmission";
+import { Attendees } from "./Attendees";
 import { StreamChat } from "./StreamChat";
 import { BroadcastStudio } from "./BroadcastStudio";
 import { StreamViewerCount } from "./StreamViewerCount";
@@ -51,7 +53,14 @@ function ShareStream() {
 }
 
 export function StreamRoom({ relay, host, manualAccess }: { relay: string | null; host: boolean; manualAccess: ManualAccess }) {
-  const state = useBroadcast(relay);
+  return <StreamAdmission host={host} relay={relay}>{(state, pass) =>
+    <RoomContent state={state} pass={pass} relay={relay} host={host} manualAccess={manualAccess} />
+  }</StreamAdmission>;
+}
+
+function RoomContent({ relay, host, manualAccess, state, pass }: {
+  relay: string | null; host: boolean; manualAccess: ManualAccess; state: Broadcast; pass?: string;
+}) {
   const [playingUrl, setPlayingUrl] = useState<string | null>(null);
   const playbackChanged = useCallback((url: string, playing: boolean) => {
     setPlayingUrl(previous => playing ? url : previous === url ? null : previous);
@@ -63,7 +72,10 @@ export function StreamRoom({ relay, host, manualAccess }: { relay: string | null
     <div className="stream-caption"><div className="stream-caption-meta">
       <span className={`stream-status${state.state === "live" ? " stream-now" : ""}`}><i />{state.state === "live" ? "On air" : state.state === "offline" ? "Off air" : "Connecting"}</span>
       <StreamWidget><StreamViewerCount playbackUrl={state.url} live={state.state === "live"} watching={!host && playingUrl === state.url} viewed={state.state === "live" && playingUrl === state.url} /></StreamWidget>
-    </div><ShareStream /></div>
+    </div><div className="om-call-tools">
+      {host && <StreamWidget><Attendees /></StreamWidget>}
+      <ShareStream />
+    </div></div>
     {manualAccess === "verify" && <VerifyCallEmail />}
     {manualAccess === "send" && <PersonalCallComposer live={state.state === "live"} />}
     <StreamWidget fallback={<p role="status">Live trade ideas are unavailable in this browser.</p>}>
@@ -71,7 +83,7 @@ export function StreamRoom({ relay, host, manualAccess }: { relay: string | null
     </StreamWidget>
     </div>
     <StreamWidget fallback={<p role="status">Chat is unavailable. You can still watch the stream.</p>}>
-      <StreamChat host={host} />
+      <StreamChat host={host} pass={pass} />
     </StreamWidget></div>
     {host && <BroadcastStudio enabled={Boolean(relay)} liveElsewhere={state.state === "live"} />}
   </>;
