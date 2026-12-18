@@ -1,3 +1,4 @@
+import { limitTouchAllowed } from "@/lib/genx/entryQuality";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PAIRS, px, type PairKey } from "@/lib/genfx/pairs";
 import { zoneAction, decideFxEntry, lastReopenMs, ZONE_TTL_MS, ARM_MAX_MS, FORMING_TTL_MS } from "@/lib/genfx/decide";
@@ -224,11 +225,12 @@ export async function genfxWatchPass(admin: Admin, mdKey: string, ctlIn?: GenfxC
         sent.push(`${r.pair}:${r.mode}:ZONE_INVALID`);
         continue;
       }
-      if (!touchConfirmed(touchSeen, r.id, act === "enter", q.at)) continue;
+      if (!touchConfirmed(touchSeen, r.id, act === "enter" && limitTouchAllowed(r, lp), q.at)) continue;
+      if (r.entry == null || r.stop == null || r.tp1 == null) continue;
       // Move the row forward FIRST, conditionally — two watchers can never both place it.
       const { data: won } = await admin.from("genfx_alerts")
         .update({ state: "entered", enter_price: lp, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso })
-        .eq("id", r.id).eq("state", "zone").select("id");
+        .eq("id", r.id).eq("state", "zone").eq("action", r.action).eq("stop", r.stop).eq("tp1", r.tp1).eq("entry", r.entry).select("id");
       if (!won?.length) continue;
       // The note is not waited on for long: the order is next, and a messaging service that hangs must not hold it.
       if (tg) { try { await withTimeout(sendTelegram(enterMsg(pair, r.side, r.mode, { entry_low: r.entry_low, entry_high: r.entry_high, stop: r.stop, tp1: r.tp1, tp2: r.tp2, tp3: r.tp3 }, lp, true)), NOTE_WAIT_MS); } catch { /* note best-effort */ } }
@@ -327,6 +329,7 @@ export async function genfxWatchPass(admin: Admin, mdKey: string, ctlIn?: GenfxC
       const readAt = Date.parse(String(row.last_checked_at ?? ""));
       const conf = await readConfirm(row, pair, { live: q ? q.px : null, noMomentum: Number.isFinite(readAt) && readAt >= floor });
       if (!conf) continue;                                   // not back in time: read again when the feed is
+      if (!q && conf.state === "CONFIRMED") continue; // retry immediately when the live quote returns
       const lp = q ? px(pair, q.px) : null;
       const seen = (what: string) => `conf:${what}:${row.id}`;
       const d = decideFxEntry(pair, { armed: false, confState: conf.state, lp, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp1: row.tp1, armedAtMs: nowMs, nowMs });

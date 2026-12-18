@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type Mode } from "@/lib/genxCompute";
-import { PAIRS, px, type FxPair, type PairKey } from "@/lib/genfx/pairs";
+import { PAIRS, type FxPair, type PairKey } from "@/lib/genfx/pairs";
 import { readControl, inScope, minStopPips, OWNER_USER_ID, GENFX_VERSION, type GenfxControl } from "@/lib/genfx/control";
 import { sizeFx, FX_LOT_UNITS } from "@/lib/genfx/sizing";
 import { judgeSignal, noiseRoom, slopeFrom15m, fxChoch, fxBreaker, stopWideEnough, chasedAt, BREAKER_WINDOW_MS, type StopRow } from "@/lib/genfx/guards";
@@ -41,7 +41,7 @@ import { newsHold } from "@/lib/news/calendar";
  * switches · the conservative two-losses cool-down · already in a trade on this pair the same way ·
  * an earlier GEN FX order on it that has not been settled yet · a resting order on the pair · an
  * account not in dollars · this broker's own price already through the stop, too close to it, or past
- * the 0.8-to-1 floor · a size the rules in sizing.ts refuse.
+ * the 1.5-to-1 floor · a size the rules in sizing.ts refuse.
  *
  * IT FAILS CLOSED. Every "is this account already in a trade?" question has to be ANSWERED before an
  * order leaves: a ledger that cannot be read, a broker that cannot be read, a lock that cannot be
@@ -61,15 +61,15 @@ import { newsHold } from "@/lib/news/calendar";
  * a labelled order is not re-sent: it is recorded as "may have filled" and the broker is asked.
  *
  * AND NOT LATE. From the moment an account's claim is written, its order has forty-five seconds to
- * START — the first try, a turn in the rate-limit queue, the retry without the target, the retry at the
+ * START — the first try, a turn in the rate-limit queue, the retry at the
  * smallest size: one clock for all of them (fills.SEND_DEADLINE_MS). The books pass counts from the same
  * moment, so by the time it would call a silent send dead, nothing of it can still be on its way.
  *
  * THE SIZE IS CUT FROM THE BROKER'S PRICE. The call is judged once, for everyone, on the market-data
  * feed. Each account's lots are then worked out from that account's own broker quote, read a moment
- * before its order goes: the ask for a buy, the bid for a sell. The order may fill no further than a
- * quarter of the stop distance past that price (fills.maxEntryFor), so the risk an account actually
- * takes is at most 1.25 times what it was sized for; beyond that the order rests rather than chases.
+ * before its order goes. The worst permitted entry is the quote plus up to five percent of the
+ * stop distance, rounded toward safety. Position size uses that limit. The executor may then
+ * tighten it for remaining reward and spread, or reject the order.
  */
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -354,7 +354,7 @@ export async function placeGenfx(sig: FxSignal, deps: { admin?: Admin | null; io
   const skipped: Record<string, number> = {};
   const resvKey = fxResvKey(pair.key, sig.side);          // always pair-and-side; gold's hedge switch is not consulted
   const signalKey = String(sig.signalKey).slice(0, 200);
-  const stop = v.stop, tp = v.tp, sizeEntry = v.sizeEntry;
+  const stop = v.stop, tp = v.tp;
 
   const one = async (a: ArmedAccount): Promise<number> => {
     const uid = String(a.user_id), aid = String(a.account_id);
@@ -381,7 +381,7 @@ export async function placeGenfx(sig: FxSignal, deps: { admin?: Admin | null; io
 
     /* ── 1. Everything that can be decided before an order exists. A throw in here means nothing was
      *       sent: the claim and the lock are handed back and the account sits this call out. ── */
-    let ready: { ref: Ref; fillRef: number; lots: number; riskPct: number; lossPerLot: number };
+    let ready: { ref: Ref; fillRef: number; maxEntry: number; lots: number; riskPct: number; lossPerLot: number };
     try {
       if (!a.acc_num) return skip("no_broker_account", "no_broker_account (this account has no broker number)");
       const perm = can({ account_id: aid, autotrade_enabled: true, permissions: a.permissions, kill_switch_at: a.kill_switch_at }, "allow_entries");
@@ -472,19 +472,30 @@ export async function placeGenfx(sig: FxSignal, deps: { admin?: Admin | null; io
       const ccy = String(live?.currency ?? a.currency ?? "").toUpperCase();
       if (ccy !== "USD") { await undo(); return skip("non_usd_account", ccy ? `non_usd_account (GEN FX sizes in dollars; this account is in ${ccy})` : "non_usd_account (couldn't read this account's currency, and GEN FX only sizes dollar accounts)"); }
 
-      // THIS BROKER'S PRICE, NOW. If it cannot be read the feed's stands in — as it does inside the
-      // order function — moved by the pair's usual cost so that the size errs small, never large.
+      // A reference price cannot establish the risk on an account with an unreadable quote.
       let brokerPx: number | null = null;
       try { brokerPx = await io.quote(ref, pair.key, sig.side); } catch { brokerPx = null; }
-      const fillRef = brokerPx != null && brokerPx > 0 ? brokerPx : px(pair, sig.side === "buy" ? sizeEntry + pair.costPips * pair.pip : sizeEntry - pair.costPips * pair.pip);
+      if (brokerPx == null || !Number.isFinite(brokerPx) || brokerPx <= 0) {
+        await undo();
+        return skip("broker_unreadable", "broker_unreadable (no executable broker quote to size this order)");
+      }
+      const fillRef = brokerPx;
       // The call passed these three on the feed's price; an account whose own price fails them sits out.
       if (sig.side === "buy" ? fillRef <= stop : fillRef >= stop) { await undo(); return skip("through_stop", "through_stop (this broker's price is already through the stop)"); }
       const wide = stopWideEnough(pair, fillRef, stop, mkt.minStopPips);
       if (!wide.ok) { await undo(); return skip("stop_too_tight", `stop_too_tight (the stop is ${wide.pips} pips from this broker's price — under the ${mkt.minStopPips}-pip minimum)`); }
-      if (chasedAt(sig.side, stop, tp, fillRef)) { await undo(); return skip("chased", "chased (this broker's price is past the 0.8-to-1 floor)"); }
+      if (chasedAt(sig.side, stop, tp, fillRef)) { await undo(); return skip("chased", "chased (this broker's price is past the 1.5-to-1 floor)"); }
 
       const riskPct = typeof a.risk_pct === "number" && a.risk_pct > 0 ? a.risk_pct : await riskFor(uid);
-      const s = sizeFx(pair, { entry: fillRef, stop, equity, riskPct, usdJpy, limits: ctl.config });
+      // Size at the worst permitted fill, with no more than 5% of stop distance in adverse movement.
+      // The executor may tighten this cap for the bracket, but it cannot widen it.
+      const grid = 10 ** pair.dec;
+      const move = Math.abs(fillRef - stop) * 0.05;
+      const original = maxEntryFor(pair, sig.side, fillRef, stop);
+      const maxEntry = sig.side === "buy"
+        ? Math.min(original, Math.floor((fillRef + move) * grid + 1e-8) / grid)
+        : Math.max(original, Math.ceil((fillRef - move) * grid - 1e-8) / grid);
+      const s = sizeFx(pair, { entry: maxEntry, stop, equity, riskPct, usdJpy, limits: ctl.config });
       if (!s.ok) {
         await undo();
         const why = s.reason === "min_lot_over_risk" ? `the smallest ${pair.name} order would risk $${s.estLossAtStop} on this stop — over ${ctl.config.maxMinLotRiskPct}% of this account`
@@ -492,7 +503,7 @@ export async function placeGenfx(sig: FxSignal, deps: { admin?: Admin | null; io
             : "this account could not be sized for this trade";
         return skip(`size_${s.reason}`, `${s.reason} (${why})`);
       }
-      ready = { ref, fillRef, lots: s.lots, riskPct: s.riskPct, lossPerLot: s.estLossAtStop / s.lots };
+      ready = { ref, fillRef, maxEntry, lots: s.lots, riskPct: s.riskPct, lossPerLot: s.estLossAtStop / s.lots };
     } catch (e) {
       await undo();
       return skip("broker_unreadable", `broker_unreadable (${words(e)})`);
@@ -500,8 +511,7 @@ export async function placeGenfx(sig: FxSignal, deps: { admin?: Admin | null; io
 
     /* ── 2. The order. What is about to be sent is written down first; from that write on, anything
      *       that goes wrong is "it may have filled", and the row says so until the broker settles it. ── */
-    const { ref, fillRef } = ready;
-    const maxEntry = maxEntryFor(pair, sig.side, fillRef, stop);
+    const { ref, fillRef, maxEntry } = ready;
     const estLoss = (q: number) => +(q * ready.lossPerLot).toFixed(2);
     /**
      * Write down what is about to be sent, and prove the row took it. The update only matches the row

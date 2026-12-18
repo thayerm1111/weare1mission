@@ -1,3 +1,4 @@
+import { clearsCallFloor } from "@/lib/genx/entryQuality";
 import { type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { genx2Active } from "@/lib/genx3/engineSelect";
@@ -9,11 +10,11 @@ import { detectRangeFade, readRegime, rangeFadeLimits, inNewYorkHours, RNG, type
 import { confirmEntry, CONFIRM_IV } from "@/lib/genxConfirm";
 import { series } from "@/lib/marketData";
 import { sendTelegram, esc } from "@/lib/telegram";
-import { placeGenxGold, placeGenxFollower, rewardRisk, inWeekendCloseWindow, inScanQuietWindow, inDailyReopenWindow, goldDeskBreaker } from "@/lib/flow/autoExec";
+import { placeGenxGold, placeGenxFollower, inWeekendCloseWindow, inScanQuietWindow, inDailyReopenWindow, goldDeskBreaker } from "@/lib/flow/autoExec";
 import { checkOwnerLevels } from "@/lib/flow/ownerLevels";
 import { billSetupForming } from "@/lib/flow/flowBilling";
 import { setupFeeKey } from "@/lib/genx/setupFee";
-import { watchPass, findSameSetup, calledSince, retiredBy, bornDead, decideGoldEntry, beatKeepDecision, headsUpMsg, enterMsg, invalidMsg, MODE_LABEL, r1, fmt, acquireWatchLock, extendWatchLock, releaseWatchLock, type AlertRow } from "@/lib/genx/watchTick";
+import { watchPass, findSameSetup, calledSince, retiredBy, bornDead, actOnGoldConfirmation, beatKeepDecision, headsUpMsg, enterMsg, MODE_LABEL, r1, fmt, acquireWatchLock, extendWatchLock, releaseWatchLock, type AlertRow } from "@/lib/genx/watchTick";
 
 // decideGoldEntry + the gold entry preference rules now live in @/lib/genx/watchTick
 // (shared with the always-on worker).
@@ -185,7 +186,7 @@ async function run(): Promise<Response> {
 
       // CONSERVATIVE QUALITY GATE — verdict computed ONCE from the fresh read and stored on
       // the alert row, so the confirm/fast-watch paths (which only see the stored row) grade
-      // identically. Aggressive accounts ignore this; only conservative placement uses it.
+      // identically. Reject a failed check before any announcement or charge.
       const qGate = genxConservativeGate({
         confidence_score: genx.confidence_score, momentum: genx.momentum, market_structure: genx.market_structure,
         action: genx.action, side, entry: genx.entry, stop_loss: genx.stop_loss, tp1: genx.tp1, session: genx.session,
@@ -203,6 +204,7 @@ async function run(): Promise<Response> {
       // SAME SETUP, DRIFTED ZONE (owner 09-16): not a new setup — the open alert keeps being watched; nothing is posted.
       // (Since 10-05 an Intraday or Swing setup is checked against the open setups of its own horizon as well as Quick's.)
       if (!row) {
+        if (!qOk) { modeOut.skip = qGate.reason; continue; }
         const twin = await findSameSetup(admin, { side, entry_low: genx.entry_low, entry_high: genx.entry_high, mode });
         if (twin) { modeOut.result = `same_setup:${twin.dedupe_key}:${twin.state}`; continue; }
         // TREND GATE (owner 09-21, see src/lib/genx/trendGate.ts): a NEW call needs the 1h EMA 20/50/200
@@ -218,6 +220,7 @@ async function run(): Promise<Response> {
       if (!row) {
         // Brand-new setup.
         if (immediate) {
+          if (!clearsCallFloor(side, rr.price, genx.stop_loss, genx.tp1)) { modeOut.skip = "trigger_rr"; continue; }
           // Record first (unique dedupe key), then post — two overlapping scans can never both announce it.
           const { error: insErr } = await admin.from("genx_alerts").insert({
             dedupe_key: dedupeKey, mode, side, action: genx.action,
@@ -291,39 +294,11 @@ async function run(): Promise<Response> {
         const conf = await confirmEntry({
           side, entryLow: row.entry_low ?? genx.entry_low, entryHigh: row.entry_high ?? genx.entry_high,
           watch: (row.watch ?? watch) as number, invalidation: (row.invalidation ?? invalidation) as number,
-          mode, mdKey, fresh: true,
+          mode, mdKey, fresh: true, requireQuote: true,
         });
-        const cOk = row.quality_ok !== false; // stored at arm time; null (old rows) → allowed
-        const armedNow = !!row.enter_sent_at;
-        const lp = conf.price ?? conf.enter;
-        const armedAtMs = row.enter_sent_at ? new Date(row.enter_sent_at).getTime() : Date.now();
-        const tgMsg = { entry_low: row.entry_low, entry_high: row.entry_high, stop: row.stop, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 };
-        const act = decideGoldEntry({ armed: armedNow, confState: conf.state, lp, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp1: row.tp1, armedAtMs, nowMs: Date.now() });
-        if (act.do === "arm") {
-          // Chased on first confirmation → announce ENTER NOW once, then hold (stay 'forming') and
-          // wait for price to pull back into the entry zone for the full R:R.
-          if (tgReady) await sendTelegram(enterMsg(side, mode, tgMsg, lp, false));
-          await admin.from("genx_alerts").update({ enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-          // 🚀 SEND IT (owner 09-04): the desk waits for the pullback, but Send It accounts take
-          // EVERY call — fire a send-it-only placement at market right now. Fires once (the arm
-          // transition happens once per signal); followers dedupe on the signal key.
-          try { await placeGenxGold({ side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, sendItOnly: true, mode: row.mode }); } catch { /* best-effort */ }
-          try { await placeGenxFollower({ signalKey: dedupeKey, side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, sendItOnly: true, mode: row.mode }); } catch { /* best-effort */ }
-          sent.push(`${mode}:ARM`); modeOut.result = `arm:${act.reason}`;
-        } else if (act.do === "enter") {
-          if (!armedNow && tgReady) await sendTelegram(enterMsg(side, mode, tgMsg, lp, false));
-          await admin.from("genx_alerts").update({ state: "entered", enter_price: conf.enter ?? conf.price, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-          try { await placeGenxGold({ side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, mode: row.mode }); } catch { /* placement is best-effort */ }
-          try { await placeGenxFollower({ signalKey: dedupeKey, side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, mode: row.mode }); } catch { /* follower is best-effort */ }
-          sent.push(`${mode}:ENTER`); modeOut.result = `enter:${act.reason}`;
-        } else if (act.do === "invalidate") {
-          if (tgReady) await sendTelegram(invalidMsg(side, mode, { entry_low: row.entry_low, entry_high: row.entry_high, invalidation: row.invalidation }));
-          await admin.from("genx_alerts").update({ state: "invalidated", last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-          sent.push(`${mode}:INVALID`); modeOut.result = `invalid:${act.reason}`;
-        } else {
-          await admin.from("genx_alerts").update({ last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-          modeOut.result = act.reason;
-        }
+        const result = await actOnGoldConfirmation(admin, row, conf, tgReady);
+        modeOut.result = result.result;
+        if (result.event) sent.push(result.event);
       } else {
         modeOut.result = `already:${row.state}`;
       }
@@ -469,6 +444,7 @@ async function breakdownRetestPass(
   if (!d.ok) return { skip: d.reason };
   const s = d.setup;
 
+  if (!clearsCallFloor("sell", bias.price, s.stop, s.tp1)) return { skip: "trigger_rr", setup: s };
   // chase check: the live price must still be near the rejection close
   if (Math.abs(bias.price - s.entry) > 0.35 * s.risk) return { skip: "moved_away", setup: s };
 
@@ -538,7 +514,8 @@ async function rangeFadePass(
   if (!d.ok) return { ...base, range, skip: d.reason };
   const s = d.setup;
 
-  const px = livePx ?? last?.c ?? null;
+  const px = livePx;
+  if (!clearsCallFloor(s.side, px, s.stop, s.tp1)) return { ...base, skip: "trigger_rr", setup: s };
   if (px == null || Math.abs(px - s.entry) > RNG.chaseR * s.risk) return { ...base, skip: "moved_away", setup: s };
 
   // limits: gap + per-day, and never while any GENX gold call is still open

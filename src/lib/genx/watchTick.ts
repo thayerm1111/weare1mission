@@ -1,3 +1,4 @@
+import { clearsCallFloor, decideCall, type CallInput } from "@/lib/genx/entryQuality";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { genx2Active } from "@/lib/genx3/engineSelect";
 import { type Mode } from "@/lib/genxCompute";
@@ -5,7 +6,7 @@ import { confirmEntry } from "@/lib/genxConfirm";
 import { sendTelegram, esc } from "@/lib/telegram";
 import { genxLabel } from "@/lib/genx/brand";
 import { warmGoldFleet } from "@/lib/flow/warmFleet";
-import { placeGenxGold, placeGenxFollower, rewardRisk } from "@/lib/flow/autoExec";
+import { placeGenxGold, placeGenxFollower } from "@/lib/flow/autoExec";
 import { beat } from "@/lib/flow/health";
 import { genx2FlagsSnapshot } from "@/lib/genx2/flags";
 import { zonePass } from "@/lib/genx/zoneSetups";
@@ -24,52 +25,9 @@ import { zonePass } from "@/lib/genx/zoneSetups";
  */
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
-// ── GOLD ENTRY PREFERENCE (owner directive): get IN when the trade is working; only wait
-// for a pull-back when the fill is genuinely too rich. See genx-scan route history.
-const GOLD_ENTRY_FLOOR_RR = 0.8;       // owner floor (09-21, was 0.75 since 09-03): take the trade at 0.8:1 or better; below it, wait for a pullback
-const GOLD_ARM_MAX_MS = 5 * 60_000;    // owner rule 2: wait only 5 min for the pullback, then abandon
-
-/** Pure decision for a gold entry: enter now, arm-and-wait, abandon, or keep waiting.
- *  `armed` = we already fired ENTER NOW once and are holding for a pull-back fill. */
-export function decideGoldEntry(o: {
-  armed: boolean; confState: string; lp: number | null;
-  entryLow: number | null; entryHigh: number | null; stop: number | null; tp1: number | null;
-  armedAtMs: number; nowMs: number;
-}): { do: "enter" | "arm" | "invalidate" | "wait"; reason: string } {
-  if (o.confState === "INVALIDATED") return { do: "invalidate", reason: "invalidated" };
-  const rr = rewardRisk(o.lp, o.stop, o.tp1);
-  const zLo = Math.min(Number(o.entryLow), Number(o.entryHigh));
-  const zHi = Math.max(Number(o.entryLow), Number(o.entryHigh));
-  const buf = Number.isFinite(zHi - zLo) ? Math.max(0.2, (zHi - zLo) * 0.15) : 0.2;
-  const inZone = o.lp != null && Number.isFinite(zLo) && o.lp >= zLo - buf && o.lp <= zHi + buf;
-  const takeable = inZone || (rr != null && rr >= GOLD_ENTRY_FLOOR_RR);
-  const elapsed = o.nowMs - o.armedAtMs;
-  if (!o.armed) {
-    // ── FAST ZONE FILL (owner 09-13: "fill me at the zone, this needs to be faster") ──
-    // Price being IN the entry zone with a takeable reward:risk IS the entry — take it at
-    // market RIGHT NOW, instead of waiting for the interval CLOSE to "confirm". That close
-    // is exactly what lagged fast moves: gold ran ~40 pips through a 1.8:1 sell zone before
-    // the 5-min close confirmed, so the desk only ever saw the chased 0.63 price and skipped
-    // it. This is the resting-limit behavior the owner asked for — fill ~at the called zone;
-    // the break-even + stop handle the minority of fills that keep going. Guards intact:
-    //   • R:R floor still applies (a zone whose target is too close is NOT taken here),
-    //   • if price has already run PAST the zone (not inZone) it falls through to the old
-    //     confirm/arm path and placeGenxGold's chase guard still owns the chased price,
-    //   • two-strike / news / post-win / send-it gates all live downstream in placeGenxGold.
-    // The fast-watch runs ~1s on the worker, so a descent through the ~10-pip zone lands a
-    // pass while price is in it; only a >10-pip/sec spike outruns it (a true broker limit
-    // order would be the next step for that, but this fixes the lag for the common case).
-    // OFF since 09-21 (owner: "this exact strategy" — the GENX page's rule is wait for the zone, then a
-    // candle CLOSE that confirms). The touch-fill entered on contact with no confirmation; since it went in
-    // on 09-11 the calls that waited for a zone won 11 and lost 22. GENX_ZONE_TOUCH_FILL=on restores it.
-    if ((process.env.GENX_ZONE_TOUCH_FILL ?? "").toLowerCase() === "on" && inZone && rr != null && rr >= GOLD_ENTRY_FLOOR_RR) return { do: "enter", reason: "in_zone_fill" };
-    if (o.confState !== "CONFIRMED") return { do: "wait", reason: "pending:" + o.confState };
-    if (takeable) return { do: "enter", reason: "confirmed_rr_ok" };
-    return { do: "arm", reason: "chased_below_floor" };
-  }
-  if (takeable) return { do: "enter", reason: "pullback_to_entry" };
-  if (elapsed > GOLD_ARM_MAX_MS) return { do: "invalidate", reason: "arm_expired_5min" };
-  return { do: "wait", reason: "armed_waiting" };
+/** A zone touch without confirmation is handled separately, for explicit limit setups only. */
+export function decideGoldEntry(o: CallInput) {
+  return decideCall(o, 0.2);
 }
 
 export const MODE_LABEL: Record<Mode, string> = { quick: "Quick", intraday: "Intraday", swing: "Swing" };
@@ -206,7 +164,7 @@ export async function findSameSetup(admin: Admin, z: ZoneLike, excludeId?: strin
 /**
  * Is the pending `row` a later re-reading of `twin`, to be retired without a word? Only when the twin
  * was recorded first. A Quick row is retired whether or not it has been armed, as it always was. An
- * Intraday or Swing row that is ARMED is left to run: its ENTER NOW is already in the channel and its
+ * Intraday or Swing row that is ARMED is left to run: its short confirmation window is active and its
  * five minutes for the pullback are running — it is not taken away mid-count. Pure.
  */
 export function retiredBy(row: Pick<AlertRow, "dedupe_key" | "created_at" | "enter_sent_at">, twin: Pick<AlertRow, "created_at"> | null): boolean {
@@ -321,41 +279,56 @@ export async function watchPass(admin: Admin, mdKey: string, tgReady: boolean): 
         watch: (row.watch ?? row.entry_low ?? 0) as number, invalidation: (row.invalidation ?? row.stop ?? 0) as number,
         // Confirmation on the horizon's OWN closed candle, as the GENX page reads it (owner 09-21: "this exact
         // strategy"): quick 5-minute, intraday 15-minute, swing 1-hour. Was a 1-minute close for every horizon.
-        mode: row.mode, mdKey, fresh: true,
+        mode: row.mode, mdKey, fresh: true, requireQuote: true,
       });
-      const cOk = row.quality_ok !== false; // stored at arm time; null (old rows) → allowed
-      const armedNow = !!row.enter_sent_at;
-      const lp = conf.price ?? conf.enter;
-      const armedAtMs = row.enter_sent_at ? new Date(row.enter_sent_at).getTime() : Date.now();
-      const tgMsg = { entry_low: row.entry_low, entry_high: row.entry_high, stop: row.stop, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 };
-      const act = decideGoldEntry({ armed: armedNow, confState: conf.state, lp, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp1: row.tp1, armedAtMs, nowMs: Date.now() });
-      if (act.do === "arm") {
-        if (tgReady) await sendTelegram(enterMsg(side, row.mode, tgMsg, lp, false));
-        await admin.from("genx_alerts").update({ enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-        // 🚀 SEND IT (owner 09-04): chased signal arms for everyone else — Send It accounts fill at market now.
-        try { await placeGenxGold({ side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, sendItOnly: true, mode: row.mode }); } catch { /* best-effort */ }
-        try {
-          const fKey = (row.entry_low != null && row.entry_high != null) ? `${row.mode}:${side}:${r1(row.entry_low)}:${r1(row.entry_high)}` : `id:${row.id}`;
-          await placeGenxFollower({ signalKey: fKey, side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, sendItOnly: true, mode: row.mode });
-        } catch { /* best-effort */ }
-        sent.push(`${row.mode}:ARM`);
-      } else if (act.do === "enter") {
-        if (!armedNow && tgReady) await sendTelegram(enterMsg(side, row.mode, tgMsg, lp, false));
-        await admin.from("genx_alerts").update({ state: "entered", enter_price: conf.enter ?? conf.price, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-        try { await placeGenxGold({ side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, mode: row.mode }); } catch { /* placement is best-effort */ }
-        try {
-          const fKey = (row.entry_low != null && row.entry_high != null) ? `${row.mode}:${side}:${r1(row.entry_low)}:${r1(row.entry_high)}` : `id:${row.id}`;
-          await placeGenxFollower({ signalKey: fKey, side, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, conservativeOk: cOk, confidence: row.confidence, mode: row.mode });
-        } catch { /* follower is best-effort */ }
-        sent.push(`${row.mode}:ENTER`);
-      } else if (act.do === "invalidate") {
-        if (tgReady) await sendTelegram(invalidMsg(side, row.mode, { entry_low: row.entry_low, entry_high: row.entry_high, invalidation: row.invalidation }));
-        await admin.from("genx_alerts").update({ state: "invalidated", last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-        sent.push(`${row.mode}:INVALID`);
-      } else {
-        await admin.from("genx_alerts").update({ last_checked_at: nowIso, updated_at: nowIso }).eq("id", row.id);
-      }
+      const result = await actOnGoldConfirmation(admin, row, conf, tgReady);
+      if (result.event) sent.push(result.event);
     } catch { /* per-row best effort */ }
   }
   return { checked: rows.length, sent };
+}
+
+/** The full scanner and fast watch compete for the same row. The winner alone may publish and place.
+ * On forming rows enter_sent_at is the legacy pullback timer. It becomes the actual call time on entry.
+ */
+export async function actOnGoldConfirmation(
+  admin: Admin, row: AlertRow, conf: { state: string; price: number | null }, tgReady: boolean,
+  deps: { now?: number; publish?: typeof sendTelegram; gold?: typeof placeGenxGold; follower?: typeof placeGenxFollower } = {},
+): Promise<{ result: string; event?: string }> {
+  const now = deps.now ?? Date.now();
+  const stamp = new Date(now).toISOString();
+  const { side, mode } = row;
+  const act = decideGoldEntry({ armed: !!row.enter_sent_at, confState: conf.state, lp: conf.price,
+    entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp1: row.tp1,
+    armedAtMs: row.enter_sent_at ? Date.parse(row.enter_sent_at) : now, nowMs: now });
+  if (act.do === "wait") {
+    await admin.from("genx_alerts").update({ last_checked_at: stamp, updated_at: stamp }).eq("id", row.id).eq("state", "forming");
+    return { result: act.reason };
+  }
+  if (act.do !== "invalidate" && row.quality_ok !== true) return { result: "quality_blocked" };
+  if (act.do === "enter" && !clearsCallFloor(side, conf.price, row.stop, row.tp1)) return { result: "bad_levels" };
+  const patch = act.do === "arm" ? { enter_sent_at: stamp } : act.do === "enter"
+    ? { state: "entered", enter_price: conf.price, enter_sent_at: stamp } : { state: "invalidated" };
+  const claim = admin.from("genx_alerts").update({ ...patch, last_checked_at: stamp, updated_at: stamp })
+    .eq("id", row.id).eq("state", "forming");
+  const { data, error } = await (row.enter_sent_at ? claim.eq("enter_sent_at", row.enter_sent_at) : claim.is("enter_sent_at", null)).select("id");
+  if (error || data?.length !== 1) return { result: "unclaimed" };
+  const publish = async (msg: string) => {
+    if (tgReady) try { await (deps.publish ?? sendTelegram)(msg); } catch { /* no retries from a second watch */ }
+  };
+  if (act.do === "arm") {
+    await publish(`⏳ <b>${genxTyped(mode)} · ${side.toUpperCase()} · WAIT</b>\nGold moved away. Wait up to five minutes for a better price and a separate entry alert.`);
+    return { result: `arm:${act.reason}`, event: `${mode}:ARM` };
+  }
+  if (act.do === "invalidate") {
+    await publish(act.reason === "arm_expired_5min"
+      ? `<b>${genxTyped(mode)} · ${side.toUpperCase()} · Expired</b>\nNo valid entry in five minutes. Skip this setup.` : invalidMsg(side, mode, row));
+    return { result: `invalid:${act.reason}`, event: `${mode}:INVALID` };
+  }
+  await publish(enterMsg(side, mode, row, conf.price, false));
+  const call = { side, mode, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1,
+    conservativeOk: true, confidence: row.confidence };
+  try { await (deps.gold ?? placeGenxGold)(call); } catch { /* placement best effort */ }
+  try { await (deps.follower ?? placeGenxFollower)({ ...call, signalKey: row.dedupe_key }); } catch { /* follower best effort */ }
+  return { result: `enter:${act.reason}`, event: `${mode}:ENTER` };
 }

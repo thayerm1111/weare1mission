@@ -21,7 +21,7 @@ const CTL = controlOf({ scan_enabled: true, auto_enabled: false, auto_scope: "de
 const T0 = Date.UTC(2026, 9, 6, 14, 0, 0);
 let seq = 0;
 const zone = (o: Row = {}): Row => ({
-  id: `z${++seq}`, pair: "EURUSD", mode: "quick", side: "sell", state: "zone", dedupe_key: `zone:EURUSD:quick:sell:${108500 + seq}:20261006`,
+  action: "SELL_LIMIT", quality_ok: true, id: `z${++seq}`, pair: "EURUSD", mode: "quick", side: "sell", state: "zone", dedupe_key: `zone:EURUSD:quick:sell:${108500 + seq}:20261006`,
   entry: 1.085, entry_low: 1.08497, entry_high: 1.08503, stop: 1.0865, tp1: 1.082, tp2: null, tp3: null, confidence: 60,
   created_at: new Date(T0 - 600_000).toISOString(), last_checked_at: new Date(T0 - 60_000).toISOString(), enter_sent_at: null, outcome: null, ...o,
 });

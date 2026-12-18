@@ -97,28 +97,29 @@ test("a call becomes one order on the armed account: sized from the broker's pri
   assert.deepEqual([rep.ran, rep.reason, rep.eligible, rep.placed], [true, "ok", 1, 1]);
   assert.equal(d.sent.length, 1);
   const o = d.sent[0];
-  // $10,000 at 1% = $100 over 16.2 pips from THIS broker's ask (1.08412), $10 a pip a lot → 0.61 lots.
-  assert.deepEqual([o.pair, o.side, o.qty, o.stop, o.tp], ["EURUSD", "buy", 0.61, 1.0825, 1.0872]);
-  assert.equal(o.maxEntry, 1.08452);                              // a quarter of the stop distance past the quote, never the 0.8-to-1 cap
+  // $10,000 at 1% = $100 over 17 pips from the worst permitted fill (1.08420), $10 a pip a lot → 0.58 lots.
+  assert.deepEqual([o.pair, o.side, o.qty, o.stop, o.tp], ["EURUSD", "buy", 0.58, 1.0825, 1.0872]);
+  assert.equal(o.maxEntry, 1.08420);
+  assert.ok((o.maxEntry - 1.0825) * 100000 * o.qty <= 100);
   // The row already said "sending", with the size and the levels, when the order went.
-  assert.deepEqual([seenBeforeSend!.status, seenBeforeSend!.qty, seenBeforeSend!.entry, seenBeforeSend!.stop, seenBeforeSend!.tp], ["sending", 0.61, 1.08412, 1.0825, 1.0872]);
+  assert.deepEqual([seenBeforeSend!.status, seenBeforeSend!.qty, seenBeforeSend!.entry, seenBeforeSend!.stop, seenBeforeSend!.tp], ["sending", 0.58, 1.08412, 1.0825, 1.0872]);
   // It carried this call's label, and a deadline: if it has not left within 45 seconds it is not sent.
   assert.equal(o.tag, fxTag(SIG.signalKey, "A1"));
   assert.ok(o.notAfterMs > Date.now() + 30_000 && o.notAfterMs <= Date.now() + 45_000);
   const f = db.tables.genfx_fills[0];
   // Placement records the order and stops there: the row is "placed", due for the books at once, and
   // NOTHING is in the ledger yet — it is the books pass, reading the broker's own record, that puts it there.
-  assert.deepEqual([f.status, f.order_id, f.position_id, f.qty, f.account_id, f.pair, f.side, f.tag, f.clean], ["placed", "O1", "P1", 0.61, "A1", "EURUSD", "buy", o.tag, 0]);
+  assert.deepEqual([f.status, f.order_id, f.position_id, f.qty, f.account_id, f.pair, f.side, f.tag, f.clean], ["placed", "O1", "P1", 0.58, "A1", "EURUSD", "buy", o.tag, 0]);
   assert.ok(Date.parse(String(f.next_check_at)) <= Date.now());
   assert.equal(db.tables.flow_managed_positions.length, 0);
   assert.deepEqual([db.tables.flow_account_reservations[0].symbol, db.tables.flow_account_reservations[0].state], ["EURUSD:BUY", "active"]);
   // The claim's own time is what the deadline was counted from.
   assert.equal(o.notAfterMs, Date.parse(String(f.created_at)) + 45_000);
   // The broker shows the order filled and its position open: into the ledger at the broker's price, and the call is closed.
-  assert.equal((await books(db, filledAt(o.tag, "O1", "P1", 0.61))).managed, 1);
+  assert.equal((await books(db, filledAt(o.tag, "O1", "P1", 0.58))).managed, 1);
   const row = db.tables.flow_managed_positions[0];
   assert.deepEqual([row.position_id, row.symbol, row.side, row.entry, row.init_stop, row.tp1, row.qty, row.strategy_version, row.signal_id, row.setup_family, row.mode],
-    ["P1", "EURUSD", "buy", 1.08414, 1.0825, 1.0872, 0.61, GENFX_VERSION, SIG.signalKey, "zone", "quick"]);
+    ["P1", "EURUSD", "buy", 1.08414, 1.0825, 1.0872, 0.58, GENFX_VERSION, SIG.signalKey, "zone", "quick"]);
   assert.deepEqual([db.tables.genfx_fills[0].status, db.tables.flow_account_reservations.length, db.tables.flow_managed_positions.length], ["managed", 0, 1]);
   assert.match(String(events(db, "fanout")[0].reason), /^genfx: fanout 1 armed → 1 placed/);
   assert.equal(events(db, "fanout")[0].user_id, OWNER_USER_ID);
@@ -173,10 +174,10 @@ test("an order that THROWS may have filled: the row is held with its size and le
   const rep = await run(db, d);
   assert.deepEqual([rep.placed, rep.skipped.uncertain], [0, 1]);
   const f = db.tables.genfx_fills[0];
-  assert.deepEqual([f.status, f.qty, f.entry, f.stop, f.tp, f.order_id], ["uncertain", 0.61, 1.08412, 1.0825, 1.0872, undefined]);
+  assert.deepEqual([f.status, f.qty, f.entry, f.stop, f.tp, f.order_id], ["uncertain", 0.58, 1.08412, 1.0825, 1.0872, undefined]);
   assert.equal(db.tables.flow_account_reservations[0].state, "unknown");
   const ev = events(db, "uncertain")[0];
-  assert.deepEqual([ev.qty, ev.entry, ev.stop, ev.tp, ev.account_id], [0.61, 1.08412, 1.0825, 1.0872, "A1"]);
+  assert.deepEqual([ev.qty, ev.entry, ev.stop, ev.tp, ev.account_id], [0.58, 1.08412, 1.0825, 1.0872, "A1"]);
   assert.match(String(ev.reason), /^genfx: order outcome unknown/);
   // A new BUY call on that account sits out, without a broker call…
   const d2 = desk();
@@ -189,8 +190,8 @@ test("an order that THROWS may have filled: the row is held with its size and le
   // The books pass then finds the fill at the broker — by the label the order carried — and the account's books are whole.
   const tag = d.sent[0].tag;
   const out = await books(db, {
-    history: orders(order("O77", { strategyId: tag, status: "Filled", filledQty: 0.61, qty: 0.61, avgPrice: 1.0842, positionId: "P77" })),
-    positions: positions(position("P77", { strategyId: tag, qty: 0.61, avgPrice: 1.0842 }), position("MEMBERS-OWN", { qty: 0.61 })),
+    history: orders(order("O77", { strategyId: tag, status: "Filled", filledQty: 0.58, qty: 0.58, avgPrice: 1.0842, positionId: "P77" })),
+    positions: positions(position("P77", { strategyId: tag, qty: 0.58, avgPrice: 1.0842 }), position("MEMBERS-OWN", { qty: 0.58 })),
   });
   assert.ok(out.managed >= 1);
   assert.deepEqual([db.tables.genfx_fills[0].status, db.tables.genfx_fills[0].position_id], ["managed", "P77"]);
@@ -204,7 +205,7 @@ test("a refusal in the broker's own words leaves nothing behind; a margin refusa
   assert.deepEqual([rep.placed, rep.skipped.session_closed, db.tables.genfx_fills.length, db.tables.flow_account_reservations.length], [0, 1, 0, 0]);
   const db2 = world(), d2 = desk({ reply: (order, n) => (n === 1 ? { ok: false, reason: "Not enough margin", deferred: false } : { ok: true, orderId: "O2", positionId: "P2", qty: order.qty }) });
   assert.equal((await run(db2, d2)).placed, 1);
-  assert.deepEqual(d2.sent.map((o) => o.qty), [0.61, 0.01]);
+  assert.deepEqual(d2.sent.map((o) => o.qty), [0.58, 0.01]);
   assert.deepEqual([db2.tables.genfx_fills[0].status, db2.tables.genfx_fills[0].qty, db2.tables.genfx_fills[0].order_id], ["placed", 0.01, "O2"]);
   assert.equal(d2.sent[0].tag, d2.sent[1].tag);                    // one call, one label — the refused first order never existed
   assert.equal(d2.sent[0].notAfterMs, d2.sent[1].notAfterMs);      // and ONE deadline: the retry does not get a fresh forty-five seconds
@@ -221,14 +222,14 @@ test("the broker has the order but its record cannot be written: the row still s
   const d = desk({ reply: (order) => { sentAlready = true; return { ok: true, orderId: "O1", positionId: "P1", qty: order.qty }; } });
   assert.equal((await run(db, d)).placed, 1);
   const f = db.tables.genfx_fills[0];
-  assert.deepEqual([f.status, f.order_id, f.qty, db.tables.flow_managed_positions.length], ["sending", undefined, 0.61, 0]);     // still "an order is on its way", with its size and levels
+  assert.deepEqual([f.status, f.order_id, f.qty, db.tables.flow_managed_positions.length], ["sending", undefined, 0.58, 0]);     // still "an order is on its way", with its size and levels
   const ev = events(db, "placed")[0];
-  assert.deepEqual([ev.qty, ev.entry, ev.stop, ev.tp, ev.order_id], [0.61, 1.08412, 1.0825, 1.0872, "O1"]);
+  assert.deepEqual([ev.qty, ev.entry, ev.stop, ev.tp, ev.order_id], [0.58, 1.08412, 1.0825, 1.0872, "O1"]);
   assert.match(String(ev.reason), /its record is pending/);
   // The database is back. The row never learned its order's id — the books pass finds the order by its label.
   down = false;
   db.tables.genfx_fills[0].created_at = new Date(Date.now() - 130_000).toISOString();
-  assert.equal((await books(db, filledAt(d.sent[0].tag, "O1", "P1", 0.61))).managed, 1);
+  assert.equal((await books(db, filledAt(d.sent[0].tag, "O1", "P1", 0.58))).managed, 1);
   assert.deepEqual([db.tables.genfx_fills[0].status, db.tables.flow_managed_positions[0].position_id, db.tables.flow_managed_positions[0].strategy_version], ["managed", "P1", GENFX_VERSION]);
   // The position not named yet: placed, with the order id kept on the row and on the lock.
   const db2 = world(), d2 = desk({ reply: (order) => ({ ok: true, orderId: "O9", positionId: null, qty: order.qty }) });
@@ -434,14 +435,13 @@ test("this broker's own price decides for this account: through the stop, too ti
     assert.match(reasons(db).at(-1)!, re);
     assert.deepEqual([db.tables.genfx_fills.length, db.tables.flow_account_reservations.length], [0, 0]);
   }
-  // No broker quote: the feed's price, moved AWAY from the stop by the pair's cost, so the size can only come out smaller.
-  const db = world(), d = desk({ quote: async () => null });
-  await run(db, d);
-  assert.equal(db.tables.genfx_fills[0].entry, 1.0842);
-  assert.equal(d.sent[0].qty, 0.58);                             // $100 over 17 pips
-  const thrown = world(), d2 = desk({ quote: async () => { throw new Error("timeout"); } });
-  await run(thrown, d2);
-  assert.equal(d2.sent[0].qty, 0.58);
+  for (const quote of [async () => null, async () => NaN, async () => { throw new Error("timeout"); }]) {
+    const db = world(), d = desk({ quote });
+    await run(db, d);
+    assert.equal(d.sent.length, 0);
+    assert.match(reasons(db).at(-1)!, /no executable broker quote/);
+    assert.deepEqual([db.tables.genfx_fills.length, db.tables.flow_account_reservations.length], [0, 0]);
+  }
   // A small account that the minimum lot is too big for sits out, and is told why in words.
   const tiny = world(), d3 = desk({ accounts: async () => new Map([["A1", { equity: 30, currency: "USD" }]]) });
   await run(tiny, d3);
@@ -451,7 +451,7 @@ test("this broker's own price decides for this account: through the stop, too ti
   const wide = world(), d4 = desk({ accounts: async () => new Map([["A1", { equity: 150, currency: "USD" }]]), price: async () => 1.0841, quote: async () => 1.0841 });
   await run(wide, d4, { ...SIG, signalKey: "zone:EURUSD:swing:buy:108400:20261005", mode: "swing", stop: 1.0761, tp: 1.1001 });
   assert.equal(d4.sent.length, 0);
-  assert.match(reasons(wide).at(-1)!, /min_lot_over_risk \(the smallest EUR\/USD order would risk \$8 on this stop — over 5% of this account\)/);
+  assert.match(reasons(wide).at(-1)!, /min_lot_over_risk \(the smallest EUR\/USD order would risk \$8\.4 on this stop — over 5% of this account\)/);
 });
 
 test("the whole call is judged once before anyone is reached: GBP/JPY needs its yen rate, and every account's outcome is counted", async () => {
@@ -462,8 +462,8 @@ test("the whole call is judged once before anyone is reached: GBP/JPY needs its 
   assert.deepEqual([d.sent.length, d.calls.length], [0, 0]);
   const db2 = world(), d2 = desk(jio);
   assert.equal((await run(db2, d2, J)).placed, 1);
-  // ¥100,000 a lot per 1.00 at 150 yen to the dollar is $666.67; 42 pips of stop is $280 a lot; $100 of risk is 0.35 lots.
-  assert.equal(d2.sent[0].qty, 0.35);
+  // ¥100,000 a lot per 1.00 at 150 yen to the dollar is $666.67; 44.1 pips of stop at the cap is $294 a lot. $100 of risk is 0.34 lots.
+  assert.equal(d2.sent[0].qty, 0.34);
   assert.equal(db2.tables.flow_account_reservations[0].symbol, "GBPJPY:BUY");
   // The call fails a desk-wide guard: nobody is reached and the reason is left under the owner's id.
   const db3 = world(), d3 = desk({ price: async () => 1.0824 });

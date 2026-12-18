@@ -28,7 +28,7 @@ test("the units table still holds GENX's numbers", () => {
   assert.ok(Math.abs(units(J, U.sameSetup) - 0.15) < 1e-12);         // 15 pips
 });
 
-test("enter / arm / wait / abandon — the same answer GENX gives on a thousand gold situations, except through the stop and past an armed setup's five minutes", () => {
+test("enter / arm / wait / abandon — the same answer GENX gives on a thousand gold situations, including through the stop and past an armed setup's five minutes", () => {
   const r = rng(42);
   const states = ["CONFIRMED", "WAIT", "AT_ZONE", "INVALIDATED", "NO_DATA", "BUSY"];
   let n = 0, through = 0, goldEnteredThere = 0, late = 0, goldEnteredLate = 0; const seen = new Set<string>();
@@ -44,26 +44,23 @@ test("enter / arm / wait / abandon — the same answer GENX gives on a thousand 
     const nowMs = 1_760_000_000_000, armedAtMs = nowMs - Math.floor(r() * 9 * 60_000);
     const o = { armed, confState: states[Math.floor(r() * states.length)], lp, entryLow: r() < 0.03 ? null : entryLow, entryHigh, stop, tp1: r() < 0.03 ? null : tp1, armedAtMs, nowMs };
     const fx = decideFxEntry(GOLDISH, o), gold = decideGoldEntry(o);
+    assert.deepEqual(fx, gold);
     if (o.confState !== "INVALIDATED" && o.armed && o.nowMs - o.armedAtMs > ARM_MAX_MS) {
-      // THE SECOND DIFFERENCE. An armed setup past its five minutes is let go — whatever the price says.
-      // GENX asks the price first, and would enter one that qualifies however long ago it was armed.
       late++;
       if (gold.do === "enter") goldEnteredLate++;
       assert.deepEqual(fx, { do: "invalidate", reason: "arm_expired_5min" });
-    } else if (o.confState !== "INVALIDATED" && throughStop(o.lp, o.stop, o.tp1, o.entryLow, o.entryHigh)) {
-      // THE FIRST DIFFERENCE. With price at or beyond the stop, reward ÷ risk (taken from absolute
-      // distances) reads as enormous, and GENX's rule can say "enter". GEN FX never does.
+    } else if (throughStop(o.lp, o.stop, o.tp1, o.entryLow, o.entryHigh)) {
       through++;
       if (gold.do === "enter") goldEnteredThere++;
-      assert.deepEqual(fx, { do: "wait", reason: "through_stop" });
-    } else assert.deepEqual(fx, gold);
+      assert.notEqual(fx.do, "enter");
+    }
     seen.add(fx.do); n++;
   }
   assert.equal(n, 1200);
-  assert.ok(through > 20 && goldEnteredThere > 0, `${through} situations with price through the stop; gold's rule entered ${goldEnteredThere} of them`);
-  assert.ok(late > 50 && goldEnteredLate > 0, `${late} armed setups past five minutes; gold's rule entered ${goldEnteredLate} of them`);
+  assert.ok(through > 20 && goldEnteredThere === 0, `${through} situations with price through the stop; gold's rule entered ${goldEnteredThere} of them`);
+  assert.ok(late > 50 && goldEnteredLate === 0, `${late} armed setups past five minutes; gold's rule entered ${goldEnteredLate} of them`);
   assert.deepEqual([...seen].sort(), ["arm", "enter", "invalidate", "wait"]);
-  assert.equal(ENTRY_FLOOR_RR, 0.8);
+  assert.equal(ENTRY_FLOOR_RR, 1.5);
   assert.equal(ARM_MAX_MS, 5 * 60_000);
 });
 
@@ -85,16 +82,16 @@ test("a price at or through the stop is never an entry", () => {
   assert.deepEqual(decideFxEntry(E, { ...base, armed: true, lp: 1.086, nowMs: 4 * 60_000 }), { do: "wait", reason: "through_stop" });
   assert.deepEqual(decideFxEntry(E, { ...base, armed: true, lp: 1.086, nowMs: 6 * 60_000 }), { do: "invalidate", reason: "arm_expired_5min" });
   assert.deepEqual(decideFxEntry(E, { ...base, confState: "INVALIDATED", lp: 1.086 }), { do: "invalidate", reason: "invalidated" });
-  assert.equal(decideFxEntry(E, { ...base, lp: 1.0854 }).do, "enter");                       // just inside it: still the engine's call
+  assert.equal(decideFxEntry(E, { ...base, lp: 1.0854 }).do, "wait"); // already well past the zone toward the stop
 });
 
 test("on EUR/USD the zone buffer is a fifth of a pip, not twenty cents", () => {
   const base = { armed: false, confState: "CONFIRMED", entryLow: 1.0840, entryHigh: 1.0842, stop: 1.0855, tp1: 1.0810, armedAtMs: 0, nowMs: 0 };
-  // In the zone (plus its small buffer): enter even if the reward is thin.
-  assert.equal(decideFxEntry(E, { ...base, lp: 1.08421, tp1: 1.0835 }).do, "enter");
+  // Thin reward cannot be excused even inside the zone.
+  assert.equal(decideFxEntry(E, { ...base, lp: 1.08421, tp1: 1.0835 }).do, "arm");
   // 3 pips under a sell zone with a thin reward: gold's 20-cent buffer would have called this "in the zone".
   assert.equal(decideFxEntry(E, { ...base, lp: 1.0837, tp1: 1.0835 }).do, "arm");
-  // Out of the zone but the reward still clears 0.8 to 1: enter.
+  // Out of the zone but the reward still clears 1.5 to 1: enter.
   assert.equal(decideFxEntry(E, { ...base, lp: 1.0837 }).do, "enter");
   assert.equal(decideFxEntry(E, { ...base, confState: "AT_ZONE", lp: 1.0841 }).do, "wait");
   assert.equal(decideFxEntry(E, { ...base, armed: true, lp: 1.0812, armedAtMs: 0, nowMs: 4 * 60_000 }).do, "wait");

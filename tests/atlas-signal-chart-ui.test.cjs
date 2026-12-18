@@ -83,7 +83,10 @@ const genxFixture = (action = "WAIT_FOR_SELL_TRIGGER", extra = {}) => ({ kind: "
 } });
 
 test("Atlas automatically renders its real snapshot chart while keeping the five-frame breakdown and manual ticket", () => {
-  const signal = fixture(), h = harness(signal);
+  const signal = fixture();
+  Object.assign(signal.result, { orderType: "Market", marketClosed: false, as_of: new Date().toISOString() });
+  signal.result.signal.gate_decision = "TRADE";
+  const h = harness(signal);
   const charts = h.find((node) => node.type === "OmChart");
   assert.equal(charts.length, 1);
   assert.equal(charts[0].props.bars.length, 2);
@@ -110,15 +113,13 @@ test("Atlas automatically renders its real snapshot chart while keeping the five
   assert.equal(h.requests.length, 0);
 });
 
-test("an unconfirmed retained play stays an idea with reference chart labels and its original override ticket", () => {
+test("an unconfirmed retained play stays an idea with reference chart labels without an override ticket", () => {
   const h = harness(JSON.parse(JSON.stringify(fixture("no_trade"))));
   assert.match(h.text(), /Buy idea, not confirmed/);
   assert.match(h.text(), /CONDITIONAL REFERENCE · CONFIRMATION REQUIRED/);
-  assert.match(h.text(), /Execute BUY · manual override/);
+  assert.doesNotMatch(h.text(), /Execute BUY/);
   assert.ok(h.find((node) => node.type === "OmChart")[0].props.levels.every((level) => level.label.startsWith("Reference ")));
-  h.find((node) => node.type === "details" && node.props.className === "om-atlas-signal-order")[0].props.onToggle({ currentTarget: { open: true } });
-  h.render();
-  assert.equal(h.find((node) => node.type === "ExecuteSignal")[0].props.unconfirmed, true);
+  assert.equal(h.find((node) => node.props.className === "om-atlas-signal-order").length, 0);
   assert.equal(h.requests.length, 0);
 });
 
@@ -126,7 +127,7 @@ test("a legacy play without candles explains the missing snapshot without fetchi
   const h = harness(fixture("setup", []));
   assert.equal(h.find((node) => node.type === "OmChart").length, 0);
   assert.match(h.text(), /Verified candle snapshot unavailable for this saved read\./);
-  assert.match(h.text(), /Execute BUY/);
+  assert.doesNotMatch(h.text(), /Execute BUY/);
   assert.equal(h.requests.length, 0);
 });
 
@@ -142,7 +143,7 @@ test("one genuine saved candle remains visible for both Atlas signal engines wit
   }
 });
 
-test("a waiting GENX sell trigger automatically shows saved candles and its exact reference zone before the manual ticket", () => {
+test("a waiting GENX sell trigger automatically shows saved candles and its exact reference zone without an instant ticket", () => {
   const signal = genxFixture(), h = harness(JSON.parse(JSON.stringify(signal)));
   const chart = h.find((node) => node.type === "OmChart")[0];
   assert.ok(chart, "a waiting signal still has its chart without an extra click");
@@ -166,15 +167,8 @@ test("a waiting GENX sell trigger automatically shows saved candles and its exac
   assert.equal(order[0].props.className, "om-vision-quote", "the saved quote precedes the chart");
   assert.equal(order[1].type, "OmChart");
   assert.equal(h.find((node) => node.type === "ExecuteSignal").length, 0);
-  h.find((node) => node.props.className === "om-atlas-signal-order")[0].props.onToggle({ currentTarget: { open: true } });
-  h.render();
-  const ticket = h.find((node) => node.type === "ExecuteSignal")[0];
-  assert.equal(ticket.props.direction, "SHORT");
-  assert.equal(ticket.props.entry, signal.result.genx.entry);
-  assert.equal(ticket.props.stop, signal.result.genx.stop_loss);
-  assert.equal(ticket.props.tp, signal.result.genx.tp1);
-  assert.equal(ticket.props.unconfirmed, true, "showing a chart cannot confirm the waiting setup");
-  assert.match(h.text(), /current price after your confirmation/);
+  assert.equal(h.find((node) => node.props.className === "om-atlas-signal-order").length, 0);
+  assert.doesNotMatch(h.text(), /Execute SELL/);
   assert.equal(h.requests.length, 0);
 });
 
@@ -206,7 +200,7 @@ test("a long saved GENX story stays complete below the chart with no explanation
 });
 
 test("ready GENX results keep their chart, saved timeframe and normal ticket eligibility", () => {
-  const signal = genxFixture("SELL_NOW", { mode: "intraday" }), h = harness(signal);
+  const signal = genxFixture("SELL_NOW", { mode: "intraday", data_status: "live", asOf: new Date().toISOString() }), h = harness(signal);
   const chart = h.find((node) => node.type === "OmChart")[0];
   assert.equal(chart.props.tfLabel, "15M");
   assert.ok(chart.props.levels.every((level) => !level.label.startsWith("Reference ")));
@@ -238,7 +232,7 @@ test("GENX no-trade candles stay visible and older missing snapshots show an hon
     assert.equal(missing.find((node) => node.type === "OmChart").length, 0);
     assert.match(missing.text(), /Verified candle snapshot unavailable for this saved read\./);
     assert.match(missing.text(), /Waiting for a sell trigger/);
-    assert.match(missing.text(), /Execute SELL · manual override/);
+    assert.doesNotMatch(missing.text(), /Execute SELL/);
     assert.equal(missing.requests.length, 0);
   }
   assert.equal(h.requests.length, 0);
@@ -282,4 +276,15 @@ test("replacing a displayed play with a retained GENX result cannot reuse the pr
   assert.match(h.text(), /Buy at the entry zone/);
   assert.equal(h.find((node) => node.type === "ExecuteSignal").length, 0);
   assert.equal(h.requests.length, 0);
+});
+
+test("stale, reference, and pending calls remain visible without instant execution", () => {
+  const fresh = new Date().toISOString();
+  const h = harness(genxFixture("SELL_NOW", { data_status: "live" }));
+  for (const signal of [genxFixture("SELL_NOW", { data_status: "live", asOf: "2020-01-01T00:00:00Z" }),
+      genxFixture("SELL_NOW", { asOf: fresh }), genxFixture("SELL_LIMIT", { asOf: fresh, data_status: "live" })]) {
+    h.render(signal);
+    assert.equal(h.find((n) => n.props.className === "om-atlas-signal-order").length, 0);
+    assert.equal(h.find((n) => n.type === "OmChart").length, 1);
+  }
 });

@@ -20,6 +20,7 @@ import { useNextShell } from "@/components/om/shell";
 import { useExperienceMode } from "@/components/om/experience";
 import { PlayDetail } from "@/components/om/plays/PlayDetail";
 import { analysisOf, trackingOf, playPip } from "@/lib/plays/lifecycle";
+import { instantPlay, ticketFresh, trackable, validLevels } from "@/lib/plays/entryTracking";
 import { takeGenerateIntent } from "@/lib/plays/intent";
 import { SendToLiveButton } from "@/components/stream/SendToLiveButton";
 import { playsStreamDraft } from "@/lib/stream-tool-drafts";
@@ -92,6 +93,7 @@ type Result = {
   id: number; symbol: string; name: string; market: string; td: string; interval: string;
   orderType: string; style?: string; method?: string; price: number; asOf: string; as_of?: string; live_price?: number; marketClosed?: boolean;
   signal: Signal; candles?: Candle[]; status: Status;
+  checkVersion?: "entry-v1";
   hitTp?: number; hitAt?: string;   // which take-profit filled (1|2|3) on a win
   createdAt?: string;               // when the server saved it (sent by /api/signals)
 };
@@ -113,18 +115,10 @@ const fmt = (n: number | null | undefined) => {
   return x.toLocaleString(undefined, { minimumFractionDigits: d > 2 ? 2 : d, maximumFractionDigits: d });
 };
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-// Pip size per instrument class, so we can total the pips a winning trade caught.
+// Pip size per instrument class for level displays.
 // FX standard = 0.0001, JPY pairs = 0.01, gold = 0.1 ($1 = 10 pips), silver = 0.01,
 // crypto & index CFDs are quoted in points (treat 1 point = 1 pip). The rule lives in lib/plays/lifecycle.ts.
 const pipSize = playPip;
-// Pips captured on a winning trade: entry → the take-profit that filled (fallback TP1).
-const winPips = (r: Result): number => {
-  const entry = r.signal?.entry;
-  const tps = r.signal?.takeProfits || [];
-  const tp = (typeof r.hitTp === "number" ? tps[r.hitTp - 1] : undefined) ?? tps[0];
-  if (!numOk(entry) || !numOk(tp)) return 0;
-  return Math.abs(tp - entry) / pipSize(r.symbol);
-};
 const GEN_STEPS = ["Connecting to market data…", "Fetching live candles…", "Mapping structure & liquidity…", "Checking confirmations…", "Generating trade signal…"];
 /** Markets to start from in the new shell, after the member's own recent ones. A choice offered, never one made. */
 const POPULAR = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "NAS100", "BTC/USD"];
@@ -153,7 +147,7 @@ export function SignalGenerator() {
   // stats on the platform"). The server sends the clock it runs on; until then, the one built into the page.
   const [sinceMs, setSinceMs] = useState(() => Date.parse(statsSince()));
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const backfilled = useRef<Set<number>>(new Set());
+  const [checkNotes, setCheckNotes] = useState<Record<number, string>>({});
   const checkSequence = useRef(0);
   const checkPending = useRef<number | null>(null);
   // The trading platform's shell draws this tool as a workspace (below); these are that view's own choices.
@@ -217,18 +211,6 @@ export function SignalGenerator() {
     void generate(found.asset, requestedStyle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // When an already-won card is opened but was recorded before we tracked which
-  // TP filled, quietly re-evaluate once to backfill the hit level so the card
-  // can show it. (The check isn't credit-gated, so this costs the member nothing.)
-  useEffect(() => {
-    if (!result || result.status !== "win" || result.hitTp != null) return;
-    if (result.signal?.direction === "NEUTRAL") return;
-    if (backfilled.current.has(result.id)) return;
-    backfilled.current.add(result.id);
-    void checkResult(result);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result?.id, result?.status]);
-
   useEffect(() => () => { checkSequence.current++; checkPending.current = null; }, []);
 
   function persist(update: Result[] | ((current: Result[]) => Result[])) {
@@ -328,26 +310,32 @@ export function SignalGenerator() {
   }
 
   async function checkResult(r: Result) {
-    if (checkPending.current !== null) return;
+    if (checkPending.current !== null || r.status !== "open" || !trackable(r)) return;
     const sequence = ++checkSequence.current;
     checkPending.current = r.id;
     setChecking(r.id);
     try {
-      const tps = (r.signal.takeProfits || []).filter((n) => typeof n === "number" && Number.isFinite(n));
+      const { direction, entry, stopLoss, takeProfits, status, gate_decision, chased } = r.signal;
+      const signal = { direction, entry, stopLoss, takeProfits, status, gate_decision, chased };
       const res = await fetch("/api/om-signal-check", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ td: r.td, interval: r.interval, since: r.asOf, direction: r.signal.direction, entry: r.signal.entry, sl: r.signal.stopLoss, tp1: tps[0], tps }),
+        body: JSON.stringify({ td: r.td, interval: r.interval, as_of: r.as_of, orderType: r.orderType, marketClosed: r.marketClosed, status: r.status, signal }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || sequence !== checkSequence.current || checkPending.current !== r.id) return;
+      if (sequence !== checkSequence.current || checkPending.current !== r.id) return;
+      if (!res.ok) throw new Error("Check unavailable");
       if (d.status === "win" || d.status === "loss") {
-        const patch = { status: d.status as Status, hitTp: typeof d.hitTp === "number" ? d.hitTp : undefined, hitAt: typeof d.at === "string" ? d.at : undefined };
+        const patch = { status: d.status as Status, checkVersion: "entry-v1" as const, hitTp: typeof d.hitTp === "number" ? d.hitTp : undefined, hitAt: typeof d.at === "string" ? d.at : undefined };
         const updated = { ...r, ...patch };
         persist((current) => current.map((x) => x.id === r.id ? { ...x, ...patch } : x));
         setResult((current) => current?.id === r.id ? { ...current, ...patch } : current);
         void cloudSave([updated]); // keep the server copy's status/TP in sync
+      } else {
+        setCheckNotes(prev => ({ ...prev, [r.id]: typeof d.note === "string" ? d.note : "No result is available yet." }));
       }
-    } catch { /* ignore */ } finally {
+    } catch {
+      if (sequence === checkSequence.current) setCheckNotes(prev => ({ ...prev, [r.id]: "Check unavailable. Please try again." }));
+    } finally {
       if (sequence === checkSequence.current) { checkPending.current = null; setChecking(null); }
     }
   }
@@ -375,11 +363,15 @@ export function SignalGenerator() {
     void cloudDelete(id);
   }
 
-  const counted = recent.filter((r) => madeAt(r) >= sinceMs);
+  // Keep older results in history, but never mix pre-entry checks or hypothetical ideas into the rate.
+  const confirmed = recent.filter(r => madeAt(r) >= sinceMs && trackable(r));
+  const counted = confirmed.filter(r => r.checkVersion === "entry-v1");
   const wins = counted.filter((r) => r.status === "win").length;
   const losses = counted.filter((r) => r.status === "loss").length;
   const rate = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : null;
-  const totalPips = Math.round(counted.filter((r) => r.status === "win").reduce((sum, r) => sum + winPips(r), 0));
+  const unscored = confirmed.length - wins - losses;
+  const note = result && result.status === "open" && checkNotes[result.id]
+    ? <p role="status" className="om-play-note">{checkNotes[result.id]}</p> : null;
 
   const shareDraft = playsStreamDraft(result);
   const shareSaved = !!result && cloudSavedIds.has(String(result.id)) && result.status === "open" &&
@@ -400,7 +392,7 @@ export function SignalGenerator() {
       ["intraday", "Intraday", "Trades within the day, read on the 1-hour chart."],
       ["swing", "Swing", "Trades held over days, read on the daily chart."],
     ] as const;
-    const rows = recent.filter((r) => show === "all" || r.status === show);
+    const rows = recent.filter((r) => show === "all" || (r.status === show && trackable(r) && (show === "open" || r.checkVersion === "entry-v1")));
     const displayedRows = showAll || show !== "all" ? rows : rows.slice(0, 3);
     const busy = step === "loading";
     const cost: number = CREDIT_COST.signal;
@@ -437,8 +429,8 @@ export function SignalGenerator() {
           </div>
           {result && <button type="button" className="om-btn-quiet om-plays-new" onClick={() => { setResult(null); setStep("config"); }}>New play</button>}
           {!isSimple && rate !== null && (
-            <p className="om-ws-note om-num" title="Your saved plays since the record was reset, counted by what price did against each play's levels — not orders on an account">
-              <b className={rate >= 50 ? "om-pos" : undefined}>{rate}%</b> of tracked plays reached a target first · {wins} of {wins + losses}{totalPips > 0 ? ` · +${totalPips.toLocaleString("en-US")} pips on those` : ""}
+            <p className="om-ws-note om-num" title="Confirmed setups among recent saved plays. Price touches only. Older checks are excluded.">
+              <b className="om-num">{rate}%</b> of scored setups reached a target first · {wins} of {wins + losses} · {unscored} unscored
             </p>
           )}
         </header>
@@ -528,13 +520,13 @@ export function SignalGenerator() {
                     draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />}
                   checking={checking === result.id} onCheck={() => checkResult(result)}
                   updating={updating === result.id} onUpdate={() => getUpdate(result)}
-                  update={updates[result.id] ? <UpdatePanel u={updates[result.id]} /> : null}
+                  update={note || updates[result.id] ? <>{note}{updates[result.id] && <UpdatePanel u={updates[result.id]} />}</> : null}
                   onDive={() => setDive(result)} onAsk={() => askAtlas(result)} onClose={() => setResult(null)}
                   live={result.td ? <LivePrice td={result.td} entry={numOk(result.signal.entry) ? result.signal.entry : null} direction={result.signal.direction} closed={result.marketClosed} /> : null}
                   copy={result.signal.direction !== "NEUTRAL" ? <span className="om-legacy"><CopyAllBtn text={buildTradeText({ direction: result.signal.direction, entry: result.signal.entry, stopLoss: result.signal.stopLoss, takeProfits: result.signal.takeProfits, fmt })} /></span> : null}
-                  ticket={(result.signal.direction === "LONG" || result.signal.direction === "SHORT") && numOk(result.signal.entry) && numOk(result.signal.stopLoss)
+                  ticket={instantPlay(result, Date.now()) && (result.signal.direction === "LONG" || result.signal.direction === "SHORT") && numOk(result.signal.entry) && numOk(result.signal.stopLoss)
                     ? <ExecuteSignal key={result.id} symbol={result.symbol} direction={result.signal.direction} entry={result.signal.entry as number} stop={result.signal.stopLoss as number}
-                        tp={(result.signal.takeProfits || []).filter(numOk)[0] ?? null} unconfirmed={result.signal.status === "no_trade"} orderType={result.orderType} />
+                        tp={(result.signal.takeProfits || []).filter(numOk)[0] ?? null} issuedAt={result.as_of} orderType={result.orderType} />
                     : null}
                   chat={result.signal.direction !== "NEUTRAL" && result.signal.status !== "no_trade" && numOk(result.signal.entry) && numOk(result.signal.stopLoss)
                     ? <TradeChat trade={{ td: result.td, symbol: result.symbol, style: result.style, interval: result.interval, direction: result.signal.direction, entry: result.signal.entry, stopLoss: result.signal.stopLoss, takeProfits: (result.signal.takeProfits || []).filter(numOk), since: result.asOf || result.as_of }} />
@@ -575,7 +567,7 @@ export function SignalGenerator() {
                 </ul>
               )}
               {show === "all" && rows.length > 3 && <button type="button" className="om-go om-plays-more" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show recent" : `View all ${rows.length} plays`}<ChevronRight aria-hidden="true" /></button>}
-              {rate !== null && <details className="om-plays-record om-plays-phone"><summary>Play results<ChevronDown aria-hidden="true" /></summary><p><b>{rate}%</b> reached a target first · {wins} of {wins + losses} tracked plays{totalPips > 0 ? ` · +${totalPips.toLocaleString("en-US")} pips on those` : ""}.</p><p>Saved plays since the record reset. These are tracked prices, not account returns.</p></details>}
+              {rate !== null && <details className="om-plays-record om-plays-phone"><summary>Play results<ChevronDown aria-hidden="true" /></summary><p><b>{rate}%</b> reached a target first · {wins} of {wins + losses} tracked plays · {unscored} unscored.</p><p>Recent confirmed setups only. Price touches do not verify broker fills or returns.</p></details>}
             </div>
           </section>
         </div>
@@ -610,9 +602,9 @@ export function SignalGenerator() {
         <div className="flex items-center gap-4">
           {rate !== null && (
             <div className="text-right">
-              <p className="font-serif text-lg font-bold text-emerald-400">{rate}%<span className="ml-1 text-xs font-normal text-white/40">win</span></p>
-              <p className="text-[10px] uppercase tracking-[0.1em] text-white/40">{wins}W · {losses}L</p>
-              {totalPips > 0 && <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-emerald-400/80">+{totalPips.toLocaleString()} pips</p>}
+              <p className="font-serif text-lg font-bold text-white">{rate}%<span className="ml-1 text-xs font-normal text-white/40">target first</span></p>
+              <p className="text-[10px] uppercase tracking-[0.1em] text-white/40">{wins} targets · {losses} stops</p>
+              <p className="text-[10px] text-white/60">{unscored} unscored · prices only</p>
             </div>
           )}
           <button onClick={() => { reset(); setOpen(true); }} className="inline-flex items-center gap-2 rounded-none bg-gradient-to-br from-gold-light to-[#8a6d35] px-6 py-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0a0b10] transition-opacity hover:opacity-90">
@@ -782,7 +774,7 @@ export function SignalGenerator() {
 
               {step === "result" && result && (
                 <>
-                  <FullCard r={result} onCheck={() => checkResult(result)} checking={checking === result.id} onUpdate={() => getUpdate(result)} updating={updating === result.id} update={updates[result.id]} />
+                  <FullCard key={result.id} note={note} r={result} onCheck={() => checkResult(result)} checking={checking === result.id} onUpdate={() => getUpdate(result)} updating={updating === result.id} update={updates[result.id]} />
                   <SendToLiveButton source="plays" sourceId={result.id}
                     draft={shareSaved ? undefined : shareDraft ?? undefined} eligible={!!shareDraft} />
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -868,10 +860,12 @@ function dirStyle(dir: string) {
   const Icon = dir === "LONG" ? ArrowUp : dir === "SHORT" ? ArrowDown : Minus;
   return { color, Icon };
 }
-function StatusBadge({ status, hitTp }: { status: Status; hitTp?: number }) {
-  if (status === "win") return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-400">Win{typeof hitTp === "number" ? ` · TP${hitTp}` : ""}</span>;
-  if (status === "loss") return <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-red-400">Loss</span>;
-  return <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-white/50">Open</span>;
+function StatusBadge({ r }: { r: Result }) {
+  const { status, hitTp } = r;
+  if (!trackable(r) || (status !== "open" && r.checkVersion !== "entry-v1")) return <span className="text-[10px] text-white/60">{r.signal.status === "no_trade" ? "Watch only" : "Unscored"}</span>;
+  if (status === "win") return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-400">Target{typeof hitTp === "number" ? ` · TP${hitTp}` : ""}</span>;
+  if (status === "loss") return <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-red-400">Stop</span>;
+  return <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-white/50">Tracking</span>;
 }
 // Institutional trade grade (A+/A only ever released as a trade). Shows the
 // quality score, never a win-probability. Amber for A+, softer gold for A.
@@ -915,7 +909,7 @@ function PlayRow({ r, current, checking, onOpen, onCheck, onDelete }: { r: Resul
   const w = playWords(r);
   const made = madeAt(r);
   const when = Number.isFinite(made) ? new Date(made).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-  const canCheck = r.status === "open" && r.signal.direction !== "NEUTRAL";
+  const canCheck = r.status === "open" && trackable(r);
   return (
     <li data-current={current || undefined}>
       <button type="button" className="om-row-main" onClick={onOpen} aria-label={`Open the ${r.symbol} play: ${w.setup}. ${w.outcome}`}>
@@ -949,7 +943,7 @@ function CompactCard({ r, onOpen, onCheck, onDelete, checking }: { r: Result; on
         <div className="flex items-center gap-2">
           <span className="font-semibold">{r.symbol}</span>
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${color}`}><Icon className="h-3 w-3" />{s.direction}</span>
-          <StatusBadge status={r.status} hitTp={r.hitTp} />
+          <StatusBadge r={r} />
         </div>
         <p className="mt-0.5 truncate text-[11px] text-white/40">
           Entry {fmt(s.entry)} · {s.timeframe}
@@ -957,7 +951,7 @@ function CompactCard({ r, onOpen, onCheck, onDelete, checking }: { r: Result; on
         </p>
       </button>
       <div className="ml-2 flex flex-shrink-0 items-center gap-1.5">
-        {r.status === "open" && s.direction !== "NEUTRAL" && (
+        {r.status === "open" && trackable(r) && (
           <button onClick={onCheck} disabled={checking} title="Check result" className="grid h-8 w-8 place-items-center rounded-full border border-white/12 text-white/60 hover:bg-white/10 disabled:opacity-40">
             {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           </button>
@@ -1105,9 +1099,9 @@ type PerAcct = {
 };
 type TicketFill = { accountId: string; status: "placed" | "error" | "skipped"; qty?: number; lots?: number; orderId?: string | null; reason?: string };
 
-export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed = false, orderType }: {
+export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed = false, orderType, issuedAt }: {
   symbol: string; direction: "LONG" | "SHORT"; entry: number; stop: number; tp: number | null;
-  /** New shell: the engine had not confirmed this play. Placing it is labelled a manual override. */
+  issuedAt: string | undefined;
   unconfirmed?: boolean;
   /** New shell: the play's own order type, so the ticket can say how it is actually placed. */
   orderType?: string;
@@ -1156,7 +1150,10 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
     return { ...b, ...(extra || {}) };
   };
 
+  const available = () => !unconfirmed && /^market$/i.test(orderType ?? "") &&
+    ticketFresh(issuedAt, Date.now()) && tp != null && validLevels({ direction, entry, stopLoss: stop, takeProfits: [tp] });
   const preview = useCallback(() => {
+    if (!available()) return;
     fetch("/api/flow/execute", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyFor({ preview: true })) })
       .then((r) => r.json())
       .then((d) => {
@@ -1170,12 +1167,13 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [risk, acct, connected, target]);
+  }, [risk, acct, connected, target, symbol, direction, entry, stop, tp, unconfirmed, orderType, issuedAt]);
 
   useEffect(() => { if (loaded) preview(); }, [loaded, risk, acct, target, preview]);
 
   function execute() {
-    if (busy || lots == null) return;
+    if (busy || done || !connected || lots == null) return;
+    if (!available()) { setErr("This setup needs a fresh market read."); return; }
     setBusy(true); setErr("");
     fetch("/api/flow/execute", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyFor()) })
       .then((r) => r.json())
@@ -1192,6 +1190,7 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
     if (acct) fetch("/api/flow/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ accountSize: +acct, riskPct: risk }) }).catch(() => {});
   }
 
+  if (!done && !busy && !available()) return <p className="om-play-note" role="status">This setup needs a fresh market read.</p>;
   const RISKS = [0.5, 1, 2, 3];
   const sym = symbol.replace("/", "");
 
@@ -1206,16 +1205,13 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
     const live = (per ?? []).some((p) => env(p.environment) === "live");
     const fillFor = (id: string) => fills?.find((f) => String(f.accountId) === String(id)) ?? null;
     const why = (r?: string) => (!r ? "" : r === "no_equity" ? "no equity reading from the broker" : r.replace(/_/g, " "));
-    const limit = String(orderType ?? "").toLowerCase() === "limit";
+
     return (
       <div className="om-ticket">
         <div className="om-ticket-head">
           <h3>Ticket</h3>
           <span className="om-label" data-no-i18n translate="no">{sideW} {pairName(symbol)} · stop {priceFor(symbol, stop)}{tp != null ? ` · target ${priceFor(symbol, tp)}` : ""}</span>
         </div>
-        {unconfirmed && (
-          <p className="om-play-note" role="note"><b>Manual override.</b> The engine has not confirmed this idea. Placing it is your own decision: the play stays an unconfirmed idea, and it does not become an engine signal.</p>
-        )}
         <div className="om-field">
           <span className="om-label">Risk for this ticket · an account with its own risk uses its own</span>
           <div className="om-toggles" role="group" aria-label="Risk for this ticket">
@@ -1261,7 +1257,7 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
           </div>
         )}
         <dl className="om-kv">
-          <div><dt>How it is placed</dt><dd>{limit ? `Now, at the current price with a price limit — not left waiting at the play's limit entry of ${priceFor(symbol, entry)}.` : "Now, at the current price with a price limit."}</dd></div>
+          <div><dt>How it is placed</dt><dd>Now, at the current price with a price limit.</dd></div>
           <div><dt>After it is placed</dt><dd>Nothing manages it: the stop and target stay where they were placed.</dd></div>
         </dl>
         {done ? (
@@ -1269,16 +1265,16 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
         ) : connected ? (
           confirming ? (
             <div className="om-ticket-confirm" role="group" aria-label="Confirm the order">
-              <p>{unconfirmed ? "Place this unconfirmed idea anyway: " : "Place it: "}{sideW.toLowerCase()} {pairName(symbol)} on {many ? `${acctCount} accounts` : "this account"}{live ? ", including a live account with real money" : ""}.</p>
+              <p>Place {sideW.toLowerCase()} {pairName(symbol)} on {many ? `${acctCount} accounts` : "this account"}{live ? ", including a live account with real money" : ""}.</p>
               <div className="om-ticket-confirm-acts">
-                <button type="button" className="om-btn" onClick={() => { setConfirming(false); execute(); }} disabled={busy || lots == null}>{unconfirmed ? "Yes, place it · manual override" : `Yes, place ${sideW.toLowerCase()}`}</button>
+                <button type="button" className="om-btn" onClick={() => { setConfirming(false); execute(); }} disabled={busy || lots == null}>{`Yes, place ${sideW.toLowerCase()}`}</button>
                 <button type="button" className="om-btn-quiet" onClick={() => setConfirming(false)}>Cancel</button>
               </div>
             </div>
           ) : (
             <button type="button" className="om-btn om-ticket-go" onClick={() => setConfirming(true)} disabled={busy || lots == null}>
               {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-              {busy ? "Placing…" : `Execute ${sideW.toUpperCase()}${unconfirmed ? " · manual override" : ""}${many ? ` · ${acctCount} accounts` : ""}`}
+              {busy ? "Placing…" : `Execute ${sideW.toUpperCase()}${many ? ` · ${acctCount} accounts` : ""}`}
             </button>
           )
         ) : (
@@ -1366,7 +1362,7 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
           ✓ Placed {side === "sell" ? "SELL" : "BUY"} {sym}{done.placed && done.placed > 1 ? ` on ${done.placed} accounts` : (done.orderId ? " · #" + done.orderId : "")}
         </p>
       ) : (
-        <button onClick={execute} disabled={busy || lots == null}
+        <button onClick={execute} disabled={!connected || busy || lots == null}
           className={`mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${side === "sell" ? "bg-red-500 text-white hover:bg-red-400" : "bg-emerald-500 text-[#04140b] hover:bg-emerald-400"}`}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {busy ? "Placing…" : acctCount > 1 ? `Execute ${side === "sell" ? "SELL" : "BUY"} · ${acctCount} accounts` : `Execute ${side === "sell" ? "SELL" : "BUY"}${lots != null ? " · " + lots + " lots" : ""}`}
@@ -1378,7 +1374,7 @@ export function ExecuteSignal({ symbol, direction, entry, stop, tp, unconfirmed 
   );
 }
 
-function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Result; onCheck: () => void; checking: boolean; onUpdate?: () => void; updating?: boolean; update?: TradeUpdate }) {
+function FullCard({ r, onCheck, checking, onUpdate, updating, update, note }: { r: Result; note: React.ReactNode; onCheck: () => void; checking: boolean; onUpdate?: () => void; updating?: boolean; update?: TradeUpdate }) {
   const s = r.signal; const { color, Icon } = dirStyle(s.direction);
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
@@ -1397,7 +1393,7 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
           {s.grade && <GradeBadge grade={s.grade} score={s.gate_score} />}
           {s.chased && r.status === "open"
             ? <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300"><ShieldAlert className="h-3.5 w-3.5" /> Price extended</span>
-            : <StatusBadge status={r.status} hitTp={r.hitTp} />}
+            : <StatusBadge r={r} />}
         </div>
       </div>
 
@@ -1430,7 +1426,7 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
 
       {r.td && <LivePrice td={r.td} entry={numOk(s.entry) ? s.entry : null} direction={s.direction} closed={r.marketClosed} />}
 
-      {r.status === "win" && (
+      {r.status === "win" && trackable(r) && r.checkVersion === "entry-v1" && (
         <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-emerald-400/30 bg-emerald-500/[0.08] px-4 py-2.5">
           <span className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-full bg-emerald-500/20 text-emerald-400"><Check className="h-4 w-4" /></span>
           <span className="text-sm font-semibold text-emerald-300">
@@ -1440,10 +1436,10 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
           </span>
         </div>
       )}
-      {r.status === "loss" && (
+      {r.status === "loss" && trackable(r) && r.checkVersion === "entry-v1" && (
         <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-red-500/25 bg-red-500/[0.07] px-4 py-2.5">
           <span className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-full bg-red-500/15 text-red-400"><ShieldAlert className="h-4 w-4" /></span>
-          <span className="text-sm font-semibold text-red-300">Stopped out — price hit the stop loss before a target.</span>
+          <span className="text-sm font-semibold text-red-300">Price reached the stop before a target.</span>
         </div>
       )}
 
@@ -1517,7 +1513,7 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
         </div>
       ) : null}
 
-      {r.candles && r.candles.length > 3 && <MiniChart candles={r.candles} entry={numOk(s.entry) ? s.entry : null} sl={numOk(s.stopLoss) ? s.stopLoss : null} tps={(s.takeProfits || []).filter(numOk)} hitTp={r.status === "win" ? r.hitTp : undefined} />}
+      {r.candles && r.candles.length > 3 && <MiniChart candles={r.candles} entry={numOk(s.entry) ? s.entry : null} sl={numOk(s.stopLoss) ? s.stopLoss : null} tps={(s.takeProfits || []).filter(numOk)} hitTp={r.status === "win" && trackable(r) && r.checkVersion === "entry-v1" ? r.hitTp : undefined} />}
 
       {numOk(s.entry) && numOk(s.stopLoss) && (s.takeProfits || []).some(numOk) && (
         <div className="mt-4">
@@ -1532,11 +1528,13 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
         </div>
       )}
 
-      {/* Execute on desktop (owner 09-04): ANY directional play with an entry and a
-          stop can be placed on the member's accounts — no status gate, and a
-          missing TP no longer hides the panel (the order just goes out without one). */}
-      {(s.direction === "LONG" || s.direction === "SHORT") && numOk(s.entry) && numOk(s.stopLoss) && (
+      {note}
+      {trackable(r) && r.status === "open" && !instantPlay(r, Date.now()) && (
+        <p className="mt-3 text-xs text-white/70">{/^limit$/i.test(r.orderType) ? "Tracking the limit entry. The instant ticket would place at current price." : "This setup needs a fresh market read."}</p>
+      )}
+      {instantPlay(r, Date.now()) && (s.direction === "LONG" || s.direction === "SHORT") && (
         <ExecuteSignal
+          issuedAt={r.as_of} orderType={r.orderType}
           symbol={r.symbol}
           direction={s.direction}
           entry={s.entry as number}
@@ -1554,7 +1552,7 @@ function FullCard({ r, onCheck, checking, onUpdate, updating, update }: { r: Res
         {s.trend_rating && <span>Trend: <span className="font-semibold text-white/80">{s.trend_rating}</span></span>}
         {s.momentum_rating && <span>Momentum: <span className="font-semibold text-white/80">{s.momentum_rating}</span></span>}
         <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {s.timeframe}</span>
-        {r.status === "open" && s.direction !== "NEUTRAL" && (
+        {r.status === "open" && trackable(r) && (
           <span className="ml-auto inline-flex items-center gap-2">
             {onUpdate && (
               <button onClick={onUpdate} disabled={updating} className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-3 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-400/20 disabled:opacity-40">

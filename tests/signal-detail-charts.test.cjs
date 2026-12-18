@@ -150,7 +150,7 @@ test("an entry exactly on resistance retains its trade role for the projected pl
 const playProps = (overrides = {}) => ({
   r: { id: 1_800_000_000_000, symbol: "XAU/USD", name: "Gold", market: "Metals", td: "XAU/USD", interval: "unrecorded",
     orderType: "limit", price: 2606, live_price: 9999, asOf: "2026-11-20T10:05:00Z", status: "win", candles,
-    signal: { direction: "LONG", status: "setup", entry: 2606, stopLoss: 2590, takeProfits: [2620, 2630, 2640, 2650],
+    signal: { direction: "LONG", status: "setup", gate_decision: "TRADE", entry: 2606, stopLoss: 2590, takeProfits: [2620, 2630, 2640, 2650],
       confidence: "High", riskReward: "1:2", timeframe: "Swing", rationale: "Saved read", invalidation: "Below the stop" }, ...overrides },
   madeMs: Date.parse("2026-11-20T10:05:00Z"), checking: false, onCheck() {}, updating: false, onUpdate() {},
   update: null, onDive() {}, onAsk() {}, onClose() {}, live: null,
@@ -171,15 +171,14 @@ test("OM play detail marks its chart as a snapshot, preserves every target and n
   assert.match(h.text, /price at signal/i);
   const order = h.find((node) => ["om-vision-levels", "om-play-decision", "om-play-next", "om-vision-play-breakdown"].includes(node.props?.className) || node.type === "VisionChart")
     .map((node) => node.type === "VisionChart" ? "chart" : node.props.className);
-  assert.deepEqual(order, ["chart", "om-vision-levels", "om-play-decision", "om-play-next", "om-vision-play-breakdown"]);
-  assert.equal(h.find((node) => node.type === "OrderTicket").length, 1);
-  assert.match(h.text, /Execute BUY/);
-  assert.match(h.text, /Placing it now is a new trade/);
+  assert.deepEqual(order.filter(x => x !== "om-play-next"), ["chart", "om-vision-levels", "om-play-decision", "om-vision-play-breakdown"]);
+  assert.equal(h.find((node) => node.type === "OrderTicket").length, 0, "resolved plays stay in history only");
+  assert.doesNotMatch(h.text, /Execute BUY/);
   assert.equal(h.requests.length, 0);
 });
 
 test("OM play detail renders a missing-snapshot explanation without dropping the execution review", () => {
-  const h = render("src/components/om/plays/PlayDetail.tsx", "PlayDetail", playProps({ candles: [] }));
+  const h = render("src/components/om/plays/PlayDetail.tsx", "PlayDetail", playProps({ candles: [], status: "open", orderType: "Market", marketClosed: false, as_of: new Date().toISOString() }));
   assert.equal(h.find((node) => node.type === "OmChart" || node.type === "VisionChart").length, 0);
   assert.match(h.text, /Verified original candles unavailable/);
   assert.equal(h.find((node) => node.type === "OrderTicket").length, 1);
@@ -187,7 +186,7 @@ test("OM play detail renders a missing-snapshot explanation without dropping the
   assert.equal(h.requests.length, 0);
 });
 
-test("an unconfirmed OM play keeps explicit reference labels and manual review", () => {
+test("an unconfirmed OM play keeps explicit reference labels without a ticket", () => {
   const props = playProps();
   props.r.signal = { ...props.r.signal, direction: "SHORT", status: "no_trade", takeProfits: [2590, 2580], stopLoss: 2620 };
   const h = render("src/components/om/plays/PlayDetail.tsx", "PlayDetail", props);
@@ -195,9 +194,9 @@ test("an unconfirmed OM play keeps explicit reference labels and manual review",
   assert.equal(p.direction, "sell");
   assert.equal(p.reference, true);
   assert.equal(p.levels.every((level) => level.label.startsWith("Reference ")), true);
-  assert.match(h.text, /Execute SELL · manual override/);
+  assert.doesNotMatch(h.text, /Execute SELL/);
   assert.match(h.text, /Waiting for confirmation/);
-  assert.equal(h.find((node) => node.type === "OrderTicket").length, 1);
+  assert.equal(h.find((node) => node.type === "OrderTicket").length, 0);
   assert.equal(h.requests.length, 0);
 });
 
@@ -208,7 +207,7 @@ test("a missing generation quote is labelled as the actual saved candle close, n
   assert.match(h.text, /last saved candle/i);
   assert.doesNotMatch(h.text, /price at signal/i);
   const g = render("src/components/om/genx/GenxHome.tsx", "GenxHome", genxProps({ readPrice: null }));
-  assert.match(g.text, /last saved candle/i);
+  assert.match(g.text, /last saved close/i);
   assert.equal(g.find((node) => node.type === "VisionChart")[0].props.price, 2607);
 });
 

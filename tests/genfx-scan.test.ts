@@ -419,6 +419,8 @@ test("a setup that confirms the moment it is recorded is entered on that same re
     const armed = await scannerStep(A(d2), CTL, E, "quick", forming(), 1.0823, "key", { nowMs: NOON, confirm: confirms("CONFIRMED", 1.0823), place });
     assert.equal(armed.result, "headsup+arm:chased_below_floor");
     assert.deepEqual([rows(d2)[0].state, rows(d2)[0].enter_sent_at, placed.length, ch.posts.length], ["forming", new Date(NOON).toISOString(), 1, 2]);
+    assert.match(ch.posts[1], /WAIT/);
+    assert.doesNotMatch(ch.posts[1], /ENTER NOW/);
     // Already dead when first read: not a call at all.
     const d3 = db();
     assert.equal((await scannerStep(A(d3), CTL, E, "quick", forming(), 1.0835, "key", { nowMs: NOON, confirm: confirms("INVALIDATED"), place })).result, "not_yet:invalidated");
@@ -540,4 +542,17 @@ test("a call on paper runs out of time only when the last candle of its window h
   const d6 = db([entered()]);
   await gradeEntered(A(d6), QUIET, { nowMs: Date.UTC(2026, 9, 7, 9, 0), candles: async () => null });
   assert.equal(outcome(d6), null);
+});
+
+test("a fresh trade-ready FX call cannot approve a low score or a spent price", async () => {
+  const d = db(), ch = channel();
+  try {
+    for (const [confidence_score, price] of [[60, 1.084], [70, 1.0825], [70, 1.0856]]) {
+      const g = forming(1.084, { engine_state: "TRADE_READY", action: "SELL_NOW", confidence_score });
+      const result = await scannerStep(A(d), CTL, E, "quick", g, price, "key", { nowMs: NOON, place: (async () => assert.fail("unexpected placement")) as never });
+      assert.match(result.result ?? "", /quality_blocked|trigger_rr/);
+    }
+    assert.equal(rows(d).length, 0);
+    assert.equal(ch.posts.length, 0);
+  } finally { ch.close(); }
 });

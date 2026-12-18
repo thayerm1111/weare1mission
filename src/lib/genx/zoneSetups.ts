@@ -1,5 +1,6 @@
+import { limitTouchAllowed } from "@/lib/genx/entryQuality";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { type Mode } from "@/lib/genxCompute";
+import { type Mode, CONSERVATIVE_MIN_CONFIDENCE, genxConservativeGate } from "@/lib/genxCompute";
 import { livePrice } from "@/lib/marketData";
 import { sendTelegram } from "@/lib/telegram";
 import { placeGenxGold, placeGenxFollower } from "@/lib/flow/autoExec";
@@ -15,8 +16,8 @@ import { placeGenxGold, placeGenxFollower } from "@/lib/flow/autoExec";
  *
  * So this path takes them: every full scan REGISTERS the setup each horizon is showing (genx_alerts row,
  * state 'zone', key zone:<mode>:<side>:<entry>); a newer setup on the same horizon+side replaces the older
- * one. The fast watch (worker, ~2s) ENTERS when live price touches the entry — no confirmation candle, the
- * same rule the grade used — through the normal FLOW placement (risk-sized per account, one GENX gold trade
+ * one. Only an explicit limit is eligible for a touch entry. WAIT needs a separate confirmation.
+ * Qualified limits route through the normal FLOW placement (risk-sized per account, one GENX gold trade
  * per account, break-even management, news/halt guards). A setup is dropped if price trades through its stop
  * first, and expires after 12 hours. Off switch: GENX_ZONE_SETUPS=off.
  */
@@ -26,7 +27,7 @@ export const ZONE_TOUCH_USD = 0.3;            // within 30 cents of the entry co
 export const ZONE_TTL_MS = 12 * 3600_000;     // same 12h arming window the regrade used
 export const zoneSetupsOn = (): boolean => (process.env.GENX_ZONE_SETUPS ?? "").toLowerCase() !== "off";
 
-type Read = { action?: unknown; entry?: unknown; stop_loss?: unknown; tp1?: unknown; tp2?: unknown; tp3?: unknown; confidence_score?: unknown; trigger_tf?: unknown };
+type Read = { momentum?: unknown; market_structure?: unknown; session?: unknown; action?: unknown; entry?: unknown; stop_loss?: unknown; tp1?: unknown; tp2?: unknown; tp3?: unknown; confidence_score?: unknown; trigger_tf?: unknown };
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Pure: the page setup a GENX read is showing, or null. */
@@ -58,24 +59,34 @@ export async function registerZone(admin: Admin, mode: Mode, g: Read, price: num
     // A newer setup on this horizon and side replaces the older one (GENX changed its mind).
     await admin.from("genx_alerts").update({ state: "replaced", updated_at: nowIso })
       .eq("state", "zone").eq("mode", mode).eq("side", z.side).neq("dedupe_key", key);
+    // The same level may change from a limit to a wait. Revoke touch permission immediately.
+    const verdict = genxConservativeGate({
+      side: z.side, confidence_score: n(g.confidence_score), momentum: String(g.momentum ?? ""),
+      market_structure: String(g.market_structure ?? ""), entry: z.entry, stop_loss: z.stop,
+      tp1: z.tp1, session: String(g.session ?? ""),
+    });
+    if (!verdict.ok || String(g.action).startsWith("WAIT_")) {
+      await admin.from("genx_alerts").update({ state: "replaced", updated_at: nowIso }).eq("state", "zone").eq("dedupe_key", key);
+      return verdict.ok ? "needs_confirmation" : `quality_blocked:${verdict.reason}`;
+    }
     const { error } = await admin.from("genx_alerts").insert({
       dedupe_key: key, mode, side: z.side, action: String(g.action),
       entry: z.entry, entry_low: +(z.entry - ZONE_TOUCH_USD).toFixed(2), entry_high: +(z.entry + ZONE_TOUCH_USD).toFixed(2),
       stop: z.stop, tp1: z.tp1, tp2: z.tp2, tp3: z.tp3, invalidation: z.stop, watch: z.entry,
       confidence: n(g.confidence_score), trigger_tf: g.trigger_tf != null ? String(g.trigger_tf) : null,
-      state: "zone", last_checked_at: nowIso, quality_ok: true,
+      state: "zone", last_checked_at: nowIso, quality_ok: verdict.ok,
     });
     return error ? "already_registered" : "registered";
   } catch { return "error"; }
 }
 
-type ZoneRow = { id: string; dedupe_key: string; mode: Mode; side: "buy" | "sell"; entry: number; entry_low: number | null; entry_high: number | null; stop: number; tp1: number; tp2: number | null; tp3: number | null; confidence: number | null; created_at: string };
+type ZoneRow = { action: string; quality_ok: boolean | null; id: string; dedupe_key: string; mode: Mode; side: "buy" | "sell"; entry: number; entry_low: number | null; entry_high: number | null; stop: number; tp1: number; tp2: number | null; tp3: number | null; confidence: number | null; created_at: string };
 
 /** One pass of the fast watch. Enters a registered setup the moment price touches its entry. */
 export async function zonePass(admin: Admin, mdKey: string, tgReady: boolean, enterMsg: (side: "buy" | "sell", mode: Mode, a: { entry_low: number | null; entry_high: number | null; stop: number | null; tp1: number | null; tp2: number | null; tp3: number | null }, atPrice: number | null, immediate: boolean) => string): Promise<string[]> {
   const sent: string[] = [];
   if (!zoneSetupsOn()) return sent;
-  const { data } = await admin.from("genx_alerts").select("id,dedupe_key,mode,side,entry,entry_low,entry_high,stop,tp1,tp2,tp3,confidence,created_at").eq("state", "zone");
+  const { data } = await admin.from("genx_alerts").select("id,action,quality_ok,dedupe_key,mode,side,entry,entry_low,entry_high,stop,tp1,tp2,tp3,confidence,created_at").eq("state", "zone");
   const rows = (data ?? []) as ZoneRow[];
   if (!rows.length) return sent;
   const nowIso = new Date().toISOString();
@@ -93,7 +104,7 @@ export async function zonePass(admin: Admin, mdKey: string, tgReady: boolean, en
         sent.push(`${r.mode}:ZONE_INVALID`);
         continue;
       }
-      if (act !== "enter") continue;
+      if (act !== "enter" || (r.confidence ?? 0) < CONSERVATIVE_MIN_CONFIDENCE || !limitTouchAllowed(r, lp)) continue;
       // Move the row forward FIRST, conditionally — two watchers can never both place it.
       const { data: won } = await admin.from("genx_alerts")
         .update({ state: "entered", enter_price: lp, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso })

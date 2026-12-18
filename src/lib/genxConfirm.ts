@@ -72,7 +72,7 @@ export async function confirmEntry(opts: {
   mode: string; mdKey: string; fresh: boolean; interval?: string;
   /** Owner-level plays: only a real rejection/reclaim AT the zone counts — the
    *  momentum-breakout shortcut is disabled so a level that breaks is never chased. */
-  noMomentum?: boolean;
+  noMomentum?: boolean; requireQuote?: boolean;
 }): Promise<ConfirmResult> {
   const side = opts.side;
   const inv = Number(opts.invalidation);
@@ -151,5 +151,8 @@ export async function confirmEntry(opts: {
     else { state = "WAIT"; detail = `Price is below the zone. Waiting for a rally up to ${zoneLo}–${zoneHi} first.`; }
   }
 
+  if (opts.requireQuote && !numOk(live) && state !== "INVALIDATED") {
+    return { state: "NO_DATA", detail: "Waiting for a current quote.", interval, ...base };
+  }
   return { state, detail, side, price: +price.toFixed(2), enter, zoneLow: zoneLo, zoneHigh: zoneHi, invalidation: inv, interval };
 }

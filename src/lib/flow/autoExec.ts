@@ -1888,10 +1888,7 @@ export async function placeGenxGold(sig: { side: "buy" | "sell"; entryLow: numbe
 // risk_pct override if one is set, else the owner's default risk (flow_trade_prefs),
 // else a 1% fallback — off that account's live equity and the signal's entry→stop
 // distance. So one follower can ride GENX aggressively and another conservatively.
-// FOLLOWER_LOT (0.01) is only the safety floor: if we can't read the entry, stop, or
-// equity to size a trade, the follower still takes the signal at the broker minimum
-// rather than silently sitting out.
-const FOLLOWER_LOT = 0.01;
+// Missing account data or a lot below the allowed minimum means no order.
 const FOLLOWER_DEFAULT_RISK = 1; // % of equity when no per-account and no owner default is set
 
 export async function placeGenxFollower(sig: {
@@ -1980,7 +1977,7 @@ export async function placeGenxFollower(sig: {
   // Every follower account, across every user/connection (independent of FLOW).
   // Pull the per-account risk override + management toggle when those columns exist;
   // fall back to a bare select so the follower never breaks before the migration is run.
-  type FollowRow = { user_id: string; account_id: string; acc_num: string | null; connection_id: string; equity?: number | null; balance?: number | null; risk_pct?: number | null; manage_trades?: boolean | null; risk_mode?: string | null; autotrade_enabled?: boolean | null; genx_follower?: boolean | null; send_it?: boolean | null; send_it_stack?: boolean | null; send_it_guards?: boolean | null; style_quick?: boolean | null; style_hold?: boolean | null; style_swing?: boolean | null };
+  type FollowRow = { currency?: string | null; user_id: string; account_id: string; acc_num: string | null; connection_id: string; equity?: number | null; balance?: number | null; risk_pct?: number | null; manage_trades?: boolean | null; risk_mode?: string | null; autotrade_enabled?: boolean | null; genx_follower?: boolean | null; send_it?: boolean | null; send_it_stack?: boolean | null; send_it_guards?: boolean | null; style_quick?: boolean | null; style_hold?: boolean | null; style_swing?: boolean | null };
   let accts: FollowRow[] = [];
   /*
    * genx_follower MUST be selected (found 09-30). goldRoute() below routes a row to this path only
@@ -1989,11 +1986,11 @@ export async function placeGenxFollower(sig: {
    * breadcrumb said "0 follower accts" on every fire and follower-only members never got a trade.
    */
   const withCols = await admin.from("flow_broker_accounts")
-    .select("user_id, account_id, acc_num, connection_id, equity, balance, risk_pct, manage_trades, risk_mode, autotrade_enabled, genx_follower, send_it, send_it_stack, send_it_guards, style_quick, style_hold, style_swing").eq("genx_follower", true);
+    .select("user_id, account_id, acc_num, connection_id, currency, equity, balance, risk_pct, manage_trades, risk_mode, autotrade_enabled, genx_follower, send_it, send_it_stack, send_it_guards, style_quick, style_hold, style_swing").eq("genx_follower", true);
   if (!withCols.error) accts = (withCols.data ?? []) as FollowRow[];
   else {
     const fb = await admin.from("flow_broker_accounts")
-      .select("user_id, account_id, acc_num, connection_id, equity, balance, autotrade_enabled, genx_follower").eq("genx_follower", true);
+      .select("user_id, account_id, acc_num, connection_id, currency, equity, balance, autotrade_enabled, genx_follower").eq("genx_follower", true);
     accts = (fb.data ?? []) as FollowRow[];
   }
   // ONE PATH PER ACCOUNT: an account that is ALSO autotrade-enabled routes to the risk-sized
@@ -2071,6 +2068,7 @@ export async function placeGenxFollower(sig: {
     tokenCache.set(connId, v);
     return v;
   }
+  const currencies = new Map(accts.map(a => [String(a.connection_id) + ":" + a.account_id, a.currency] as const));
   const equityCache = new Map<string, Map<string, number>>(); // connId → (accountId → equity)
   async function equityFor(connId: string, accountId: string, tok: { token: string; env: "demo" | "live" }): Promise<number | null> {
     let m = equityCache.get(connId);
@@ -2080,9 +2078,10 @@ export async function placeGenxFollower(sig: {
         const res = await listAccounts(tok.env, tok.token);
         if (res.ok) for (const x of res.data) {
           const eq = x.equity ?? x.balance;
-          if (typeof eq === "number") m.set(String(x.accountId), eq);
+          if (typeof eq === "number" && Number.isFinite(eq) && eq > 0 &&
+              String(x.currency ?? currencies.get(connId + ":" + x.accountId) ?? "").toUpperCase() === "USD") m.set(String(x.accountId), eq);
         }
-      } catch { /* equity read failed → callers fall back to the 0.01 floor */ }
+      } catch { /* missing balance blocks placement */ }
       equityCache.set(connId, m);
     }
     const v = m.get(String(accountId));
@@ -2194,6 +2193,18 @@ export async function placeGenxFollower(sig: {
         try { await admin.from("flow_auto_events").insert({ user_id: a.user_id, symbol: "XAUUSD", side: sig.side, status: "skipped", reason: `genx: ${reason}`.slice(0, 60), account_id: a.account_id }); } catch { /* log best-effort */ }
         return { touched: 1, placed: 0 };
       }
+      // Size before taking either claim so a missing balance or an
+      // unaffordable minimum cannot leave an account locked or billed.
+      if (!tokW) return skip("no_broker_token (reconnect your broker)");
+      if (sizeEntry == null || fstop == null || ![sizeEntry, fstop].every(n => Number.isFinite(n) && n > 0)) return skip("entry_missing_levels");
+      const equity = await equityFor(a.connection_id, a.account_id, tokW);
+      if (equity == null) return skip("entry_requires_usd_equity");
+      const riskPct = typeof a.risk_pct === "number" && a.risk_pct > 0 ? a.risk_pct : await defaultRiskFor(a.user_id);
+      const risk = { equity, riskPct };
+      const sized = sizeFromRisk({ canonical: "XAUUSD", entry: sizeEntry, stop: fstop, ...risk });
+      if (!sized.ok || !(sized.lots > 0)) return skip("entry_size_below_minimum (risk or leverage cap)");
+      const qty = Math.min(sized.lots, 100);
+
       const fresv = await reserveGold(admin, a.account_id, "XAUUSD", signalKey, 60, sig.side);
       if (!fresv.reserved) return skip(`one_open_gold (${fresv.reason})`);
       // Idempotent claim: one fill per (signal, account). A duplicate row → already
@@ -2201,26 +2212,11 @@ export async function placeGenxFollower(sig: {
       const { error: dupErr } = await admin.from("genx_follower_fills").insert({ signal_key: signalKey, account_id: a.account_id });
       if (dupErr) { await releaseGold(admin, a.account_id, resvKeyF); return { touched: 1, placed: 0 }; } // already handled this signal on this account — idempotent, not a skip
 
-      const tok = await tokenFor(a.connection_id);
-      if (!tok) { await admin.from("genx_follower_fills").delete().eq("signal_key", signalKey).eq("account_id", a.account_id); await releaseGold(admin, a.account_id, resvKeyF); return skip("no_broker_token (reconnect your broker)"); }
-
-      // Risk-size this account to its own % (override → owner default → 1% fallback).
-      // If we can't size (missing entry/stop/equity), take the 0.01 floor so the
-      // follower still records the signal instead of sitting it out.
-      let qty = FOLLOWER_LOT;
-      if (sizeEntry != null && fstop != null) {
-        const equity = await equityFor(a.connection_id, a.account_id, tok);
-        if (equity != null && equity > 0) {
-          const acctRisk = (typeof a.risk_pct === "number" && a.risk_pct > 0) ? a.risk_pct : await defaultRiskFor(a.user_id);
-          const s = sizeFromRisk({ canonical: "XAUUSD", entry: sizeEntry, stop: fstop, equity, riskPct: acctRisk, floorToMinLot: true });
-          if (s.ok && s.lots > 0) qty = Math.min(s.lots, 100); // fat-finger backstop
-        }
-      }
-
+      const tok = tokW;
       const r = await placeFixedLotFollower({
         userId: a.user_id, env: tok.env, token: tok.token, connId: a.connection_id,
         accountId: a.account_id, accNum: String(a.acc_num),
-        symbol: "XAUUSD", side: sig.side, qty, stop: fstop, tp: sig.tp, source: sig.tag ? `${sig.tag}f` : "genx_follow", maxEntry: null, // owner 09-21: fill at market while >= 0.8:1
+        symbol: "XAUUSD", side: sig.side, qty, risk, stop: fstop, tp: sig.tp, source: sig.tag ? `${sig.tag}f` : "genx_follow", maxEntry: null, // owner 09-21: fill at market while >= 0.8:1
       });
       if (r.ok) {
         // RULE #1: hold the reservation until this position closes (filled w/ positionId) or,
