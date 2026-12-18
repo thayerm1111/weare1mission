@@ -13,7 +13,7 @@ import { recordExec, execContext } from "@/lib/flow/execTelemetry";
 import { chargePlacedFire, fireEligibleAccountIds, isManualSource, type FireGate } from "@/lib/flow/flowBilling";
 import { workingEntrySides, workingBlocks } from "@/lib/flow/workingOrders";
 import { nearTargetPrice, nearTargetApplies } from "@/lib/flow/nearTarget";
-import { goldTradeShape, GOLD_MIN_TARGET_R, isGold, expectedFill } from "@/lib/flow/goldRules";
+import { goldTradeShape, GOLD_MIN_TARGET_R, GOLD_MAX_STOP_USD, isGold, expectedFill } from "@/lib/flow/goldRules";
 
 /**
  * FLOW order placement (server-only). Places a single market order on the
@@ -251,22 +251,29 @@ export function brokerRefusalMessage(detail: unknown): string {
   return `instrument_list_failed: ${text}`.slice(0, 160);
 }
 
-type PlacedOnAccount = { ok: true; qty: number; orderId: string | null; positionId: string | null; note: string } | { ok: false; error: string; deferred?: boolean };
+// Only new automated orders pass through this policy. Shared stream ideas keep
+// their reviewed levels and quantity limits. Open positions use flowManage.
+type EntryPolicy = "automated" | "genfx" | { preserveTarget: true; limitEntry?: number };
+const MAX_QUOTE_TO_SEND_MS = 10_000;
+const MAX_SPREAD_FRACTION = 0.15;
+const MAX_ADVERSE_MOVE_R = 0.05;
+
+type PlacedOnAccount = { ok: true; qty: number; estLossAtStop?: number; orderId: string | null; positionId: string | null; note: string } | { ok: false; error: string; deferred?: boolean };
 /**
  * placeOnAccountInner with one thing added for callers that need to know it: an error thrown BEFORE
  * any order was attempted carries `noOrderSent: true` (a quote that timed out, say). An error without
  * that mark may have left an order behind. Nothing else about the call or its errors changes.
  */
-async function placeOnAccount(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, sharedIdea?: { preserveTarget: true; limitEntry?: number }): Promise<PlacedOnAccount> {
+async function placeOnAccount(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, policy?: EntryPolicy): Promise<PlacedOnAccount> {
   let attempted = false;
   try {
-    return await placeOnAccountInner(a, canonical, side, qty, stop, tp, ensureBrackets, risk, maxEntry, tag, notAfterMs, () => { attempted = true; }, sharedIdea);
+    return await placeOnAccountInner(a, canonical, side, qty, stop, tp, ensureBrackets, risk, maxEntry, tag, notAfterMs, () => { attempted = true; }, policy);
   } catch (e) {
     if (!attempted && e && typeof e === "object") { try { (e as { noOrderSent?: boolean }).noOrderSent = true; } catch { /* a frozen error stays unmarked: treated as "may have been sent" */ } }
     throw e;
   }
 }
-async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, attempted?: () => void, sharedIdea?: { preserveTarget: true; limitEntry?: number }): Promise<PlacedOnAccount> {
+async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: string; accountId: string; connId?: string }, canonical: string, side: "buy" | "sell", qty: number, stop?: number | null, tp?: number | null, ensureBrackets?: boolean, risk?: { equity: number; riskPct: number }, maxEntry?: number | null, tag?: string | null, notAfterMs?: number | null, attempted?: () => void, policy?: EntryPolicy): Promise<PlacedOnAccount> {
   const instRes = await instrumentsFor(a);
   if (!instRes.ok) return { ok: false, error: brokerRefusalMessage(instRes.error) };
   const tl = matchInstrument(canonical, instRes.data);
@@ -280,18 +287,24 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   if (stop != null) stop = +stop.toFixed(prec);
   if (tp != null) tp = +tp.toFixed(prec);
 
-  // Refresh this account's executable quote after instrument resolution, preserving
-  // the signal's absolute stop/target. Re-size downward when the entry has moved.
-  // A broker quote hiccup must not skip a GENX entry. Fall back to the market-data
-  // feed so the entry still goes through. The bracket + sizing checks below run
-  // against whichever price we got — we degrade the price SOURCE, never the safety
-  // checks: without any price we cannot tell whether the stop is already crossed,
-  // nor size the position, so placing blind would open unvalidated/oversized risk.
+  const automated = policy === "automated" || policy === "genfx";
+  const sharedIdea = typeof policy === "object" ? policy : undefined;
+  const requestedAt = Date.now();
   const quote = await getQuote(a.env, a.token, a.accNum, tl.tradableInstrumentId, tl.infoRouteId || tl.routeId);
   const quoteAt = Date.now();
-  // A viewer explicitly confirms a live broker quote. Shared ideas fail closed if
-  // that quote disappears; the existing automated/feed fallback is unchanged.
-  const price = (quote.ok ? executablePrice(quote.data, side, "entry") : null) ?? (sharedIdea ? null : await feedPrice(canonical));
+  // A reference-feed print cannot prove what this account can actually trade.
+  // Include the quote request and the broker client's send queue in the budget.
+  if (automated) {
+    if (notAfterMs != null && !Number.isFinite(notAfterMs)) return { ok: false, error: "entry_deadline_invalid" };
+    notAfterMs = Math.min(notAfterMs ?? Infinity, requestedAt + MAX_QUOTE_TO_SEND_MS);
+    if (!(quote.ok && executablePrice(quote.data, "buy", "entry") && executablePrice(quote.data, "sell", "entry"))) {
+      return { ok: false, error: "entry_quote_unavailable (need a valid broker bid and ask)" };
+    }
+    if (stop == null || tp == null || ![stop, tp].every(n => Number.isFinite(n) && n > 0)) {
+      return { ok: false, error: "entry_bracket_required (need a stop and target)" };
+    }
+  }
+  const price = (quote.ok ? executablePrice(quote.data, side, "entry") : null) ?? (policy ? null : await feedPrice(canonical));
   if (price == null || !(price > 0)) return { ok: false, error: "entry_quote_unavailable" };
   const fixedEntry = sharedIdea?.limitEntry;
   if (fixedEntry != null && (!(fixedEntry > 0) || (side === "buy" ? price <= fixedEntry : price >= fixedEntry))) {
@@ -303,23 +316,35 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   const riskEntry = fixedEntry ?? price;
   if (stop != null) {
     if (!bracketStillValid(side, riskEntry, stop, tp)) return { ok: false, error: "entry_bracket_already_crossed" };
-    if (risk) {
+    if (risk && !automated) {
       const sized = sizeFromRisk({ canonical, entry: riskEntry, stop, equity: risk.equity, riskPct: risk.riskPct, floorToMinLot: true });
       if (!sized.ok || !(sized.lots > 0)) return { ok: false, error: "entry_size_unavailable" };
       qty = Math.min(qty, sized.lots);
     }
   }
-  // ENTRY IS A RESTING LIMIT, NEVER A MARKET ORDER (owner 09-14 P0: a fan-out across ~197
-  // accounts filled the tail at chased prices — 44 accounts under the 0.75 floor on the
-  // 02:56 sell, worst 0.18:1 — because each account sent its own market order at whatever
-  // the price had become). A limit can never fill worse than its price, so a slow-tail
-  // account MISSES the entry instead of being chased. Missing an entry is acceptable; a
-  // bad fill is not. The limit is capped at the worst price that still yields the 0.75
-  // reward:risk floor, so a fill below the floor is unrepresentable rather than merely
-  // unlikely. IOC keeps the old semantics: fill now at this price or better, else cancel —
-  // nothing rests on the book.
-  // Gold enters at 1:1 or better against GENX's own target (owner 11-02); everything else keeps 0.8.
-  const limitPx = fixedEntry ?? entryLimitPrice(side, price, stop, tp, prec, maxEntry, isGold(canonical) ? GOLD_MIN_TARGET_R : ENTRY_FLOOR_RR);
+  // Keep the strategy's tighter cap. Bound slippage relative to the quoted
+  // stop distance as well, even when the strategy targets a very large move.
+  let cap = maxEntry;
+  if (automated && stop != null) {
+    if (cap != null && !(Number.isFinite(cap) && cap > 0)) return { ok: false, error: "entry_limit_invalid" };
+    const distance = Math.abs(price - stop);
+    const allowed = Math.min(distance * (1 + MAX_ADVERSE_MOVE_R), isGold(canonical) ? GOLD_MAX_STOP_USD : Infinity);
+    cap = side === "buy" ? Math.min(cap ?? Infinity, stop + allowed) : Math.max(cap ?? -Infinity, stop - allowed);
+    if (!(Number.isFinite(cap) && cap > 0)) return { ok: false, error: "entry_limit_invalid" };
+  }
+  // Use the published TP1 and the final stop, including any structural
+  // adjustments. Gold's separate managed exit can still take profit earlier.
+  const genFx = policy === "genfx" && (canonical === "EURUSD" || canonical === "GBPJPY");
+  const strictPlan = genFx || (automated && isGold(canonical));
+  const managedFloor = isGold(canonical) ? GOLD_MIN_TARGET_R : ENTRY_FLOOR_RR;
+  const floorRR = strictPlan ? Math.max(1.5, managedFloor) : managedFloor;
+  if (strictPlan && stop != null && tp != null && Math.abs(tp - price) + 1e-9 < floorRR * Math.abs(price - stop)) {
+    return { ok: false, error: "entry_reward_below_floor (plan needs at least 1.5R)" };
+  }
+  const limitPx = fixedEntry ?? entryLimitPrice(side, price, stop, tp, prec, cap, floorRR);
+  if (automated && (!Number.isFinite(limitPx) || limitPx <= 0 || (side === "buy" ? price > limitPx : price < limitPx))) {
+    return { ok: false, error: "entry_moved_past_limit (quote beyond allowed fill)" };
+  }
   if (sharedIdea && fixedEntry == null && (side === "buy" ? price > limitPx : price < limitPx)) {
     return { ok: false, error: "entry_moved_past_approved_limit" };
   }
@@ -332,42 +357,53 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
     const shape = goldTradeShape(side, expectedFill(side, price, limitPx), stop, tp ?? null);
     if (!shape.ok) return { ok: false, error: shape.reason };
   }
-  /*
-   * THE NEAR TARGET (owner 09-25) — see nearTarget.ts for the measurement behind it. GENX's own
-   * target sits at ~1.9R and only 8% of gold trades ever reach it; the take-profit ORDER parked at
-   * the broker goes at ~0.5R instead, where price actually trades.
-   *
-   * Computed HERE, after limitPx, because the target is measured from the entry and this is the
-   * first point the intended entry exists. And `tp` itself is deliberately never reassigned: it
-   * feeds entryLimitPrice above, which caps the entry at the worst fill still yielding a 0.75
-   * reward:risk floor — hand that a 0.5R target and the floor becomes unsatisfiable and every entry
-   * is refused. It is also what the ledger stores as tp1, the published GENX plan. Only the bracket
-   * leg moves.
-   */
+  // For automation measure the attached bracket from the worst allowed
+  // entry. A better fill can only improve its reward/risk. Never extend it
+  // past the signal's published target.
   const brokerTp = (() => {
     if (sharedIdea?.preserveTarget || tp == null || stop == null || !nearTargetApplies(canonical)) return tp;
-    // Measured from where the order will fill (owner 11-02: the take-profit is at least the stop, from the entry).
-    const entryRef = expectedFill(side, price, limitPx);
+    const entryRef = automated ? limitPx : expectedFill(side, price, limitPx);
     if (entryRef == null || !(entryRef > 0)) return tp;
     const px = nearTargetPrice(side, entryRef, stop, getInstrument(canonical).pipSize, tp);
     return px == null ? tp : +px.toFixed(prec);
   })();
+  let lossPerLot: number | undefined;
+  if (automated) {
+    if (!quote.ok || quote.data.ask == null || quote.data.bid == null || stop == null || brokerTp == null ||
+        !Number.isFinite(brokerTp) || !(brokerTp > 0) || !bracketStillValid(side, limitPx, stop, brokerTp)) {
+      return { ok: false, error: "entry_bracket_invalid" };
+    }
+    const distance = Math.abs(limitPx - stop);
+    const reward = Math.abs(brokerTp - limitPx);
+    const exitFloor = isGold(canonical) ? Math.max(1, managedFloor) : floorRR;
+    if (!(exitFloor > 0) || !(floorRR > 0) || tp == null ||
+        Math.abs(tp - limitPx) + 1e-9 < distance * floorRR || reward + 1e-9 < distance * exitFloor) {
+      return { ok: false, error: "entry_reward_below_floor" };
+    }
+    const spread = quote.data.ask - quote.data.bid;
+    const budget = MAX_SPREAD_FRACTION * Math.min(Math.abs(price - stop), reward);
+    if (spread > budget + 1e-9) return { ok: false, error: "entry_spread_high (over 15% of stop or reward)" };
+    // The caller supplies fixed lots for GEN FX. For percentage sizing,
+    // neither a late move nor the broker minimum may increase the risk budget.
+    if (risk) {
+      if (![risk.equity, risk.riskPct].every(n => Number.isFinite(n) && n > 0)) return { ok: false, error: "entry_risk_invalid" };
+      const sized = sizeFromRisk({ canonical, entry: limitPx, stop, ...risk, broker: tl });
+      if (!sized.ok || !(sized.lots > 0)) return { ok: false, error: "entry_size_below_minimum (risk or leverage cap)" };
+      qty = Math.min(qty, sized.lots);
+      lossPerLot = sized.valuePerLot * sized.stopDistance;
+    }
+  }
   const norm = normalizeQuantity(canonical, qty, { quantityStep: tl.quantityStep, minQuantity: tl.minQuantity });
   if (!norm.ok || !(norm.qty > 0)) return { ok: false, error: "invalid_broker_quantity" };
   if (sharedIdea && norm.qty > qty + 1e-9) return { ok: false, error: "broker_minimum_exceeds_reviewed_quantity" };
   const base = {
     accountId: a.accountId, accNum: a.accNum,
     tradableInstrumentId: tl.tradableInstrumentId, routeId: tl.routeId,
-    // TIF: this route REJECTS limit+IOC outright ("TIF/Order type combination is forbidden
-    // for the route"), which is what took entries to 0% fill. GTC is the natural validity for
-    // a limit order and the one createOrder already defaults to for non-market types. Because
-    // the limit sits AT the 0.75 cap, an order is marketable whenever the price is at or
-    // better than the cap — it fills immediately, exactly as the IOC version intended. It only
-    // rests when the market has already run past the cap, i.e. the case we mean to refuse.
+    // The broker rejects IOC limits. The send deadline does not cancel
+    // an accepted GTC order if the market moves in transit.
     side, type: "limit" as const, price: limitPx, qty: norm.qty, validity: "GTC" as const,
-    // A caller that labels its orders (GEN FX) finds them again by that label, so its order is sent at most
-    // once — and, when it set a deadline, not after it. No label: nothing is added and nothing changes.
-    ...(tag ? { strategyId: tag, exactlyOnce: true } : {}),
+    ...(tag ? { strategyId: tag } : {}),
+    ...(tag || automated ? { exactlyOnce: true } : {}),
     ...(notAfterMs != null ? { notAfterMs } : {}),
   };
   const hasBracket = stop != null || tp != null;
@@ -381,10 +417,10 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
   const submitAt = Date.now();
   let ord = await createOrder(a.env, a.token, { ...base, stopLoss: stop ?? null, takeProfit: brokerTp ?? null });
   const ackAt = Date.now();
-  const telem = (ok: boolean, orderId: string | null, positionId: string | null, error: string | null) => { if (execContext()) recordExec({ accountId: a.accountId, bid: quote.ok ? quote.data.bid : null, ask: quote.ok ? quote.data.ask : null, quoteAt, limitPrice: limitPx ?? null, qty: norm.qty, riskPct: risk?.riskPct ?? null, equity: risk?.equity ?? null, stop: stop ?? null, target: tp ?? null, submitAt, ackAt, ok, orderId, positionId, error }); };
+  const telem = (ok: boolean, orderId: string | null, positionId: string | null, error: string | null) => { if (execContext()) recordExec({ accountId: a.accountId, bid: quote.ok ? quote.data.bid : null, ask: quote.ok ? quote.data.ask : null, quoteAt, limitPrice: limitPx ?? null, qty: norm.qty, riskPct: risk?.riskPct ?? null, equity: risk?.equity ?? null, stop: stop ?? null, target: brokerTp ?? null, submitAt, ackAt, ok, orderId, positionId, error }); };
   let note = "";
   if (!ord.ok && ord.uncertain) throw new Error("order_uncertain: " + ord.error);
-  if (!ord.ok && !sharedIdea && hasBracket && /take.?profit|bracket/i.test(ord.error)) {
+  if (!ord.ok && !policy && hasBracket && /take.?profit|bracket/i.test(ord.error)) {
     // Session-closed / rollover / pre-open: the broker won't accept a protected
     // order right now. Do NOT open anything — defer and let the next tick retry
     // once the session reopens. (This is the gold 21:00–22:00 UTC window.)
@@ -437,7 +473,7 @@ async function placeOnAccountInner(a: { env: TLEnv; token: string; accNum: strin
     }
   }
   telem(true, ord.data.orderId ?? null, positionId, null);
-  return { ok: true, qty: norm.qty, orderId: ord.data.orderId ?? null, positionId, note };
+  return { ok: true, qty: norm.qty, ...(lossPerLot != null ? { estLossAtStop: +(lossPerLot * norm.qty).toFixed(2) } : {}), orderId: ord.data.orderId ?? null, positionId, note };
 }
 
 /** Place ONE market order on the member's PRIMARY selected account (single-account
@@ -483,16 +519,19 @@ export async function placeFixedLotFollower(opts: {
   userId: string; env: TLEnv; token: string; connId: string; accountId: string; accNum: string;
   symbol: string; side: "buy" | "sell"; qty: number; stop?: number | null; tp?: number | null; source: string;
   maxEntry?: number | null;
+  /** GENX followers carry the account budget through to the final broker check. */
+  risk?: { equity: number; riskPct: number };
   /** The caller's own label for the order (see CreateOrderInput.strategyId). Unset for GENX. */
   tag?: string | null;
   /** Do not send the order after this moment (ms). Unset for GENX. */
   notAfterMs?: number | null;
 }): Promise<{ ok: true; orderId: string | null; positionId: string | null; qty: number } | { ok: false; reason: string; deferred: boolean }> {
   const canonical = normSym(opts.symbol) || "XAUUSD";
+  if (isGold(canonical) && !opts.risk) return { ok: false, reason: "entry_risk_unavailable", deferred: false };
   const r = await withBrokerPriority("critical", () => placeOnAccount(
     { env: opts.env, token: opts.token, accNum: opts.accNum, accountId: opts.accountId, connId: opts.connId },
     canonical, opts.side, opts.qty, opts.stop ?? null, opts.tp ?? null, true, // verify brackets on followers too — brokers can silently drop a leg
-    undefined, opts.maxEntry ?? null, opts.tag ?? null, opts.notAfterMs ?? null,
+    opts.risk, opts.maxEntry ?? null, opts.tag ?? null, opts.notAfterMs ?? null, opts.source === "genfx" ? "genfx" : "automated",
   ));
   if (!r.ok) {
     const st = r.deferred ? "deferred" : "error";
@@ -571,6 +610,7 @@ export async function placeOnActiveAccounts(opts: {
   // round-trip per account, and the fleet fills sooner. Unmanaged member PLAYS keep the
   // inline verify, since nothing manages them after the fill.
   const verifyBracketsInline = opts.source === "play";
+  const policy: EntryPolicy | undefined = isManualSource(opts.source) ? undefined : "automated";
   // RULE #1 (GENX 2.0): one automated GOLD entry at a time per broker account. The
   // reservation is atomic (Postgres advisory lock + open-position backstop) and is taken
   // per account BEFORE the order, so it closes the read-check-then-act race that let two
@@ -604,25 +644,25 @@ export async function placeOnActiveAccounts(opts: {
     // VISIBLE SKIPS (owner 09-17: "some users say their accounts aren't taking the trades") — every account that
     // sits a trade out now leaves a flow_auto_events row with the reason.
     if (a.equity == null) { fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "skipped", reason: "no_equity" }); await logEvent(opts.userId, { symbol: canonical, side: opts.side, status: "skipped", reason: `${opts.source}: no_equity (broker did not return this account)`.slice(0, 60), account_id: a.accountId }); return; }
-    // Whenever risk-sizing rounds BELOW the broker minimum lot, take the minimum
-    // (e.g. 0.01) rather than skip — so a small account still gets the trade. On a
-    // tiny account that minimum may risk a bit more than the target %, but the broker
-    // minimum is the smallest tradeable size, so it's take-the-minimum or sit out.
-    // Each account risk-sizes to ITS OWN risk % when one is set, else the caller's
-    // default — so one account can run aggressive and another conservative.
+    if (policy && String(a.currency ?? "").toUpperCase() !== "USD") {
+      const reason = "entry_requires_usd_equity";
+      await logEvent(opts.userId, { symbol: canonical, side: opts.side, status: "skipped", reason: `${opts.source}: ${reason}`, account_id: a.accountId });
+      fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "skipped", reason });
+      return;
+    }
+    // Each account uses its own risk setting when present.
     let acctRisk = a.riskPct != null && a.riskPct > 0 ? a.riskPct : opts.riskPct;
     // SMALL-ACCOUNT GUARDRAILS (owner 09-08): the selected % only applies when the
     // account can actually carry it — under $2,000 equity the effective risk is capped
-    // at 2%, and at $600 or less it's capped at 0.5%. The trade is NEVER skipped over
-    // this; the size just respects the cap. (The connect UI shows the same reminders.)
+    // at 2%, and at $600 or less it's capped at 0.5%. Automated entries sit out when even
+    // the smallest tradable size exceeds that cap.
     if (a.equity < 2000) acctRisk = Math.min(acctRisk, 2);
     if (a.equity <= 600) acctRisk = Math.min(acctRisk, 0.5);
     const s = sizeFromRisk({ canonical, entry: opts.entry, stop, equity: a.equity, riskPct: acctRisk, floorToMinLot: true });
     if (!s.ok || !(s.lots > 0)) { fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "skipped", reason: s.reason || "size_too_small" }); await logEvent(opts.userId, { symbol: canonical, side: opts.side, status: "skipped", reason: `${opts.source}: size_skip ${s.reason || "size_too_small"}`.slice(0, 60), account_id: a.accountId }); return; }
-    // GENX 3.x WIDE-STOP GUARD (owner 09-16, stop cap removed for 3.x): the minimum-lot floor must not turn a wide
-    // structural stop into an oversized loss on a small account. If the floored lot would lose more than 1.5x the
-    // account's own risk amount at the stop, this account sits the trade out (logged). Risk % itself is unchanged.
-    if (opts.source.startsWith("genx3:") && s.estLossAtStop > 1.5 * s.riskAmount) {
+    // The ticket displays the minimum tradeable lot. For automation this
+    // is a hard ceiling on risk, even before fetching the final quote.
+    if (policy && s.estLossAtStop > s.riskAmount) {
       await logEvent(opts.userId, { symbol: canonical, side: opts.side, qty: s.lots, status: "skipped", reason: `${opts.source}: min_lot_over_risk`.slice(0, 60), account_id: a.accountId });
       fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "skipped", lots: s.lots, reason: `min_lot_over_risk: $${s.estLossAtStop} at stop vs $${s.riskAmount} risk` });
       return;
@@ -673,7 +713,7 @@ export async function placeOnActiveAccounts(opts: {
       // TP silently dropped by the broker — "WHY IS THERE NO TAKE PROFIT???"). Some
       // TradeLocker routes accept the order but drop a bracket leg with no error, so
       // the SL/TP the signal promised MUST be confirmed on the broker position.
-      r = await placeOnAccount({ env: a.env, token: a.token, accNum: a.accNum, accountId: a.accountId, connId: a.connId }, canonical, opts.side, lots, stop, tp, verifyBracketsInline, { equity: a.equity, riskPct: acctRisk }, opts.maxEntry ?? null);
+      r = await placeOnAccount({ env: a.env, token: a.token, accNum: a.accNum, accountId: a.accountId, connId: a.connId }, canonical, opts.side, lots, stop, tp, verifyBracketsInline, { equity: a.equity, riskPct: acctRisk }, opts.maxEntry ?? null, null, null, policy);
     } catch (e) {
       // The order request THREW (e.g. a network timeout AFTER the broker may already have
       // filled). Never assume it failed and never abort the rest of the fan-out — log an
@@ -696,7 +736,7 @@ export async function placeOnActiveAccounts(opts: {
     if (!r.ok && !r.deferred && /margin/i.test(String(r.error)) && lots > 0.011) {
       if (tlog) await logTrade(tlog, { account_id: a.accountId, user_id: opts.userId, symbol: canonical, phase: "entry_submitted", reason: `${opts.source}:margin_fallback`, price: opts.entry, qty: 0.01, detail: { originalLots: lots, originalError: String(r.error).slice(0, 120) } });
       try {
-        const r2 = await placeOnAccount({ env: a.env, token: a.token, accNum: a.accNum, accountId: a.accountId, connId: a.connId }, canonical, opts.side, 0.01, stop, tp, verifyBracketsInline, { equity: a.equity, riskPct: acctRisk }, opts.maxEntry ?? null);
+        const r2 = await placeOnAccount({ env: a.env, token: a.token, accNum: a.accNum, accountId: a.accountId, connId: a.connId }, canonical, opts.side, 0.01, stop, tp, verifyBracketsInline, { equity: a.equity, riskPct: acctRisk }, opts.maxEntry ?? null, null, null, policy);
         if (r2.ok) { r = r2; fallbackNote = " · margin_fallback_0.01"; }
       } catch {
         if (reserveOne) await markReservation(tlog, a.accountId, goldResvKey(canonical, opts.side), "unknown");
@@ -721,8 +761,8 @@ export async function placeOnActiveAccounts(opts: {
     // treated as a confirmed fill.
     if (reserveOne) await markReservation(tlog, a.accountId, goldResvKey(canonical, opts.side), r.positionId ? "filled" : "active", r.orderId, r.positionId);
     await logEvent(opts.userId, { symbol: canonical, side: opts.side, qty: r.qty, status: "placed", reason: `${opts.source}${r.note}${fallbackNote}`.slice(0, 60), order_id: r.orderId, account_id: a.accountId, entry: opts.entry, stop, tp: tp });
-    fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "placed", qty: r.qty, lots: r.qty, estLossAtStop: s.estLossAtStop, orderId: r.orderId });
-    if (tlog) await logTrade(tlog, { account_id: a.accountId, user_id: opts.userId, symbol: canonical, phase: "entry_confirmed", reason: opts.source, position_id: r.positionId, price: opts.entry, qty: r.qty, detail: { latencyMs: Date.now() - t0, orderId: r.orderId, estLossAtStop: s.estLossAtStop } });
+    fills.push({ accountId: a.accountId, accNum: a.accNum, name: a.name, environment: a.env, status: "placed", qty: r.qty, lots: r.qty, estLossAtStop: r.estLossAtStop ?? s.estLossAtStop, orderId: r.orderId });
+    if (tlog) await logTrade(tlog, { account_id: a.accountId, user_id: opts.userId, symbol: canonical, phase: "entry_confirmed", reason: opts.source, position_id: r.positionId, price: opts.entry, qty: r.qty, detail: { latencyMs: Date.now() - t0, orderId: r.orderId, estLossAtStop: r.estLossAtStop ?? s.estLossAtStop } });
     placed += 1;
     // FLOW CREDITS PER TRADE — collected now that an order is actually on the account (owner 09-29), once
     // per member per fire however many accounts filled. Billing never undoes a fill: a fee that cannot be

@@ -1,11 +1,12 @@
-import { MODES, type Mode, type Row } from "@/lib/genxCompute";
+import { clearsCallFloor } from "@/lib/genx/entryQuality";
+import { genxConservativeGate, MODES, type Mode, type Row } from "@/lib/genxCompute";
 import { CONFIRM_IV } from "@/lib/genxConfirm";
 import { hourlyStack, stackAgrees } from "@/lib/genx/trendGate";
 import { inWeekendCloseWindow, inScanQuietWindow } from "@/lib/flow/autoExec";
 import { type FxPair, U, units } from "@/lib/genfx/pairs";
 import { readFromSeries, genfxOf } from "@/lib/genfx/compute";
 import { confirmFromCandles, type Candle } from "@/lib/genfx/confirm";
-import { decideFxEntry, sameSetupZone, scanKey, zoneKey, zoneOf, zoneAction, zoneBand, throughStop, gradeCandle, ENTRY_FLOOR_RR, ARM_MAX_MS, ZONE_TTL_MS, FORMING_TTL_MS, GRADE_EXPIRY_MS } from "@/lib/genfx/decide";
+import { decideFxEntry, sameSetupZone, scanKey, zoneKey, zoneOf, zoneAction, zoneBand, gradeCandle, ENTRY_FLOOR_RR, ARM_MAX_MS, ZONE_TTL_MS, FORMING_TTL_MS, GRADE_EXPIRY_MS } from "@/lib/genfx/decide";
 import { judgeSignal, noiseRoom, slopeFrom15m, fxChoch, fxBreaker, type StopRow } from "@/lib/genfx/guards";
 
 /**
@@ -403,7 +404,7 @@ export async function replay(pair: FxPair, base: Bar[], params: ReplayParams = {
   const warmup = Math.max(params.warmupBars ?? 0, 600);
   const zone = params.zone || "UTC";
   const touch = units(pair, U.zoneTouch);
-  const confirmBuf = units(pair, U.confirmBuf);
+
 
   // Every timeframe any horizon reads, built once from the 5-minute base.
   const tfs = new Set<string>(["5min", "15min", "1h"]);
@@ -458,6 +459,8 @@ export async function replay(pair: FxPair, base: Bar[], params: ReplayParams = {
   const over = (a: SimAlert, T: number) => { if (a.kind === "zone" && (a.outcome === "win" || a.outcome === "loss")) ended.push({ mode: a.mode, side: a.side, entry_low: a.entry_low, entry_high: a.entry_high, at: T, outcome: a.outcome }); };
   /** `level`: the price the candle's range had to reach for an entry made inside it (an armed setup's pull-back; a page setup's is its own entry). */
   const enter = (a: SimAlert, i: number, T: number, fill: number, intrabar: boolean, b: Bar, via: NonNullable<EnterEvent["via"]>, level?: number) => {
+    if (!clearsCallFloor(a.side, fill, a.stop, a.tp1)) return;
+    if (a.kind === "zone" && (fill < a.entry_low || fill > a.entry_high)) return;
     a.state = "entered"; a.changedAt = T; a.enterPrice = fill;
     // How far past the level the candle went: under one unit is a bare touch.
     const ref = a.kind === "zone" ? a.entry : level ?? null;
@@ -549,20 +552,15 @@ export async function replay(pair: FxPair, base: Bar[], params: ReplayParams = {
         // come back by then was let go a second or two later — a full candle before this step.
         if (a.armedAt != null && T - a.armedAt > ARM_MAX_MS) { drop(k, a, "invalidated", T); continue; }
         // Within those five minutes "is the price worth taking yet?" is asked on every pass, so a pullback
-        // that came and went INSIDE this candle was taken — at the first price that paid 0.8 to 1 or was
-        // back in the zone, whichever the pullback reached first.
+        // that came and went inside this candle qualifies only at the full remaining reward floor.
         if (!quietInside && a.armedAt != null && a.armedAt < T && a.tp1 != null) {
           const sell = a.side === "sell";
           const cap = (a.tp1 + ENTRY_FLOOR_RR * a.stop) / (1 + ENTRY_FLOOR_RR);
-          const zLo = Math.min(a.entry_low, a.entry_high), zHi = Math.max(a.entry_low, a.entry_high);
-          const buf = Math.max(confirmBuf, (zHi - zLo) * 0.15);
-          // A hair inside the price that pays exactly 0.8 to 1: AT it, whether the sum comes to 0.8 or to
-          // 0.79999999 is a matter of floating point, and placement's "is it chased?" would toss a coin.
           const hair = pair.pip * 0.001;
-          const takeAt = sell ? Math.min(cap, zLo - buf) + hair : Math.max(cap, zHi + buf) - hair;
+          const takeAt = sell ? cap + hair : cap - hair;
           const reached = sell ? b.h >= takeAt : b.l <= takeAt;
           const fill = sell ? Math.max(b.o, takeAt) : Math.min(b.o, takeAt);
-          if (reached && !throughStop(fill, a.stop, a.tp1, a.entry_low, a.entry_high)) { enter(a, i, T, fill, true, b, "pullback", takeAt); continue; }
+          if (reached && decideFxEntry(pair, { armed: true, confState: "ARMED", lp: fill, entryLow: a.entry_low, entryHigh: a.entry_high, stop: a.stop, tp1: a.tp1, armedAtMs: a.armedAt, nowMs: T }).do === "enter") { enter(a, i, T, fill, true, b, "pullback", takeAt); continue; }
         }
         // At the candle's close the quiet window has begun: no confirmation is read and nothing is entered at the close.
         if (quiet) continue;
@@ -589,7 +587,7 @@ export async function replay(pair: FxPair, base: Bar[], params: ReplayParams = {
       // older; one still showing is refreshed; one shown again the same day comes back; one entered or
       // broken stays used — today, and for twelve hours across midnight.
       const z = zoneOf(g);
-      if (z && zoneAction(pair, z.side, z.entry, z.stop, price) !== "invalidate") {
+      if (z && !String(g.action).startsWith("WAIT_") && zoneAction(pair, z.side, z.entry, z.stop, price) !== "invalidate") {
         const key = zoneKey(pair, mode, z.side, z.entry, T);
         for (let k = open.length - 1; k >= 0; k--) { const a = open[k]; if (a.state === "zone" && a.mode === mode && a.side === z.side && a.key !== key) drop(k, a, "replaced", T); }
         const band = zoneBand(pair, z.entry);
@@ -614,6 +612,7 @@ export async function replay(pair: FxPair, base: Bar[], params: ReplayParams = {
       const st = String(g.engine_state || "");
       if ((st !== "TRADE_READY" && st !== "DEVELOPING_SETUP") || g.entry_low == null || g.entry_high == null || g.stop_loss == null) continue;
       const side: "buy" | "sell" = String(g.action).includes("SELL") ? "sell" : "buy";
+      if (!genxConservativeGate({ ...g, side }).ok || !clearsCallFloor(side, st === "TRADE_READY" ? price : g.entry, g.stop_loss, g.tp1)) continue;
       const key = scanKey(pair, mode, side, g.entry_low, g.entry_high, T);
       if (alerts.has(key)) continue;
       if (twinOf(mode, { side, entry_low: g.entry_low, entry_high: g.entry_high })) continue;

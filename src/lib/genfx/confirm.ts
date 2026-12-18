@@ -162,5 +162,9 @@ export async function confirmFxEntry(opts: {
   const live = opts.desk && numOk(quoted) && !livePriceSane(quoted, rows).ok ? null : quoted;
   const candles: Candle[] = rows.map((r) => ({ o: +r.open, h: +r.high, l: +r.low, c: +r.close }));
   const d = confirmFromCandles(pair, { side, zoneLo, zoneHi, inv, candles, live: numOk(live) ? live : null, noMomentum: opts.noMomentum });
+  // We can invalidate from a closed candle alone. Its close cannot stand in for the executable quote.
+  if (opts.desk && d.state === "CONFIRMED" && !numOk(live)) {
+    return { ...base, state: "NO_DATA", detail: "Waiting for a current quote.", price: null, enter: null };
+  }
   return { ...d, ...base };
 }

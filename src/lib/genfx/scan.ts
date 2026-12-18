@@ -1,3 +1,4 @@
+import { clearsCallFloor } from "@/lib/genx/entryQuality";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MODES, genxConservativeGate, type Mode } from "@/lib/genxCompute";
 import { sendTelegram } from "@/lib/telegram";
@@ -196,7 +197,7 @@ async function armedUserIds(admin: Admin, pair: FxPair, ctl: GenfxControl): Prom
  * scan, the fast watch's candle read, and the fast watch's price-only look at an armed setup.
  * Returns what happened, or null when another process got there first.
  */
-export async function actOnForming(admin: Admin, ctl: GenfxControl, pair: FxPair, row: FxAlert, confState: string, lp: number | null, enterPx: number | null, deps: { place?: typeof placeGenfx; nowMs?: number } = {}): Promise<string | null> {
+export async function actOnForming(admin: Admin, ctl: GenfxControl, pair: FxPair, row: FxAlert, confState: string, lp: number | null, _enterPx: number | null, deps: { place?: typeof placeGenfx; nowMs?: number } = {}): Promise<string | null> {
   const nowMs = deps.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const armedNow = !!row.enter_sent_at;
@@ -205,18 +206,21 @@ export async function actOnForming(admin: Admin, ctl: GenfxControl, pair: FxPair
   const lv = { entry_low: row.entry_low, entry_high: row.entry_high, stop: row.stop, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3, invalidation: row.invalidation };
 
   if (act.do === "arm") {
-    // Chased on the first confirmation: announce once, stay pending, wait five minutes for the pullback.
+    if (row.quality_ok === false) return "quality_blocked";
+    // On forming rows the legacy enter_sent_at column is the pullback clock only.
     const { data: won } = await admin.from("genfx_alerts").update({ enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso })
       .eq("id", row.id).eq("state", "forming").is("enter_sent_at", null).select("id");
     if (!won?.length) return null;
-    await say(ctl, enterMsg(pair, row.side, row.mode, lv, lp, false));
+    await say(ctl, `⏳ <b>GEN FX · ${pair.name} · ${row.side.toUpperCase()} · WAIT</b>\nPrice moved away. Wait up to five minutes for a better price and a separate entry alert.`);
     return `arm:${act.reason}`;
   }
   if (act.do === "enter") {
-    const { data: won } = await admin.from("genfx_alerts").update({ state: "entered", enter_price: enterPx ?? lp, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso })
-      .eq("id", row.id).eq("state", "forming").select("id");
-    if (!won?.length) return null;
-    if (!armedNow) await say(ctl, enterMsg(pair, row.side, row.mode, lv, lp, false));
+    if (row.quality_ok === false || !clearsCallFloor(row.side, lp, row.stop, row.tp1)) return "quality_blocked";
+    const claim = admin.from("genfx_alerts").update({ state: "entered", enter_price: lp, enter_sent_at: nowIso, last_checked_at: nowIso, updated_at: nowIso })
+      .eq("id", row.id).eq("state", "forming");
+    const { data: won, error } = await (row.enter_sent_at ? claim.eq("enter_sent_at", row.enter_sent_at) : claim.is("enter_sent_at", null)).select("id");
+    if (error || won?.length !== 1) return null;
+    await say(ctl, enterMsg(pair, row.side, row.mode, lv, lp, false));
     try { await (deps.place ?? placeGenfx)({ pair: pair.key, signalKey: row.dedupe_key, side: row.side, mode: row.mode, entryLow: row.entry_low, entryHigh: row.entry_high, stop: row.stop, tp: row.tp1, setup: "scanner", confidence: row.confidence, alertId: row.id }); } catch { /* placement is best-effort */ }
     return `enter:${act.reason}`;
   }
@@ -340,8 +344,7 @@ export async function scannerStep(admin: Admin, ctl: GenfxControl, pair: FxPair,
   const dedupeKey = scanKey(pair, mode, side, g.entry_low, g.entry_high, nowMs);
   out.dedupe = dedupeKey;
 
-  // The conservative confluence verdict is stored with the call, as gold stores it. Since 09-22 it
-  // gates nobody (conservative differs by its loss cool-down alone); it is kept as a record.
+  // Reject a new call before the first charge or announcement. Pending rows keep their stored verdict.
   const q = genxConservativeGate({ confidence_score: g.confidence_score, momentum: g.momentum, market_structure: g.market_structure, action: g.action, side, entry: g.entry, stop_loss: g.stop_loss, tp1: g.tp1, session: g.session, entry_profile: g.entry_profile });
   out.quality_ok = q.ok;
 
@@ -350,6 +353,8 @@ export async function scannerStep(admin: Admin, ctl: GenfxControl, pair: FxPair,
   const row = existing.data as FxAlert | null;
 
   if (!row) {
+    if (!q.ok) return done(`quality_blocked:${q.reason}`);
+    if (!clearsCallFloor(side, engineState === "TRADE_READY" ? price : g.entry, g.stop_loss, g.tp1)) return done("trigger_rr");
     // Not knowing whether this setup has already been called is not grounds to call it again.
     let twin: FxAlert | null;
     try { twin = await findSameSetup(admin, pair, mode, { side, entry_low: g.entry_low, entry_high: g.entry_high }); } catch { return done("alerts_unreadable"); }

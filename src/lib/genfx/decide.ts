@@ -1,3 +1,4 @@
+import { CALL_MIN_R, PULLBACK_MS, decideCall, type CallInput } from "@/lib/genx/entryQuality";
 import { type Mode } from "@/lib/genxCompute";
 import { type FxPair, U, units, px } from "@/lib/genfx/pairs";
 
@@ -16,9 +17,8 @@ export function rewardRisk(entry: number | null, stop: number | null, tp: number
   return Math.abs(tp - entry) / risk;
 }
 
-// ── watchTick.decideGoldEntry ────────────────────────────────────────────────────────────────────
-export const ENTRY_FLOOR_RR = 0.8;        // take the trade at 0.8:1 or better; below it, wait for a pullback
-export const ARM_MAX_MS = 5 * 60_000;     // wait five minutes for that pullback, then let it go
+export const ENTRY_FLOOR_RR = CALL_MIN_R;
+export const ARM_MAX_MS = PULLBACK_MS;
 
 /** Is `lp` at or beyond the stop for a trade this way? The side is read from where the target sits. */
 export function throughStop(lp: number | null, stop: number | null, tp1: number | null, entryLow: number | null, entryHigh: number | null): boolean {
@@ -28,43 +28,9 @@ export function throughStop(lp: number | null, stop: number | null, tp1: number 
   return ref > stop ? lp <= stop : lp >= stop;          // a buy's stop is below it, a sell's above
 }
 
-/**
- * Enter now, arm and wait for a pullback, abandon, or keep waiting. `armed` = already announced once.
- *
- * TWO DIFFERENCES FROM GENX, on purpose.
- *   • Reward ÷ risk is measured with absolute distances, so a price that has gone THROUGH the stop
- *     reads as a tiny risk and a huge reward — "10 to 1, take it" — and GENX's rule enters. Gold's
- *     placement refuses that order a step later, so no trade is lost there, but the call itself is
- *     recorded as entered at a price beyond its own stop. Here a price at or through the stop is never
- *     an entry: the setup waits (a candle closing beyond its invalidation ends it).
- *   • An armed setup's five minutes are five minutes. GENX asks "is the price worth taking?" before it
- *     asks "has the time run out?", which is the same thing while a watch looks every second — and is
- *     not after a gap: a setup armed at 4:12pm New York, frozen through the daily close, would be
- *     entered at 7pm on the first price that qualified. Here the clock is asked first.
- */
-export function decideFxEntry(pair: FxPair, o: {
-  armed: boolean; confState: string; lp: number | null;
-  entryLow: number | null; entryHigh: number | null; stop: number | null; tp1: number | null;
-  armedAtMs: number; nowMs: number;
-}): { do: "enter" | "arm" | "invalidate" | "wait"; reason: string } {
-  if (o.confState === "INVALIDATED") return { do: "invalidate", reason: "invalidated" };
-  // (Written so that an arming time nobody can read — NaN — counts as expired, not as "never expires".)
-  if (o.armed && !(o.nowMs - o.armedAtMs <= ARM_MAX_MS)) return { do: "invalidate", reason: "arm_expired_5min" };
-  if (throughStop(o.lp, o.stop, o.tp1, o.entryLow, o.entryHigh)) return { do: "wait", reason: "through_stop" };
-  const rr = rewardRisk(o.lp, o.stop, o.tp1);
-  const zLo = Math.min(Number(o.entryLow), Number(o.entryHigh));
-  const zHi = Math.max(Number(o.entryLow), Number(o.entryHigh));
-  const floor = units(pair, U.confirmBuf);
-  const buf = Number.isFinite(zHi - zLo) ? Math.max(floor, (zHi - zLo) * 0.15) : floor;
-  const inZone = o.lp != null && Number.isFinite(zLo) && o.lp >= zLo - buf && o.lp <= zHi + buf;
-  const takeable = inZone || (rr != null && rr >= ENTRY_FLOOR_RR);
-  if (!o.armed) {
-    if (o.confState !== "CONFIRMED") return { do: "wait", reason: "pending:" + o.confState };
-    if (takeable) return { do: "enter", reason: "confirmed_rr_ok" };
-    return { do: "arm", reason: "chased_below_floor" };
-  }
-  if (takeable) return { do: "enter", reason: "pullback_to_entry" };
-  return { do: "wait", reason: "armed_waiting" };
+/** Confirmation and expiry policy are shared with gold. The zone tolerance scales with the instrument. */
+export function decideFxEntry(pair: FxPair, o: CallInput) {
+  return decideCall(o, units(pair, U.confirmBuf));
 }
 
 // ── watchTick.sameSetupZone ──────────────────────────────────────────────────────────────────────
