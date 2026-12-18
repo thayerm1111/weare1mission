@@ -38,7 +38,7 @@ export type PlayView = {
     flow?: { h4: string; h1: string; dir: string; aligned: boolean };
     timeframes?: { tf: string; trend: string; confirmed: number; total: number; checklist: { label: string; ok: boolean }[]; unavailable?: boolean }[];
     timeframeConfirmations?: PlayDiagnostics["timeframeConfirmations"];
-    verdict?: string; status?: "setup" | "no_trade"; grade?: string | null; gate_score?: number; no_trade_reason?: string;
+    verdict?: string; gate_decision?: string; status?: "setup" | "no_trade"; grade?: string | null; gate_score?: number; no_trade_reason?: string;
     mode?: "institutional" | "accelerator"; momentum_rating?: string; trend_rating?: string; chased?: boolean; chase_note?: string;
   };
 };
@@ -75,7 +75,19 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
   const targets = targetsWithR(s);
   const hasLevels = a.kind !== "none" && fin(s.entry) && fin(s.stopLoss);
   const limit = String(r.orderType).toLowerCase() === "limit";
-  const best = targets.reduce<number | null>((m, x) => (x.r != null && (m == null || x.r > m) ? x.r : m), null);
+  const firstR = targets[0]?.r;
+  const canTrack = s.gate_decision === "TRADE" && s.status === "setup" && a.kind === "setup" && !s.chased && r.marketClosed === false &&
+    r.status === "open" && /^(market|limit)$/i.test(r.orderType) && hasLevels && targets.length > 0 && !!r.as_of;
+  const age = Date.now() - Date.parse(r.as_of ?? "");
+  const canReview = canTrack && !limit && age >= 0 && age < 900_000 && !!ticket;
+  const nextAction = t.resolved ? "This is a historical result." :
+    r.marketClosed ? "Get a fresh read after the market opens." :
+    a.kind !== "setup" ? s.no_trade_reason || "Wait for a fresh setup on closed candles." :
+    s.chased ? "Price has moved too far from entry. Get a fresh read." :
+    !canTrack ? "Older or incomplete analysis. Get a fresh read." :
+    limit ? "Watch the limit price. An instant order would use a different entry." :
+    !canReview ? "Entry review expired or unavailable. Get a fresh read." :
+    "Verify the current price, stop and account risk before confirming.";
   const when = Number.isFinite(madeMs) ? new Date(madeMs).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : r.asOf;
 
   // The play's own candles, with its own levels. Their stamps are the feed's clock: distances only, never a clock time.
@@ -95,7 +107,7 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
     ? "No confirmed setup. Wait for a clearer opportunity."
     : a.kind === "idea"
       ? `Waiting for confirmation. ${s.no_trade_reason || "The market has not confirmed this idea."} Levels are for reference.`
-      : `${a.side} ${limit ? "at the limit entry" : "around the entry"}${best != null ? ` · up to ${best}R` : ""}.`;
+      : `Saved ${a.side?.toLowerCase()} plan${firstR != null ? ` · first target ${firstR}R before costs` : ""}.`;
 
   const quality = fin(s.gate_score) ? s.gate_score : null;
   const visionBias = a.side === "Buy" ? "buy" as const : a.side === "Sell" ? "sell" as const :
@@ -122,6 +134,7 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
     else if (limit && fin(generationPrice) && side === "buy" && generationPrice > s.entry) chartHeadline = "Waiting for a dip to buy.";
     else chartHeadline = a.kind === "idea" ? "Watching a possible " + side + "." : "Review the " + side + " setup.";
   }
+  if (!t.resolved && a.kind === "idea") chartHeadline = "Wait for confirmation.";
   const goodChecks = (s.checklist ?? []).filter(x=>x.ok).length;
   const factList:VisionFact[]=[
     {label:"HIGHER TF",value:s.bias||"Not confirmed",tone:toneOf(s.bias)},
@@ -147,11 +160,16 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
         </div>
       </header>
 
+      <div role="status" style={{borderLeft:"3px solid "+(canReview?"#57b9fc":"#d6ae68"),padding:"5px 14px",lineHeight:1.45}}>
+        <strong>{t.resolved ? "History" : canReview ? "Ready for review" : canTrack && limit ? "Limit watch" : "Wait"}</strong>
+        <p style={{marginTop:4,fontSize:14}}>{nextAction}</p>
+        <small className="om-faint">Saved {when}</small>
+      </div>
       {isSimple ? <MarketStory compact headline={chartHeadline} market={r.name || r.symbol} lean direction={storyDirection(visionBias)} feed="recorded"
         stage={t.resolved ? "finished" : a.kind === "setup" ? "review" : a.kind === "idea" ? "forming" : "looking"}
         stamp={r.marketClosed ? "Market closed at analysis" : "At analysis"}
         next={t.resolved ? r.status === "loss" ? "This plan reached its stop." : "This plan reached a target." :
-          r.marketClosed ? "Get a new read when the market opens." : a.kind === "setup" ? "Check the entry and stop against the market now."
+          r.marketClosed ? "Get a new read when the market opens." : a.kind === "setup" ? nextAction
           : a.kind === "idea" ? "Wait for confirmation before using these prices." : "Wait for a clearer setup."}/> : <VisionDirection product="OM AI PLAYS" bias={visionBias}
         eyebrow="ONE MISSION / MULTI-MARKET SIGNAL INTELLIGENCE"
         status={r.marketClosed?"MARKET CLOSED":"SAVED SIGNAL"}
@@ -185,23 +203,21 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
             : <div data-kind="target"><dt>Target</dt><dd>—</dd></div>}
         </dl>
         {s.invalidation && <p className="om-play-simple-invalidation"><strong>Cancel this idea if:</strong> {s.invalidation}</p>}
-        {hasLevels && copy && <div className="om-vision-copy">{copy}</div>}
+        {canTrack && copy && <div className="om-vision-copy">{copy}</div>}
       </details> : <VisionLevels symbol={r.symbol} dec={chart.dec} entry={hasLevels?s.entry:null}
         stop={hasLevels?s.stopLoss:null} targets={hasLevels?s.takeProfits:[]}
         rr={targets[0]?.r ?? null} reference={a.kind!=="setup"}/>}
-      {!isSimple && hasLevels && copy&&<div className="om-vision-copy">{copy}</div>}
+      {!isSimple && canTrack && copy&&<div className="om-vision-copy">{copy}</div>}
       {!isSimple && <p className="om-play-decision">{decision}</p>}
       {s.chased && r.status === "open" && <p className="om-play-note" role="note"><b>Price has moved past the ideal entry.</b> {s.chase_note}</p>}
 
       {share}
 
-      {ticket && (
-        <section className="om-play-next" aria-label="Execute this signal">
+      {canReview && coherentPlan && (
+        <section className="om-play-next" aria-label="Review this signal">
           <details className="om-play-order">
-            <summary className="om-play-order-summary"><span>Execute {a.side?.toUpperCase()}{a.kind === "idea" ? " · manual override" : ""}</span><ChevronDown aria-hidden="true" /></summary>
-            {/* Opening the ticket only reviews accounts and risk. Its existing confirmation places the order. */}
-            {/* A play whose levels were already reached is history: placing it now is a new trade at today's price. */}
-            {t.resolved && <p className="om-play-note" role="note"><b>Price has already reached {r.status === "win" ? "a target" : "the stop"} for this play.</b> Placing it now is a new trade at today&rsquo;s price, sized on today&rsquo;s accounts.</p>}
+            <summary className="om-play-order-summary"><span>Execute {a.side?.toUpperCase()} · review risk</span><ChevronDown aria-hidden="true" /></summary>
+            {/* Opening the ticket only reviews accounts and risk. */}
             {ticket}
           </details>
         </section>
@@ -216,12 +232,12 @@ export function PlayDetail({ r, madeMs, checking, onCheck, updating, onUpdate, u
         <div>
           <p className="om-label">Since it was made · price against its levels</p>
           <p className={t.tone === "pos" ? "om-pos" : t.tone === "neg" ? "om-neg" : undefined}><b>{t.label}</b>{r.hitAt && t.resolved ? <span className="om-faint"> · {new Date(r.hitAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span> : null}</p>
-          <p className="om-label">{t.note}</p>
+          <p className="om-label">{canTrack || t.resolved ? t.note : "Saved for reference. Excluded from the confirmed setup record."}</p>
         </div>
         {r.status === "open" && a.kind !== "none" && (
           <div className="om-play-track-acts">
             <button type="button" className="om-btn-quiet" onClick={onUpdate} disabled={updating} title="Re-reads the market for this play. Free.">{updating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Activity aria-hidden="true" />}Get update</button>
-            <button type="button" className="om-btn-quiet" onClick={onCheck} disabled={checking} title="Measures the play's levels against price since it was made. Free.">{checking ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Check result</button>
+            {canTrack && <button type="button" className="om-btn-quiet" onClick={onCheck} disabled={checking} title="Measures the play's levels against price since it was made. Free.">{checking ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Check result</button>}
           </div>
         )}
       </section>

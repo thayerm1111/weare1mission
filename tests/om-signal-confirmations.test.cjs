@@ -23,7 +23,7 @@ const rowsFor = (count = 80, direction = "up") => Array.from({ length: count }, 
 });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-function routeHarness({ diagnostics = "success", forceRelease = false, diagnosticTrend = "up" } = {}) {
+function routeHarness({ diagnostics = "success", proposal = {}, forceRelease = false, diagnosticTrend = "up" } = {}) {
   const calls = { series: [], model: [], creditGate: [], charge: [], gate: [], logged: [], phase: [] };
   let observing = false;
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now() { return NOW; } }
@@ -76,7 +76,7 @@ function routeHarness({ diagnostics = "success", forceRelease = false, diagnosti
       return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({
         direction: "LONG", setup: "Pullback", bias: "Bullish", entry: 178, stopLoss: 174,
         takeProfits: [188, 192, 198], confidence: "High", timeframe: "Intraday",
-        rationale: "A test read of the supplied candles.", invalidation: "Below the stop.",
+        rationale: "A test read of the supplied candles.", invalidation: "Below the stop.", ...proposal,
       }) }] }), { status: 200, headers: { "content-type": "application/json" } });
     },
   });
@@ -191,4 +191,15 @@ test("optional feeds start concurrently and share a short deadline without block
   assert.equal(started, 5);
   assert.ok(Date.now() - begin < 500, "one shared short deadline, not five serial waits");
   assert.ok(result.every((frame) => frame.unavailable && frame.reason === "unavailable"));
+});
+
+test("an invalid proposal cannot be repaired into a trade or recorded as a success", async () => {
+  for(const proposal of [{direction:"SHORT"},{direction:"NEUTRAL"},{entry:182},{stopLoss:185},{takeProfits:[183,192,198]},{takeProfits:[190,189,201]},{entry:160,stopLoss:156,takeProfits:[172,174,180]}]) {
+    const h=routeHarness({forceRelease:true,proposal});
+    const {signal}=await h.run();
+    assert.equal(signal.status,"no_trade");
+    assert.equal(signal.gate_decision,"NO_TRADE");
+    assert.equal(h.calls.logged.length,0);
+    if(proposal.takeProfits?.[0]===183) assert.equal(signal.takeProfits[0],183);
+  }
 });

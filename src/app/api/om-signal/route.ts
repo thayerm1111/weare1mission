@@ -323,7 +323,7 @@ export async function POST(req: NextRequest) {
     m5 = cleanRows(Array.isArray(r5) ? r5 : null);
     const f4 = cleanRows(Array.isArray(r4h) ? r4h : null);
     const f1 = cleanRows(Array.isArray(r1h) ? r1h : null);
-    flow = combineFlow(trendOf(f4), trendOf(f1));
+    flow = combineFlow(trendOf(closedBars(f4)), trendOf(closedBars(f1)));
   } else {
     const rowsRes = await fetchSeries(td, sty.interval, 80, mdKey, fresh);
     observationFeeds.set(sty.interval, rowsRes);
@@ -368,7 +368,7 @@ export async function POST(req: NextRequest) {
   } else if (!isScalp) {
     const htfRes = await fetchSeries(td, sty.htf, 60, mdKey, fresh);
     observationFeeds.set(sty.htf, htfRes);
-    const htf = Array.isArray(htfRes) ? cleanRows(htfRes) : null;
+    const htf = Array.isArray(htfRes) ? closedBars(cleanRows(htfRes)) : null;
     if (htf && htf.length > 20) {
       const hc = htf.map((v) => +v.close);
       const hp = hc[hc.length - 1], hs20 = sma(hc, 20), hs50 = sma(hc, 50);
@@ -445,7 +445,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const recent = rows.slice(-40);
+  const completed = rows.slice(0,-1);
+  const recent = completed.slice(-40);
   const series = recent.map((v) => `${f(+v.open)},${f(+v.high)},${f(+v.low)},${f(+v.close)}`).join(" | ");
 
   const methodLine =
@@ -466,13 +467,13 @@ export async function POST(req: NextRequest) {
 ${methodLine}
 ${confLine}
 ${scalpDirective}
-Build the play: 1) align with the ${sty.htfLabel} bias; 2) identify the draw on liquidity / next objective; 3) place entry at a valid point of interest confirmed by displacement/structure, in the correct premium/discount zone; 4) stop-loss just beyond the level that invalidates it; targets at liquidity / opposing range / next imbalance. Aim for clean R:R (≥1:2 when possible).
+Build the play: 1) align with the ${sty.htfLabel} bias; 2) identify the draw on liquidity / next objective; 3) place entry at a valid point of interest confirmed by displacement/structure, in the correct premium/discount zone; 4) stop-loss just beyond the level that invalidates it; targets at liquidity / opposing range / next imbalance. Use actual objectives. The first target must cover ${isAccel ? 1.8 : 2.5} times risk or stay neutral.
 
-ALWAYS return a directional call — LONG or SHORT. Never return NEUTRAL. This is a WITH-TREND engine: you trade in the direction of the higher-timeframe flow, NEVER against it. Buying a downtrend or shorting an uptrend is prohibited.
+Return NEUTRAL when a valid entry, invalidation or real liquidity target is missing. Never extend a target just to satisfy a reward ratio. For NEUTRAL include the missing confirmation in rationale and return null for prices and [] for takeProfits. This is a WITH-TREND engine: you trade in the direction of the higher-timeframe flow, NEVER against it. Buying a downtrend or shorting an uptrend is prohibited.
 
-DIRECTION IS ${leanDir}. ${trendLocked
+For a directional setup the preferred side is ${leanDir}. ${trendLocked
   ? `The higher-timeframe flow is ${htfTrend.toUpperCase()}, so this MUST be a ${leanDir} — a with-trend continuation. ${strongTrend
-      ? `This is a STRONG, aligned trend with momentum behind it, so you may enter EITHER of two ways — pick whichever the CURRENT price action actually offers, do not invent one that isn't there: (a) PULLBACK — ${leanDir === "SHORT" ? "sell a rally UP into a premium POI (bearish order block, unfilled bearish FVG, broken support now resistance, or the 0.62–0.79 retracement of the last down-leg)" : "buy a dip DOWN into a discount POI (bullish order block, unfilled bullish FVG, reclaimed resistance now support, or the 0.62–0.79 retracement of the last up-leg)"}; OR (b) BREAKOUT CONTINUATION — if price is breaking structure to a fresh ${leanDir === "SHORT" ? "low" : "high"} with displacement and NO clean pullback is on offer, enter the break itself at market, with the stop tucked just ${leanDir === "SHORT" ? "above the broken low (now resistance)" : "below the broken high (now support)"}. When a strong trend is running and not retracing, the break IS the entry — do not sit out the move waiting for a pullback that isn't coming.`
+      ? `This is a STRONG, aligned trend with momentum behind it, so you may enter EITHER of two ways — pick whichever the CURRENT price action actually offers, do not invent one that isn't there: (a) PULLBACK — ${leanDir === "SHORT" ? "sell a rally UP into a premium POI (bearish order block, unfilled bearish FVG, broken support now resistance, or the 0.62–0.79 retracement of the last down-leg)" : "buy a dip DOWN into a discount POI (bullish order block, unfilled bullish FVG, reclaimed resistance now support, or the 0.62–0.79 retracement of the last up-leg)"}; OR (b) BREAKOUT CONTINUATION — if price is breaking structure to a fresh ${leanDir === "SHORT" ? "low" : "high"} with displacement and NO clean pullback is on offer, enter the break itself at market, with the stop tucked just ${leanDir === "SHORT" ? "above the broken low (now resistance)" : "below the broken high (now support)"}. When a strong trend is running and not retracing, only consider the break after a confirmed close.`
       : `${leanDir === "SHORT"
         ? "SELL a pullback/rally UP into a premium point of interest: a broken support now acting as resistance, a bearish order block, an unfilled bearish FVG, or the 0.62–0.79 retracement of the last down-leg. Do NOT buy the bounce, do NOT try to catch the falling knife, and do NOT sell the low — wait for price to rally into resistance and sell the continuation down."
         : "BUY a pullback/dip DOWN into a discount point of interest: a reclaimed resistance now acting as support, a bullish order block, an unfilled bullish FVG, or the 0.62–0.79 retracement of the last up-leg. Do NOT short the dip and do NOT chase the high — wait for price to pull back into support and buy the continuation up."}`} A counter-trend ${leanDir === "SHORT" ? "LONG" : "SHORT"} is NOT permitted no matter how oversold/overbought RSI looks or how far price has already run.`
@@ -488,12 +489,12 @@ Build the SINGLE highest-probability trade a professional would take — synthes
 - SUPPORT / RESISTANCE & supply/demand zones.
 - BREAK & RETEST — price reclaiming a broken level or structure and retesting it.
 - MOMENTUM (RSI) — with-trend, or a clean reversal from an overbought/oversold extreme.
-Enter at a REAL point of interest where these stack up (not mid-range); stop just beyond the level that invalidates the idea; targets at liquidity / opposing range / next imbalance. Aim for clean R:R (≥1:2 when possible). In the rationale, name the specific factors that line up.
+Enter at a REAL point of interest where these stack up (not mid-range); stop just beyond the level that invalidates the idea; targets at liquidity / opposing range / next imbalance. Use actual objectives. The first target must cover ${isAccel ? 1.8 : 2.5} times risk or stay neutral. In the rationale, name the specific factors that line up.
 
 CRITICAL — numbers: the current price is EXACTLY ${price}. Entry, stopLoss and every take-profit MUST be within a few percent of ${price} and in the same order of magnitude — never add or drop a digit. Sanity-check each number against ${price} before returning. LONG: SL below entry, TPs above; SHORT: reverse. Sized for a ${sty.label} play. Use ${dec} decimals.
 
 Respond with ONLY valid minified JSON, exactly:
-{"direction":"LONG|SHORT","setup":"the setup in a few words","bias":"HTF bias in a few words","poi":"entry POI zone","liquidityTarget":"the liquidity/objective targeted","entry":number,"stopLoss":number,"takeProfits":[number,number,number],"confidence":"Low|Medium|High","riskReward":"e.g. 1:2.5","timeframe":"${sty.label}","rationale":"2-4 sentences referencing the confirmations you used","invalidation":"one line: the level that kills the idea"}
+{"direction":"LONG|SHORT|NEUTRAL","setup":"the setup in a few words","bias":"HTF bias in a few words","poi":"entry POI zone","liquidityTarget":"the liquidity/objective targeted","entry":number,"stopLoss":number,"takeProfits":[number,number,number],"confidence":"Low|Medium|High","riskReward":"e.g. 1:2.5","timeframe":"${sty.label}","rationale":"2-4 sentences referencing the confirmations you used","invalidation":"one line: the level that kills the idea"}
 Educational analysis, not financial advice. No guarantees.`;
 
   const scalpContext = isScalp
@@ -530,35 +531,21 @@ Return the JSON signal now.`;
   let signal: Record<string, unknown>;
   try { signal = JSON.parse(match[0]); } catch { return json({ error: "parse_error" }, 502); }
 
-  // ── Hard-lock direction to the with-trend requirement ─────────────────────
-  // The ENGINE, not the model, owns direction whenever the higher timeframe has
-  // a clear trend. If the model still tried to fade the trend (e.g. a bounce
-  // long in a downtrend), we flip it back to the with-trend side here. This is
-  // the guard that stops BUY calls in a falling market from ever reaching a user.
-  if (trendLocked && signal.direction !== requiredDir) {
-    signal.direction = requiredDir;
-    signal.confidence = "Low";                 // model disagreed with the trend → be cautious
-    signal._directionCorrected = true;         // surfaced in logs / debugging
-  }
-
-  // ── Anchor & sanity-check the levels against the REAL price ───────────────
-  const isLong = signal.direction !== "SHORT";
-  let aiEntry = numOk(signal.entry) ? (signal.entry as number) : price;
-  if (Math.abs(aiEntry - price) / price > 0.25) aiEntry = price;   // gross digit-typo guard
-  let sl: number | null = numOk(signal.stopLoss) ? (signal.stopLoss as number) : null;
-  let tps: number[] = Array.isArray(signal.takeProfits)
-    ? (signal.takeProfits as unknown[]).filter(numOk) as number[]
-    : [];
-
-  let entry = aiEntry;
-  if (orderType === "Market") {
-    const delta = price - aiEntry;                                // re-anchor to the live fill price
-    entry = price;
-    if (sl != null) sl += delta;
-    tps = tps.map((t) => t + delta);
-  } else if (isLong ? aiEntry > price : aiEntry < price) {
-    entry = isLong ? price * 0.999 : price * 1.001;               // limit must pull back / rally to fill
-  }
+  // A conflict is a wait. Never flip a side and reuse the opposite thesis.
+  if (!signal || typeof signal !== "object" || Array.isArray(signal)) return json({ error: "parse_error" }, 502);
+  const proposed = signal.direction;
+  const conflict = trendLocked && proposed !== requiredDir;
+  const neutral = proposed !== "LONG" && proposed !== "SHORT";
+  const dir: Dir = neutral ? requiredDir : proposed === "SHORT" ? "SHORT" : "LONG";
+  const isLong = dir === "LONG";
+  const sign = isLong ? 1 : -1;
+  const rnd = (n: number) => +n.toFixed(dec);
+  const suppliedEntry = numOk(signal.entry) && signal.entry > 0 && Math.abs(signal.entry-price) <= price*0.25;
+  const entry = rnd(orderType === "Market" || !suppliedEntry ? price : signal.entry as number);
+  // Anchor a market plan to the quote. Keep structural stops and targets at
+  // the original prices. Recalculate reward at that quote, never slide levels.
+  const sl = numOk(signal.stopLoss) ? rnd(signal.stopLoss) : 0;
+  const ladder = Array.isArray(signal.takeProfits) ? signal.takeProfits.slice(0,3).map(t=>numOk(t)?rnd(t):0) : [];
 
   // ATR of the recent candles → a natural, timeframe-scaled stop distance.
   const trs: number[] = [];
@@ -567,43 +554,32 @@ Return the JSON signal now.`;
     trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
   }
   const atr = trs.length ? trs.reduce((a, b) => a + b, 0) / trs.length : (rangeHi - rangeLo) * 0.05 || price * 0.002;
-  const stopMult = styleKey === "scalp" ? 1.1 : styleKey === "swing" ? 2.4 : 1.6;
-  const fallbackRisk = Math.max(atr * stopMult, price * 0.0006);
-
-  const slValid = sl != null && (isLong ? sl < entry : sl > entry) && Math.abs(entry - sl) >= atr * 0.5 && Math.abs(entry - sl) <= atr * 6;
-  if (!slValid) sl = isLong ? entry - fallbackRisk : entry + fallbackRisk;
-  const risk = Math.abs(entry - (sl as number)) || fallbackRisk;
-
-  // Build the TP ladder so TP1 clears the profile's reward:risk floor (2.5R
-  // institutional, 1.8R accelerator) — the confirmation gate rejects anything
-  // that doesn't, so the advertised targets and the gate must agree. Keep the
-  // AI's targets only if TP1 already clears the floor; otherwise build a clean
-  // profile ladder.
+  const risk = Math.abs(entry-sl);
+  const validPlan = suppliedEntry && !neutral && !conflict && price > 0 && sl > 0 && entry > 0 &&
+    (orderType === "Market" || sign*(rnd(price)-entry)>0) && sign*(entry-sl)>0 &&
+    atr > 0 && risk >= atr*0.5 && risk <= atr*6 && ladder.length>0 &&
+    ladder.every((t,i)=>t>0 && sign*(t-(i ? ladder[i-1] : entry))>0 && Math.abs(t-price)<=price*0.25);
+  const rr = validPlan ? Math.abs(ladder[0]-entry)/risk : 0;
   const rrFloor = isAccel ? 1.8 : 2.5;
-  const rrLadder = isAccel ? [1.8, 2.8, 4.0] : [2.5, 3.5, 5.0];
-  let ladder = tps.filter((t) => (isLong ? t > entry : t < entry)).sort((a, b) => (isLong ? a - b : b - a));
-  const nearOk = ladder.length >= 3 && Math.abs(ladder[0] - entry) >= risk * rrFloor;
-  if (!nearOk) ladder = rrLadder.map((m) => (isLong ? entry + risk * m : entry - risk * m));
-  ladder = ladder.slice(0, 3);
+  const hold = marketClosed ? "Market closed. Request a new read after the open." :
+    neutral ? "No complete setup on this read. Wait for a confirmed level." :
+    conflict ? "The proposed side conflicts with the higher timeframe. Wait for alignment." :
+    !validPlan ? "The proposed entry, stop or targets are inconsistent. Wait for a new setup." :
+    orderType === "Market" && !(liveTick != null && liveOk.ok) ? "A current price could not be verified." :
+    rr+1e-9 < rrFloor ? "The first objective leaves " + rr.toFixed(2) + "R. This mode requires " + rrFloor + "R." : null;
+  signal.entry = entry;
+  signal.stopLoss = sl;
+  signal.takeProfits = ladder;
+  signal.riskReward = validPlan ? "1:" + rr.toFixed(2) : "—";
+  delete signal.no_trade_reason;
+  delete signal._directionCorrected;
+  delete signal.chase_note;
+  delete signal.ran_r;
 
-  const rnd = (n: number) => +n.toFixed(dec);
-  signal.entry = rnd(entry);
-  signal.stopLoss = rnd(sl as number);
-  signal.takeProfits = ladder.map(rnd);
-  const midTp = ladder[1] ?? ladder[ladder.length - 1] ?? entry;
-  signal.riskReward = `1:${(risk > 0 ? Math.abs(midTp - entry) / risk : 0).toFixed(1)}`;
-
-  // ── Price-extended heads-up (NON-BLOCKING) ────────────────────────────────
-  // The play is ALWAYS produced. A retest/limit entry is valid even when price
-  // has moved past it — price routinely runs, comes back to retest, and then
-  // continues. We NEVER withhold the trade. We only ATTACH a soft heads-up when
-  // live price has already travelled well past the ideal limit entry (≥1.5× the
-  // planned stop), so the trader knows the retest may be shallow or may not fill.
-  // Market entries (entry == live price) never trigger it.
   const asOfStamp = new Date().toISOString();
   const chaseRun = isLong ? price - entry : entry - price;   // distance live price ran past the ideal limit entry
   const chaseRunR = risk > 0 ? chaseRun / risk : 0;
-  const priceExtended = orderType === "Limit" && chaseRunR >= 1.5;
+  const priceExtended = validPlan && orderType === "Limit" && chaseRunR >= 1.5;
   signal.chased = priceExtended;               // kept as `chased` for the UI's existing binding
   signal.live_price = rnd(price);
   signal.as_of = asOfStamp;
@@ -613,7 +589,6 @@ Return the JSON signal now.`;
   }
 
   // ── Objective, multi-factor confirmation checklist ────────────────────────
-  const dir: Dir = signal.direction === "SHORT" ? "SHORT" : "LONG";
   signal.direction = dir;
   const E = numOk(signal.entry) ? (signal.entry as number) : price;
 
@@ -630,7 +605,7 @@ Return the JSON signal now.`;
     ];
     const tfOut = frames.map(({ tf, rows: fr }) => {
       if (!fr || fr.length < 20) return { tf, trend: "ranging" as Trend, confirmed: 0, total: 0, checklist: [] as Factor[], okByKey: {} as Record<string, boolean>, unavailable: true };
-      const cl = buildChecklist(fr, dir, E, flow!.trend, confs);
+      const cl = buildChecklist(fr.slice(0,-1), dir, E, flow!.trend, confs);
       return { tf, trend: cl.tfTrend, confirmed: cl.confirmed, total: cl.total, checklist: cl.checklist, okByKey: cl.okByKey, unavailable: false };
     });
 
@@ -655,7 +630,7 @@ Return the JSON signal now.`;
       ? "Reasonable setup — partial confluence; manage risk and size sensibly."
       : "Lower-probability — thin confirmation right now; wait for a cleaner trigger or size down.";
   } else {
-    const cl = buildChecklist(rows, dir, E, htfTrend, confs);
+    const cl = buildChecklist(completed, dir, E, htfTrend, confs);
     signal.checklist = cl.checklist;
     signal.confirmed = cl.confirmed;
     signal.total = cl.total;
@@ -672,7 +647,7 @@ Return the JSON signal now.`;
   // A+/A). Otherwise it's NO TRADE — waiting for confirmation.
   const cTrend = (t: Trend): "up" | "down" | "range" => (t === "bullish" ? "up" : t === "bearish" ? "down" : "range");
   const gDir: "long" | "short" = dir === "SHORT" ? "short" : "long";
-  const cs = confirmationSignals(rows, gDir);
+  const cs = confirmationSignals(completed, gDir);
   const htfArr = isScalp && flow ? [cTrend(flow.t4), cTrend(flow.t1)] : [cTrend(htfTrend)];
   const confluencePct = (signal.total as number) > 0
     ? Math.round(((signal.confirmed as number) / (signal.total as number)) * 100)
@@ -749,7 +724,26 @@ Return the JSON signal now.`;
       signal.verdict = "NO TRADE — 1H/30m/15m not aligned";
     }
   }
-  signal.strategy_version = "v2-mtf-closedbar";
+  const blocked = hold ?? (priceExtended ? "Price has moved too far beyond the planned entry. Wait for a fresh retest." : null);
+  if (blocked || signal.status === "no_trade") {
+    signal.status = "no_trade";
+    signal.gate_decision = "NO_TRADE";
+    signal.no_trade_reason = blocked ?? signal.no_trade_reason;
+    signal.gate_reasons = [signal.no_trade_reason];
+    signal.verdict = "WAIT — " + signal.no_trade_reason;
+    signal.grade = null;
+    if (!validPlan) {
+      signal.direction = "NEUTRAL";
+      signal.entry = signal.stopLoss = null;
+      signal.takeProfits = [];
+      signal.confidence = "Low";
+      signal.setup = "Wait for confirmation";
+      signal.invalidation = signal.poi = signal.liquidityTarget = "";
+      signal.rationale = proposed === "NEUTRAL" && typeof signal.rationale === "string" ? signal.rationale : signal.no_trade_reason;
+      signal.gate_score = null;
+    }
+  }
+  signal.strategy_version = "v3-structural-objectives";
 
   // Five requested timeframes, as display evidence only. Everything deciding the play is finished above:
   // these closed-candle observations cannot change its side, confidence, gate, levels or legacy fields.
@@ -772,10 +766,11 @@ Return the JSON signal now.`;
     await logSignal({
       engine: "plays", userId: loggedUserId, instrument: td, symbol: found.asset.symbol,
       style: styleKey, method, direction: dir, orderType,
+      fingerprint: [td, styleKey, method, profile, orderType, dir, entry, sl, ladder[0], completed.at(-1)?.datetime].join("|"),
       entry: signal.entry as number, stop: signal.stopLoss as number, tps: signal.takeProfits as number[],
       confidence: signal.confidence as string, regime: htfTrend, atr, priceAtIssue: price, interval: sty.interval,
       meta: {
-        version: "v2-mtf-closedbar", mtf: signal.mtf ?? null,
+        version: signal.strategy_version, mtf: signal.mtf ?? null,
         directionCorrected: signal._directionCorrected ?? false, confirmed: signal.confirmed ?? null, total: signal.total ?? null,
         grade: signal.grade ?? null, gate_score: signal.gate_score ?? null, gate_decision: signal.gate_decision ?? null, mode: profile,
         penalty_applied: learned.penalty, penalty_reasons: learned.reasons,
@@ -795,7 +790,7 @@ Return the JSON signal now.`;
     style: sty.label,
     method,
     price,
-    asOf: rows[rows.length - 1].datetime,
+    asOf: completed[completed.length - 1].datetime,
     as_of: asOfStamp,
     live_price: rnd(price),
     marketClosed,

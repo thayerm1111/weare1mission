@@ -22,15 +22,15 @@ const isType = (name) => (node) => node.type === name || typeof node.type === "f
 
 function play(id = NOW - 5000, symbol = "XAU/USD") {
   return { id, symbol, td: symbol, name: "Gold", market: "metal", interval: "15min", style: "intraday", method: "best", orderType: "limit",
-    price: 3600, asOf: new Date(NOW - 60_000).toISOString(), status: "open",
+    price: 3600, marketClosed: false, as_of: new Date(id).toISOString(), asOf: new Date(NOW - 60_000).toISOString(), status: "open",
     candles: [0, 1, 2].map((i) => ({ t: new Date(NOW - (3 - i) * 900_000).toISOString(), o: 3600 + i, h: 3603 + i, l: 3599 + i, c: 3601 + i })),
-    signal: { direction: "LONG", status: "setup", entry: 3600, stopLoss: 3595, takeProfits: [3610, 3615], confidence: "Moderate", riskReward: "2:1", timeframe: "Intraday", rationale: "Saved reasoning", invalidation: "A close below 3595.", checklist: [{ label: "Retest", ok: true }] } };
+    signal: { direction: "LONG", status: "setup", gate_decision: "TRADE", entry: 3600, stopLoss: 3595, takeProfits: [3610, 3615], confidence: "Moderate", riskReward: "2:1", timeframe: "Intraday", rationale: "Saved reasoning", invalidation: "A close below 3595.", checklist: [{ label: "Retest", ok: true }] } };
 }
 
 // Real component handlers with controlled requests and clock. Nested charts/tickets
 // remain inert nodes: a render or mode switch must never trigger their paid actions.
 function harness(component, options = {}) {
-  const file = component === "SignalGenerator" || component === "LivePrice" ? "src/components/portal/SignalGenerator.tsx"
+  const file = component === "SignalGenerator" || component === "LivePrice" || component === "ExecuteSignal" ? "src/components/portal/SignalGenerator.tsx"
     : component === "FlowPositionChart" ? "src/components/om/flow/FlowPositionChart.tsx"
     : component === "PlayDetail" ? "src/components/om/plays/PlayDetail.tsx"
     : component === "PulseMovement" ? "src/components/om/pulse/PulseMovement.tsx" : "src/components/om/pulse/PulseHome.tsx";
@@ -80,6 +80,7 @@ function harness(component, options = {}) {
     if (name === "@/components/om/experience") return { useExperienceMode: () => ({ mode: experience, isSimple: experience === "simple" }) };
     if (name === "@/components/om/shell") return { useNextShell: () => true };
     if (name === "@/data/signalAssets") return assets;
+    if (name === "@/lib/plays/entryTracking") return require("../src/lib/plays/entryTracking.ts");
     if (name === "@/lib/plays/lifecycle") return lifecycle;
     if (name === "@/lib/plays/diagnostics") return diagnostics;
     if (name === "@/lib/plays/intent") return { ...intent, takeGenerateIntent: (storage, nonce, td) => intent.takeGenerateIntent(storage, nonce, td, clock) };
@@ -132,6 +133,8 @@ test("a late result check updates only its play and preserves a newer selection 
   const check = h.find(isType("PlayDetail"))[0].props.onCheck;
   check(); check(); h.render();
   const request = h.requests.find((r) => r.url === "/api/om-signal-check");
+  assert.equal(JSON.parse(request.init.body).orderType, "limit");
+  assert.equal(JSON.parse(request.init.body).as_of, a.as_of);
   assert.equal(h.requests.filter((r) => r.url === request.url).length, 1, "Rapid clicks share one result check");
   h.find(isType("PlayRow")).find((n) => n.props.r.id === b.id).props.onOpen(); h.render();
   h.event(SIGNALS_UPDATED_EVENT, { play: c });
@@ -210,7 +213,7 @@ test("a late quote response cannot replace another symbol's snapshot", async () 
   h.unmount();
 });
 
-test("Simple saved plays retain original candles, every target, invalidation and execution review while Advanced restores the evidence grid", () => {
+test("Simple saved plays retain original candles, every target, invalidation and hide unconfirmed tickets while Advanced restores the evidence grid", () => {
   const r = play(); r.signal.status = "no_trade"; r.signal.no_trade_reason = "Wait for a closed retest.";
   const h = harness("PlayDetail", { props: { r, madeMs: NOW, checking: false, updating: false,
     onCheck() {}, onUpdate() {}, onDive() {}, onAsk() {}, onClose() {}, update: null, live: "Quote receipt", ticket: "Execution review control", copy: "Copy saved levels", chat: null } });
@@ -227,7 +230,7 @@ test("Simple saved plays retain original candles, every target, invalidation and
   assert.match(h.text(), /Reference prices · confirmation required/);
   assert.match(h.text(), /Entry3600Stop loss3595Target 13610Target 23615/);
   assert.match(h.text(), /Cancel this idea if:.*A close below 3595/);
-  assert.match(h.text(), /manual override.*Execution review control/);
+  assert.doesNotMatch(h.text(), /manual override|Execution review control|Check result/);
   h.mode("advanced");
   assert.equal(h.find(isType("VisionDirection")).length, 1);
   assert.deepEqual(h.find(isType("VisionChart"))[0].props.levels, chart.props.levels);
@@ -395,5 +398,48 @@ test("Flow keeps absent protection and missing P&L unknown, and only draws compl
   assert.match(h.text(), /3,?591\.25/, "The broker stop remains visible without candles");
   assert.doesNotMatch(h.text(), /3,?615/, "Missing broker targets are never populated from the overview");
   assert.equal(h.find(isType("OmChart")).length, 0);
+  h.unmount();
+});
+
+test("OM Plays only offers instant tickets on fresh confirmed market reads", () => {
+  const market = { ...play(), orderType: "Market" };
+  for (const [r, allowed] of [[market, true], [play(), false], [{ ...market, status: "loss" }, false],
+    [{ ...market, as_of: new Date(NOW - 900_000).toISOString() }, false],
+    [{ ...market, signal: { ...market.signal, status: "no_trade" } }, false]]) {
+    const h = harness("SignalGenerator", { recent: [r] });
+    h.find(isType("PlayRow"))[0].props.onOpen(); h.render();
+    const view = h.find(isType("PlayDetail"))[0].props;
+    assert.equal(!!view.ticket, allowed);
+    if (r.signal.status === "no_trade") {
+      view.onCheck();
+      assert.ok(!h.requests.some(x => x.url === "/api/om-signal-check"));
+    }
+    h.unmount();
+  }
+});
+
+test("only confirmed, entry-checked outcomes contribute to the displayed hit rate", () => {
+  const market = { ...play(), orderType: "Market", checkVersion: "entry-v1", status: "loss" };
+  const idea = { ...market, id: NOW - 1000, status: "win", signal: { ...market.signal, status: "no_trade" } };
+  const old = { ...market, id: NOW - 2000, status: "win", checkVersion: undefined };
+  const h = harness("SignalGenerator", { recent: [market, idea, old], mode: "advanced" });
+  assert.match(h.text(), /0% of scored setups reached a target first · 0 of 1 · 1 unscored/);
+  assert.equal(h.find(isType("PlayRow")).length, 3);
+  h.unmount();
+});
+
+test("the ticket rechecks age on confirmation even when its review was already open", async () => {
+  const h = harness("ExecuteSignal", { props: { symbol: "EUR/USD", direction: "LONG", entry: 1.1, stop: 1.098, tp: 1.103,
+    issuedAt: new Date(NOW).toISOString(), orderType: "Market" } });
+  await h.reply(h.requests[0], { connected: true, riskPct: 1 });
+  const preview = h.requests.find(r => r.url === "/api/flow/execute");
+  assert.equal(JSON.parse(preview.init.body).preview, true);
+  await h.reply(preview, { preview: true, lots: 0.01, accountCount: 1, accounts: [] });
+  h.find(n => n.props.className === "om-btn om-ticket-go")[0].props.onClick(); h.render();
+  const confirm = h.find(n => n.type === "button" && text(n).includes("Yes, place"))[0];
+  h.advance(900_000);
+  confirm.props.onClick(); h.render();
+  assert.equal(h.requests.filter(r => r.url === "/api/flow/execute").length, 1);
+  assert.match(h.text(), /fresh market read/);
   h.unmount();
 });

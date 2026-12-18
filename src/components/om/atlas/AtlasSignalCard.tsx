@@ -6,6 +6,7 @@ import { ChevronDown, MessageCircle } from "lucide-react";
 import { ProductIcon } from "@/components/om/ProductIcon";
 import { PlayBreakdown } from "@/components/om/plays/PlayBreakdown";
 import { priceFor } from "@/lib/flow/display";
+import { instantPlay, ticketFresh, validLevels } from "@/lib/plays/entryTracking";
 import { analysisOf } from "@/lib/plays/lifecycle";
 import { actionWords, convictionWords } from "@/lib/genx/words";
 import { atlasExecution, atlasSignalContext, type AtlasSignalResult } from "@/lib/atlas/signals";
@@ -62,6 +63,10 @@ export function AtlasSignalCard({ signal, onAsk }: {
   const detail = play ? [] : words(gold!.genx.trade_reasoning);
   const risk = play ? [] : words(gold!.genx.risk_factors);
   const execution = atlasExecution(signal);
+  const ticketAllowed = play ? instantPlay(play, Date.now()) :
+    !!gold && gold.data_status === "live" && /^(BUY|SELL)_NOW$/.test(gold.genx.action) &&
+    ticketFresh(gold.asOf, Date.now()) && !!execution && !execution.unconfirmed && execution.tp != null &&
+    validLevels({ direction: execution.direction, entry: execution.entry, stopLoss: execution.stop, takeProfits: [execution.tp] });
   const levels: { kind: "price" | "entry" | "stop" | "target" | "support" | "resistance"; label: string; value: number }[] = [];
   const add = (kind: (typeof levels)[number]["kind"], label: string, value: unknown) => { if (finite(value)) levels.push({ kind, label, value }); };
   add("price", "Price at signal", play ? play.price : gold!.price);
@@ -151,11 +156,12 @@ export function AtlasSignalCard({ signal, onAsk }: {
         {(gold && story.length > 0 ? story : [reason]).map((text, index) => <p key={index}>{text}</p>)}
       </details>}
 
-      {execution && <details className="om-atlas-signal-order" onToggle={(event) => setTicketOpen(event.currentTarget.open)}>
-        <summary><span>Execute {execution.direction === "LONG" ? "BUY" : "SELL"}{execution.unconfirmed ? " · manual override" : ""}</span><ChevronDown aria-hidden="true" /></summary>
+      {execution && !ticketAllowed && <p className="om-atlas-signal-note">{waiting ? "Waiting for confirmation." : /^limit$/i.test(execution.orderType) ? "Track this entry. An instant order would use the current price." : "Review a fresh, confirmed market read before placing an order."}</p>}
+      {execution && ticketAllowed && <details className="om-atlas-signal-order" onToggle={(event) => setTicketOpen(event.currentTarget.open)}>
+        <summary><span>Execute {execution.direction === "LONG" ? "BUY" : "SELL"}</span><ChevronDown aria-hidden="true" /></summary>
         <div className="om-atlas-signal-ticket">
           {gold && <p className="om-atlas-signal-note">This opens a manual FLOW ticket from this read. It places at the current price after your confirmation; it does not schedule a GENX entry or turn on automation.</p>}
-          {ticketOpen && <ExecuteSignal key={play ? String(play.id) : gold!.signal_id ?? gold!.asOf} {...execution} />}
+          {ticketOpen && <ExecuteSignal key={play ? String(play.id) : gold!.signal_id ?? gold!.asOf} {...execution} issuedAt={at} />}
         </div>
       </details>}
 

@@ -73,7 +73,7 @@ test('a saved play says its setup and its outcome as two things, in words', asyn
   assert.match(src, /const a = analysisOf\(r\.signal\), t = trackingOf\(r\);\s*return \{ setup: a\.label, outcome: t\.label, tone: t\.tone \};/);
   const row = src.slice(src.indexOf('function PlayRow('), src.indexOf('function CompactCard('));
   assert.match(row, /sure\s*\n?\s*\? <button type="button" role="menuitem" className="om-danger"/, 'deleting takes a second, named tap');
-  assert.match(row, /const canCheck = r\.status === "open" && r\.signal\.direction !== "NEUTRAL";/);
+  assert.match(row, /const canCheck = r\.status === "open" && trackable\(r\);/);
 });
 
 test('the classic portal still draws the tool exactly as it did', () => {
@@ -118,11 +118,13 @@ test('an open play: original prices, focused chart, then decision, execution rev
   const t = src.slice(src.indexOf('function ExecuteSignal('), src.indexOf('function FullCard('));
   const nt = t.slice(t.indexOf('  if (next) {'), t.indexOf('  return (\n    <div className="mt-4 rounded-2xl border border-emerald-400/25'));
   assert.ok(nt.length > 2000);
-  assert.match(nt, /Manual override\.<\/b> The engine has not confirmed this idea/);
-  assert.match(nt, /`Execute \$\{sideW\.toUpperCase\(\)\}\$\{unconfirmed \? " · manual override" : ""\}/);
+  assert.doesNotMatch(nt, /manual override/i);
+  assert.match(src, /ticket=\{instantPlay\(result, Date.now\(\)\)/);
+  assert.match(classic + src.slice(src.indexOf("function FullCard(")), /instantPlay\(r, Date.now\(\)\)/);
+  assert.match(t, /if \(!available\(\)\)/, "validity is rechecked on placement");
   assert.match(nt, /onClick=\{\(\) => setConfirming\(true\)\}/, 'the first tap only reviews');
   assert.match(nt, /onClick=\{\(\) => \{ setConfirming\(false\); execute\(\); \}\}/, 'the order is the existing request, on the second tap');
-  assert.match(nt, /not left waiting at the play's limit entry of/, 'a limit play is not silently turned into something else');
+  assert.match(t, /!unconfirmed && \/\^market\$\/i/, "no pending entry can be silently converted to a market order");
   assert.match(nt, /per\.map\(\(p\) => \{\s*const pl = p\.placement \?\? null/, 'each account with its own size');
   assert.equal((t.match(/fetch\("\/api\/flow\/execute"/g) ?? []).length, 2, 'the same preview and placement requests as before');
 });

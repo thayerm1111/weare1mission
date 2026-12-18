@@ -112,7 +112,7 @@ export function AtlasCommandSignalPanel({ controller }: { controller: AtlasComma
     </div>}
     {idea && result && !busy && <>
       <div className="om-atlas-command-meta"><span data-side={idea.side ?? "none"}>{idea.badge}</span><span>Generated {time(result.generatedAt)} · {result.saved ? "Saved in Command Center" : "Not saved"}</span></div>
-      {result.analysisAt != null && <p className="om-atlas-command-note">Market snapshot: {time(result.analysisAt)}. This call follows Atlas’s own multi-timeframe engine, independently of the chart timeframe selected above.</p>}
+      {result.analysisAt != null && <p className="om-atlas-command-note">Market snapshot: {time(result.analysisAt)}. Atlas checks multiple timeframes.</p>}
       {trade && <>
         <dl className="om-atlas-command-prices">
           <div><dt>{idea.kind === "enter_now" ? "Entry" : "Reference entry"}</dt><dd>{price(idea.entry!.price)}</dd></div>
@@ -122,16 +122,16 @@ export function AtlasCommandSignalPanel({ controller }: { controller: AtlasComma
         <p className="om-atlas-command-trigger">{idea.entry!.text}</p>
       </>}
       {chart && chart.bars.length > 0 && <SignalFocusChart {...chart} priceLive={false} label="Atlas Command Center gold call, with its saved five-minute candles" />}
-      {isSimple ? <details className="om-atlas-command-simple-reason"><summary>Why this setup?</summary>{idea.reasoning.split(/\n\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</details>
+      {isSimple && trade ? <details className="om-atlas-command-simple-reason"><summary>Why this setup?</summary>{idea.reasoning.split(/\n\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</details>
         : <div className="om-atlas-command-reason">{idea.reasoning.split(/\n\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>}
       {idea.waitingFor.length > 0 && <p className="om-atlas-command-condition"><b>Waiting for</b>{idea.waitingFor.join(" · ")}</p>}
       {idea.invalidation?.text && <p className="om-atlas-command-condition"><b>Invalidation</b>{idea.invalidation.text}</p>}
       {idea.confirmations.length > 0 && <details className="om-atlas-command-checks"><summary>View the engine’s confirmations<ChevronRight size={15} aria-hidden="true" /></summary><ul>{idea.confirmations.map((check, index) => <li key={index} data-confirmed={check.ok}><Check size={14} aria-hidden="true" /><span>{check.label}{check.detail && <small>{check.detail}</small>}</span></li>)}</ul></details>}
       {idea.warnings.length > 0 && <p className="om-atlas-command-note">{idea.warnings.join(" ")}</p>}
-      <p className="om-atlas-command-note">{idea.execute.note} This call reflects its generation time; execution eligibility is rechecked in Command Center.</p>
+      <p className="om-atlas-command-note">{idea.execute.note}{trade && " Command Center checks eligibility again before entry."}</p>
       <SendToLiveButton source="atlas" sourceId={idea.id} draft={result.saved && idea.id ? undefined : shareDraft ?? undefined} eligible={trade && !!shareDraft} />
       <div className="om-atlas-command-actions">
-        <button type="button" onClick={() => openAtlas({ question: "Explain this Atlas Command Center gold call, its entry conditions, stop, targets and invalidation. Distinguish a confirmed setup from a conditional idea and use the time of this saved result.", context: atlasCommandSignalContext(result) })}>Explain this signal<ChevronRight size={15} aria-hidden="true" /></button>
+        <button type="button" onClick={() => openAtlas({ question: trade ? "Explain this Atlas Command Center gold call, its entry conditions, stop, targets and invalidation. Distinguish a confirmed setup from a conditional idea and use the time of this saved result." : "Explain why Atlas is waiting and what needs to change before I check again. Do not suggest an entry.", context: atlasCommandSignalContext(result) })}>{trade ? "Explain this signal" : "Why wait?"}<ChevronRight size={15} aria-hidden="true" /></button>
         <a href="/command-center">Review in Command Center<ArrowUpRight size={15} aria-hidden="true" /></a>
       </div>
     </>}

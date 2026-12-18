@@ -32,9 +32,10 @@ import { liveReadFields, STALE_MS } from "./live";
 import { selectedAccount } from "./broker";
 import { parseWatch, arm } from "./watch";
 import {
-  IDEA_VERSIONS, buildIdea, followIdea, forcedSide, ideaOptionsOf, ideaRecord,
+  IDEA_VERSIONS, buildIdea, followIdea, forcedSide, ideaOptionsOf, ideaRecord, trendOf,
   type AtlasIdea, type ForcedSide, type IdeaFollow, type IdeaState,
 } from "./idea";
+import { screenAtlasIdea } from "./ideaQuality";
 
 export type Generated = {
   idea: AtlasIdea;
@@ -70,6 +71,19 @@ async function marketNow(userId: string, now: number) {
   return { open, latest, stale, s, diffs, profile, pick: setup, setup, providerAt: livePx?.providerAt ?? null };
 }
 
+function qualityContext(s: MarketSnapshot, bars: Bar[], read: AtlasRead | null, setup: BrainSetup, now: number, asOf: number, stale: boolean) {
+  return {
+    now,
+    open: marketOpen(now),
+    stale: stale || now - s.at > STALE_MS || !Number.isFinite(s.at) || s.at > now,
+    blockers: s.blockers,
+    newsLock: s.news.inLockout,
+    setup: setup.state,
+    trend: trendOf(bars, asOf),
+    score: read && read.lean !== "insufficient_data" ? read.score : null,
+  };
+}
+
 /**
  * GENERATE. One idea from the market as it stands, stored so it can be followed.
  */
@@ -102,7 +116,7 @@ export async function generateIdea(userId: string, rawOptions: unknown): Promise
   });
   const t3 = Date.now();
 
-  const idea = buildIdea({
+  const candidate = buildIdea({
     // `setup` is the trade card's own setup, which take-setup recomputes: a confirmed one can be taken as ATLAS's trade.
     snapshot: s, snapshotId: latest.id, setup, takeable: true, read: fields.read, scenarios: fields.scenarios, options,
     marketOpen: open, stale, tradeActive: trade.active, minConfidence: profile.minConfidence,
@@ -111,6 +125,8 @@ export async function generateIdea(userId: string, rawOptions: unknown): Promise
     bars5m: latest.bars,
   });
 
+  // Only screened calls may reach member cards, voice, the stream or the saved record.
+  const idea = screenAtlasIdea(candidate, qualityContext(s, latest.bars, fields.read, setup, t3, t0, stale));
   const id = await saveIdea(userId, idea);
   if (id) idea.id = id;
   return {
@@ -297,6 +313,24 @@ export async function followStoredIdea(userId: string, id: string): Promise<{ ro
   const engine = m.latest ? m.pick : null;
   // The side a fresh call would take right now, from the same candles Generate reads.
   const fresh = m.latest && read ? forcedSide(read.lean !== "insufficient_data" ? read : null, m.s, engine, { bars5m: m.latest.bars, now }) : null;
+  // Price remaining near the entry is insufficient to reopen a stored ticket. Leave the
+  // original prices and candle outcome intact, and check the current evidence separately.
+  let hold: string | null = null;
+  if (follow.canExecute && row.idea.kind === "enter_now") {
+    const checked = m.latest && !m.stale && m.open
+      ? screenAtlasIdea({ ...row.idea, price }, qualityContext(m.s, m.latest.bars, read, m.pick, Date.now(), now, m.stale))
+      : null;
+    if (!checked || checked.kind === "stand_aside") {
+      hold = checked?.reasoning ?? "Atlas needs a current market read.";
+    } else if (row.idea.source === "setup_engine" &&
+      (engine?.state !== "trade_ready" || engine.side !== row.idea.side || engine.style !== row.idea.style)) {
+      hold = "The original setup is no longer confirmed.";
+    }
+    if (hold) {
+      follow.canExecute = false;
+      follow.text = hold + " Generate a fresh read before considering an entry.";
+    }
+  }
   await storeFollow(userId, id, follow);
   return {
     row: { ...row, status: follow.state, follow, gradedAt: now },
@@ -307,7 +341,7 @@ export async function followStoredIdea(userId: string, id: string): Promise<{ ro
         lean: read?.lean ?? null, leanLabel: read ? LEAN_LABEL[read.lean] : null, score: read ? Math.round(read.score) : null,
         engine: engine ? { state: engine.state, headline: engine.headline, side: engine.side, style: engine.style } : null,
       },
-      verdict: updateVerdict(row.idea, follow, read, engine, fresh),
+      verdict: hold ? follow.text : updateVerdict(row.idea, follow, read, engine, fresh),
     },
   };
 }
@@ -342,12 +376,13 @@ export async function listIdeas(userId: string, limit = 10): Promise<IdeaList> {
       const oldest = Math.min(...open.map((r) => r.at));
       const [chart, latest, leans] = await Promise.all([chartBarsFor(["5m", "15m", "1h"]), latestWithBars(), leansSince(oldest)]);
       const fresh = latest && now - latest.at <= STALE_MS ? latest.snapshot.price : null;
-      for (const r of open) {
+      // Finish the bounded batch before a serverless response can suspend the writes.
+      await Promise.all(open.map(async (r) => {
         const { bars, tf } = barsFor(chart, r.at);
         const follow = followIdea(r.idea, { price: fresh, bars, tf, now, leans: r.idea.source === "read_plan" ? leans : [], pipSize: PIP });
         r.status = follow.state; r.follow = follow; r.gradedAt = now;
-        void storeFollow(userId, r.id, follow);
-      }
+        await storeFollow(userId, r.id, follow);
+      }));
     } catch { /* show what was stored */ }
   }
 
