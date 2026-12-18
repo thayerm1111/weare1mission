@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/eurusd", "schedule": "2-59/5 * * * *" },
     { "path": "/api/cron/flow-exec?watch=1", "schedule": "* * * * *" },
     { "path": "/api/cron/flow-exec", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/flow-manage", "schedule": "* * * * *" },

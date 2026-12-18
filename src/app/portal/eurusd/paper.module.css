@@ -1,0 +1,16 @@
+.desk{color-scheme:dark;margin:auto;max-width:800px;padding:clamp(18px,4vw,36px);padding-bottom:110px;line-height:1.5;background:#0d121d;color:#f3f7ff;font-size:15px;border-radius:22px;font-variant-numeric:tabular-nums}
+.desk header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.desk a,.desk strong{color:#77d9ff;font-weight:600}
+.desk h1{font-size:clamp(36px,6vw,52px);letter-spacing:-.05em;line-height:1.1;font-weight:650}
+.desk h2{font-weight:600;font-size:19px;margin:24px 0 8px;letter-spacing:-.02em}
+.desk small{color:#9baec8;font-size:12px}
+.desk p{color:#c8d4e5;margin:9px 0 16px}
+.desk button,.desk select{border:1px solid #394e67;background:#172539;color:white;padding:10px 14px;border-radius:11px;cursor:pointer;min-height:44px}
+.desk select{width:100%;margin-top:10px}
+.desk button:disabled{opacity:.55}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+.panel,.grid div{border:1px solid #27374d;background:#121c2c;padding:16px;border-radius:16px}
+.grid b{display:block;font-size:25px;font-weight:560;letter-spacing:-.04em}
+.desk details{padding:14px 0;border-top:1px solid #253247;font-size:14px}
+.desk summary{cursor:pointer}
+.desk summary strong{float:right;color:#ecf4ff}

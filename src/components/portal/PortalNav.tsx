@@ -340,6 +340,11 @@ export function PortalNav({ isAdmin = false, isOwner = false }: { isAdmin?: bool
         />
       )}
 
+      {isOwner && (
+        <NavLink item={{ href: "/portal/eurusd", label: "EUR/USD Paper", icon: Timer }}
+          active={pathname.startsWith("/portal/eurusd")} onNav={() => setOpen(false)} />
+      )}
+
       {/* FX Scalper — live automation on the owner's own TradeLocker account (owner only) */}
       {isOwner && (
         <NavLink
