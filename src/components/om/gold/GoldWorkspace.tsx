@@ -20,7 +20,7 @@ type GoldStatus = {
   analysis: GoldSnapshot | null; frames: Record<GoldTimeframe,GoldBar[]>;
   paper: GoldPaperState | null;
   health: { status: "ok" | "waiting" | "degraded"; message: string };
-  access: { active: boolean; canManageSignals?: boolean };
+  access: { active: boolean; canManageSignals?: boolean; canUseAlgo?: boolean };
   worker: { lastHeartbeat: string | null; stale: boolean };
   quote?: {price:number;at:number;source:string}|null;
   research?: GoldResearchReport | null;
@@ -119,6 +119,7 @@ export function GoldWorkspace() {
   }
   return <div className="gold-workspace" aria-busy={loading}>
     <header className="gold-header"><div className="gold-brand"><Emblem/><div><p className="gold-eyebrow">ONE MISSION / XAUUSD</p><h1>Gold Automation<span>01</span></h1><p className="gold-subtitle">Market intelligence. Defined rules. Measured risk.</p></div></div><div className="gold-header-actions"><span className="gold-mode-badge"><ShieldCheck size={14}/>Paper automation</span><button className="gold-icon-button" type="button" aria-label="Refresh gold workspace" onClick={()=>void refresh()} disabled={refreshing}><RefreshCw size={17} className={refreshing?"gold-spin":""}/></button></div></header>
+    {data?.access.canUseAlgo && <Link href="/portal/gold/algo" className="gold-button gold-button-primary" style={{alignSelf:"flex-start", width:"fit-content"}}><ShieldCheck size={16}/> Gold Algo · Connect TradeLocker <ArrowRight size={15}/></Link>}
     {error&&<div className="gold-alert" role="alert"><CircleAlert size={18}/><span>{error}</span><button type="button" onClick={()=>void refresh()}>Retry</button></div>}
     {!error&&data?.health.status!=="ok"&&data?.health.message&&<div className="gold-service-note"><Radio size={16}/><span>{data.health.message}</span></div>}
     <div className="gold-overview-grid">

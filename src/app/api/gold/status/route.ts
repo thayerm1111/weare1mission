@@ -1,3 +1,4 @@
+import { OWNER_ID } from "@/lib/sports/gate";
 import { createPaperState } from "@/lib/gold/paper";
 import { readGoldMarket, readPaper } from "@/lib/gold/store";
 import { goldJson, goldUnavailable, requireGoldMember } from "../_shared";
@@ -29,7 +30,7 @@ export async function GET() {
     const candlesUnavailable = analysis?.session.marketOpen && !analysis.health.fresh;
     return goldJson({ analysis, frames: market?.frames ?? { m5: [], m15: [], h1: [], h4: [] }, quote,
       paper: stored?.state ?? createPaperState(now), research: research.data?.report ?? null,
-      access: { active: true, canManageSignals: auth.isAdmin }, worker: { lastHeartbeat: market?.worker_heartbeat_at ?? null, stale },
+      access: { active: true, canManageSignals: auth.isAdmin, canUseAlgo: auth.isAdmin && auth.user.id === OWNER_ID }, worker: { lastHeartbeat: market?.worker_heartbeat_at ?? null, stale },
       health: { status: !analysis ? "waiting" : stale || market?.error || candlesUnavailable ? "degraded" : "ok",
         message: !analysis ? "Waiting for the gold scanner's first update." : stale ? "Scanner update is delayed. New entries are blocked." :
           candlesUnavailable ? "Waiting for complete, current XAUUSD candles. New Gold signals are on hold. The scanner retries automatically." :
