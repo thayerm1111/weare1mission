@@ -43,7 +43,7 @@ function project(config, state, open, working) {
   const a = decode(config, 'accountDetailsConfig', data.accountDetailsData ?? data)
   const equity = numeric(a.projectedBalance ?? a.equity, false)
   const balance = numeric(a.balance ?? a.accountBalance, false)
-  const freeMargin = optionalNumber(a.availableFunds ?? a.freeFunds ?? a.freeMargin)
+  const freeMargin = optionalNumber(a.availableFunds ?? a.freeFunds ?? a.freeMargin ?? a.marginAvailable)
   check(Array.isArray(open) && Array.isArray(working))
   if (a.positionsCount != null) check(numeric(a.positionsCount, false) === open.length, 'broker_state_changed')
   const orders = working.map(r => {
@@ -83,7 +83,14 @@ function project(config, state, open, working) {
 
 function specFor(row, info) {
   const d = unwrap(info)
-  const tick = numeric(Array.isArray(d.tickSize) ? (d.tickSize.length === 1 && d.tickSize[0]?.tickSize) : d.tickSize)
+  // A single tier can name its price increment 'value' or 'tickSize'.
+  // Unknown and variable tick schedules are not safe for bracket rounding.
+  const rawTick=d.tickSize
+  const tier=Array.isArray(rawTick) ? rawTick[0] : null
+  if(Array.isArray(rawTick))check(rawTick.length===1 && object(tier) &&
+    (tier.value==null || tier.tickSize==null || numeric(tier.value)===numeric(tier.tickSize)),
+    'unsupported_gold_tick')
+  const tick=numeric(tier ? tier.tickSize ?? tier.value : rawTick)
   const contract = numeric(d.lotSize), step = numeric(d.lotStep), min = numeric(d.minLot), max = numeric(d.maxLot)
   check(d.quotingCurrency === 'USD' && d.type !== 'SPREADBET' && d.name === row.brokerSymbol &&
     ['CLOSED','FULLY_OPEN','TRADING_HALT'].includes(d.symbolStatus) &&

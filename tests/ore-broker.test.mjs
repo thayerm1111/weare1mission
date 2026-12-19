@@ -127,3 +127,12 @@ test('cancel only an unlinked pending order, never SL, TP or queued closes',asyn
   for(const key of ['10','11','13','14'])await assert.rejects(b.cancel(key))
   await b.cancel('12');assert.equal(f.writes.length,1);assert.equal(f.writes[0].at(-1),'12')
 })
+test('accept a single tick value only, reject inconsistent or variable grids',async()=>{
+  const f=fake(),b=await f.bind()
+  f.details.tickSize=[{value:0.01,leftRangeLimit:0}]
+  assert.equal((await b.instrument()).tick,.01)
+  f.details.tickSize=[{value:.01,tickSize:.1}]
+  await assert.rejects(b.instrument(),/unsupported_gold_tick/)
+  f.details.tickSize=[{value:.01},{value:.1}]
+  await assert.rejects(b.instrument(),/unsupported_gold_tick/)
+})
