@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { restrictedChatInsertion, restrictedChatText } from "../src/lib/stream-chat-filter";
+import { restrictedChatInsertion, restrictedChatText, restrictedChatTopic } from "../src/lib/stream-chat-filter";
 
 test("chat drafts catch the same terms and variants as stream_chat_restricted", () => {
   for (const text of [
@@ -29,4 +29,18 @@ test("rejects typed and pasted edits, including cursor and selection changes", (
   assert.equal(restrictedChatInsertion(mid, "x"), false);
   assert.equal(restrictedChatInsertion({ value: "sxxxm", selectionStart: 1, selectionEnd: 4 }, "ca"), true);
   assert.equal(restrictedChatInsertion({ value: "FT!C", selectionStart: 2, selectionEnd: 3 }, "X"), false);
+});
+
+test("topic filter covers edits and server submissions without substring matches", () => {
+  for (const value of ["Regulatory!", "regulators", "regulation", "regulations", "license",
+    "LICENSES?", "licensed", "licensing", "licences", "licence", "unlicensed", "licensure",
+    "li.c.e.n.s.e", "l i c e n c e", "l\u200Bicense", "ＲＥＧＵＬＡＴＯＲＹ"]) {
+    assert.ok(restrictedChatTopic(value), value);
+    assert.ok(restrictedChatText(value), value);
+    assert.ok(restrictedChatInsertion({ value: "hi ", selectionStart: 3, selectionEnd: 3 }, value));
+  }
+  for (const value of ["regular session", "sublicense", "regulatoryXYZ", "price action", "licens"]) {
+    assert.equal(restrictedChatText(value), false, value);
+  }
+  assert.ok(restrictedChatInsertion({ value: "licnse", selectionStart: 3, selectionEnd: 3 }, "e"));
 });

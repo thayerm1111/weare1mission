@@ -14,9 +14,10 @@ const code = ts.transpileModule(fs.readFileSync(fileName, "utf8"), {
 // Exercise the poller and player without an account, cookies, storage or a real broadcast.
 function guest(t, embedded = false) {
   const slots = [], effects = [], timers = new Map(), requests = [], playback = [];
+  let now = 100000;
   let index, state, controls, attempts = 0;
   const video = Object.assign(new EventTarget(), {
-    currentTime: 0, paused: true, canPlayType: () => "probably", load() {}, removeAttribute(key) { delete this[key]; },
+    currentTime: 0, paused: true, canPlayType: () => "probably", loads: 0, load() { this.loads++; }, removeAttribute(key) { delete this[key]; },
     async play() {
       if (!embedded && ++attempts === 1) throw new DOMException("Tap required", "NotAllowedError");
       this.paused = false;
@@ -41,14 +42,14 @@ function guest(t, embedded = false) {
   const jsx = (type, props) => ({ type, props });
   const player = {};
   vm.runInNewContext(code, {
-    exports: player, URL, AbortController, Date, document: new EventTarget(),
+    exports: player, URL, AbortController, Date: { now: () => now }, document: new EventTarget(),
     require(name) {
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (name === "lucide-react") return {};
       throw Error("Unexpected player dependency: " + name);
     },
-    window: { setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(id) { timers.delete(id); } },
+    window: { setTimeout(fn, ms) { timers.set(fn, now + ms); return fn; }, clearTimeout(id) { timers.delete(id); } },
     fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
   }, { filename: fileName });
   function visit(node) {
@@ -75,14 +76,20 @@ function guest(t, embedded = false) {
   return {
     video, playback, get controls() { return controls; },
     async flush() { await new Promise(resolve => setImmediate(resolve)); render(); },
+    advance(ms) {
+      const end = now + ms;
+      while (Math.min(...timers.values()) <= end) this.nextTimer();
+      now = end;
+    },
     nextTimer() {
       const [fn] = [...timers].sort((a, b) => a[1] - b[1])[0] ?? [];
       assert.ok(fn, "the player scheduled a timer");
+      now = timers.get(fn);
       timers.delete(fn);
       fn();
     },
     async poll(data, ok = true, status = ok ? 200 : 503) {
-      if (!requests.length) this.nextTimer();
+      for (let i = 0; i < 10 && !requests.length; i++) this.nextTimer();
       assert.equal(requests.length, 1);
       const { url, options, resolve } = requests.shift();
       assert.equal(String(url), "/api/stream/attendance");
@@ -144,4 +151,57 @@ test("an expired or removed admission tears down playback and stops polling", as
   assert.equal(await g.poll({ denied: "remove" }, false, 403), "unavailable");
   assert.equal(g.video.src, undefined);
   assert.equal(g.controls.video, undefined);
+});
+
+test("silent freeze reopens the admitted playlist once, even without waiting events", async t => {
+  const g = guest(t, true);
+  await g.poll({ live: true, playbackUrl });
+  await g.video.play();
+  g.advance(7000);
+  await g.poll({ live: true, playbackUrl });
+  g.advance(2500);
+  await g.flush();
+  assert.equal(g.video.loads, 0);
+  g.advance(2000);
+  await g.flush();
+  assert.equal(g.video.loads, 1);
+  assert.equal(g.video.src, playbackUrl);
+  await g.video.play();
+  for (let i = 0; i < 16; i++) {
+    g.video.currentTime += 2;
+    g.video.dispatchEvent(new Event("timeupdate"));
+    g.advance(2000);
+  }
+  await g.flush();
+  assert.equal(g.video.loads, 1);
+  assert.deepEqual(g.playback.at(-1), [playbackUrl, true]);
+});
+
+test("a viewer pause never triggers automatic playback", async t => {
+  const g = guest(t, true);
+  await g.poll({ live: true, playbackUrl });
+  await g.video.play();
+  g.video.paused = true;
+  g.video.dispatchEvent(new Event("pause"));
+  g.advance(30000);
+  await g.flush();
+  assert.equal(g.video.loads, 0);
+  assert.deepEqual(g.playback.at(-1), [playbackUrl, false]);
+});
+
+test("repeated media errors back off, deduplicate and eventually offer manual retry", async t => {
+  const g = guest(t, true);
+  await g.poll({ live: true, playbackUrl });
+  for (let i = 0; i < 4; i++) {
+    g.video.dispatchEvent(new Event("error"));
+    g.video.dispatchEvent(new Event("error"));
+    g.advance(4000);
+    await g.flush();
+    assert.equal(g.video.loads, Math.min(3, i + 1));
+  }
+  g.controls["Retry playback"]();
+  await g.flush();
+  assert.equal(g.video.loads, 4);
+  await g.flush(); // Render the reset from the new playback effect.
+  assert.equal(g.controls["Retry playback"], undefined);
 });

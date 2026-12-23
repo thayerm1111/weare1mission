@@ -1,3 +1,4 @@
+import { restrictedChatTopic } from "@/lib/stream-chat-filter";
 import { createHmac } from "node:crypto";
 import { readPass, streamAddress } from "@/lib/stream-admission";
 import { getLiveStreamSession } from "@/lib/stream-session";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
   if (data.action !== "send" || typeof data.id !== "string" || !messageId.test(data.id)) return respond({ error: "Invalid message." }, 400);
   const body = clean(data.body);
   if (!body || body.length > 400) return respond({ error: "Enter a message of up to 400 characters." }, 400);
+  if (restrictedChatTopic(body)) return respond({ error: "That term isn’t allowed. Edit your text to continue." }, 400);
   const address = streamAddress(request);
   if (!address) return respond({ error: "Chat is temporarily unavailable." }, 503);
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;

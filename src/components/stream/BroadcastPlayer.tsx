@@ -10,52 +10,93 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  const recovery = useRef({ url, attempts: 0 });
   useEffect(() => {
     const el = video.current;
     if (!el) return;
+    if (recovery.current.url !== url) recovery.current = { url, attempts: 0 };
     let cancelled = false;
     let release = () => {};
-    let stalled = 0;
-    let failedPlayback = false;
+    let watchdog = 0;
+    let reconnect = 0;
     let lastPosition = el.currentTime;
     let lastProgress = Date.now();
-    const stopped = () => { window.clearTimeout(stalled); onPlaybackChange(url, false); };
-    const playing = () => {
-      if (cancelled || failedPlayback) return;
-      window.clearTimeout(stalled);
-      stalled = 0;
+    let healthySince = 0;
+    let manualPause = false;
+    let reported = false;
+    const stopped = () => {
+      window.clearTimeout(watchdog);
+      watchdog = 0;
+      reported = false;
+      onPlaybackChange(url, false);
+    };
+    const failed = () => {
+      if (cancelled || reconnect || manualPause) return;
+      stopped();
       window.clearTimeout(prompt);
-      lastPosition = el.currentTime;
-      lastProgress = Date.now();
-      onPlaybackChange(url, true);
+      setNeedsTap(false);
+      if (recovery.current.attempts >= 3) { setError(true); return; }
+      // Reopen the same admitted URL for both native HLS and hls.js. Spread
+      // retries across viewers when a whole room loses the same chunk.
+      const delay = 750 * 2 ** recovery.current.attempts++ + Math.random() * 500;
+      reconnect = window.setTimeout(() => {
+        if (!cancelled) setRetry(n => n + 1);
+      }, delay);
+    };
+    const checkProgress = () => {
+      watchdog = 0;
+      if (cancelled || reconnect || manualPause || el.ended) return;
+      if (document.hidden) lastProgress = Date.now();
+      else if (!el.paused && el.currentTime !== lastPosition) progressed();
+      if (Date.now() - lastProgress >= 10000) { failed(); return; }
+      if (!watchdog) watchdog = window.setTimeout(checkProgress, 2500);
     };
     const progressed = () => {
-      if (!el.paused && !el.ended && el.currentTime !== lastPosition) playing();
+      if (cancelled || reconnect || el.paused || el.ended || el.currentTime === lastPosition) return;
+      lastPosition = el.currentTime;
+      lastProgress = Date.now();
+      if (!healthySince) healthySince = lastProgress;
+      if (lastProgress - healthySince >= 30000) recovery.current.attempts = 0;
+      if (!reported) playing();
     };
-    const buffering = () => {
-      if (stalled || cancelled || failedPlayback) return;
-      stalled = window.setTimeout(() => {
-        stalled = 0;
-        if (Date.now() - lastProgress >= 20000) stopped();
-        else buffering();
-      }, Math.max(0, 20000 - (Date.now() - lastProgress)));
+    const playing = () => {
+      if (cancelled || reconnect) return;
+      manualPause = false;
+      window.clearTimeout(prompt);
+      if (!reported) {
+        reported = true;
+        lastProgress = Date.now();
+        onPlaybackChange(url, true);
+      }
+      if (!watchdog) watchdog = window.setTimeout(checkProgress, 2500);
     };
-    const failed = () => { if (!cancelled) { failedPlayback = true; setError(true); stopped(); } };
+    const paused = () => {
+      if (el.error || reconnect) return;
+      manualPause = true;
+      healthySince = 0;
+      stopped();
+    };
+    const loading = () => {
+      manualPause = false;
+      if (!watchdog && !reconnect && !el.paused) {
+        lastProgress = Date.now();
+        watchdog = window.setTimeout(checkProgress, 2500);
+      }
+    };
     stopped();
+    el.addEventListener("play", loading);
     el.addEventListener("playing", playing);
     el.addEventListener("timeupdate", progressed);
-    el.addEventListener("pause", stopped);
+    el.addEventListener("pause", paused);
     el.addEventListener("ended", stopped);
-    el.addEventListener("waiting", buffering);
-    el.addEventListener("stalled", buffering);
     setError(false);
     setNeedsTap(false);
     // Some mobile webviews never fire canplay until a user taps.
     const prompt = window.setTimeout(() => {
-      if (!cancelled && el.paused && !failedPlayback) setNeedsTap(true);
+      if (!cancelled && el.paused && !reconnect && !manualPause) setNeedsTap(true);
     }, 3500);
-    const start = () => { void el.play()?.catch(reason => {
-      if (cancelled) return;
+    const start = () => { if (manualPause || reconnect) return; void el.play()?.catch(reason => {
+      if (cancelled || reconnect || manualPause) return;
       if (reason?.name === "NotAllowedError" || reason?.name === "AbortError") setNeedsTap(true);
       else failed();
     }); };
@@ -66,8 +107,13 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
     } else {
       import("hls.js").then(({ default: Hls }) => {
         if (cancelled) return;
-        if (!Hls.isSupported()) { failed(); return; }
-        const hls = new Hls({ backBufferLength: 30 });
+        if (!Hls.isSupported()) { window.clearTimeout(prompt); setError(true); return; }
+        // Two-second segments. Stay five segments back so a slow download
+        // doesn't immediately drain the player. This is standard HLS.
+        const hls = new Hls({
+          lowLatencyMode: false, liveSyncDurationCount: 5,
+          liveMaxLatencyDurationCount: 9, backBufferLength: 20,
+        });
         release = () => hls.destroy();
         hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) failed(); });
         hls.loadSource(url);
@@ -76,14 +122,14 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
     }
     return () => {
       cancelled = true;
+      window.clearTimeout(reconnect);
+      el.removeEventListener("play", loading);
       window.clearTimeout(prompt);
       stopped();
       el.removeEventListener("playing", playing);
       el.removeEventListener("timeupdate", progressed);
-      el.removeEventListener("pause", stopped);
+      el.removeEventListener("pause", paused);
       el.removeEventListener("ended", stopped);
-      el.removeEventListener("waiting", buffering);
-      el.removeEventListener("stalled", buffering);
       el.removeEventListener("canplay", start);
       el.removeEventListener("error", failed);
       release();
@@ -97,9 +143,10 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       document.querySelectorAll<HTMLVideoElement>("video[data-mission-overview-video]").forEach(overview => overview.pause());
     }} />
     {needsTap && !error && <div className="stream-overlay stream-play-prompt"><button type="button" onClick={() => {
+      if (video.current?.error) { setRetry(n => n + 1); return; }
       void video.current?.play()?.catch(() => setError(true));
     }}><Play size={18} />Watch live</button></div>}
-    {error && <div className="stream-overlay"><p>Playback was interrupted.</p><button type="button" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} /> Retry playback</button>
+    {error && <div className="stream-overlay"><p>Playback was interrupted.</p><button type="button" onClick={() => { recovery.current.attempts = 0; setRetry(n => n + 1); }}><RefreshCw size={16} /> Retry playback</button>
       <p>Still stuck? Open this page in Safari or Chrome.</p></div>}
   </>;
 }
