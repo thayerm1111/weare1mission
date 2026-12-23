@@ -1,6 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -55,7 +54,11 @@ async function checkViewer(session, pass) {
   if (!pass || !/^(?:[0-9a-f-]{36}|host)\.[\w-]{43}$/.test(pass)) return 403;
   const key = session + ':' + pass;
   const previous = validations.get(key);
-  if (previous > Date.now()) return 200;
+  // Refresh while the ticket is still valid so routine rechecks don't
+  // hold up a playlist. Never extend the expiry on a failed refresh.
+  const valid = previous > Date.now();
+  if (valid && previous - Date.now() > Math.min(3500, cacheTime / 3)) return 200;
+  if (valid && (pendingChecks.has(key) || pendingChecks.size >= 512)) return 200;
   if (pendingChecks.has(key)) return pendingChecks.get(key);
   if (pendingChecks.size >= 512) return 503;
   const verify = async () => {
@@ -78,11 +81,26 @@ async function checkViewer(session, pass) {
   };
   const checking = verify().finally(() => pendingChecks.delete(key));
   pendingChecks.set(key, checking);
-  return checking;
+  return valid ? 200 : checking;
 }
 setInterval(() => {
   for (const [key, until] of validations) if (until + 10_000 < Date.now()) validations.delete(key);
 }, 30000).unref();
+
+// Coalesce simultaneous requests for the same immutable part. Retain only
+// recent files and never cache a failed read or a viewer access decision here.
+const parts = new Map();
+function readPart(file) {
+  const existing = parts.get(file);
+  if (existing && existing.until > Date.now()) return existing.bytes;
+  if (parts.size >= 12) parts.delete(parts.keys().next().value);
+  const bytes = readFile(file).catch(error => {
+    if (parts.get(file)?.bytes === bytes) parts.delete(file);
+    throw error;
+  });
+  parts.set(file, { bytes, until: Date.now() + 12000 });
+  return bytes;
+}
 
 const server = createServer(async (req, res) => {
   const head = req.method === 'HEAD';
@@ -119,13 +137,9 @@ const server = createServer(async (req, res) => {
       return json(res, 403, { error: 'Invalid segment' }, head);
     }
     // Segment names are unique and ffmpeg publishes them with an atomic rename.
-    const info = await stat(file);
-    res.writeHead(200, { ...headers, 'Content-Length': info.size });
-    if (head) return res.end();
-    const stream = createReadStream(file);
-    stream.on('error', () => res.destroy());
-    res.on('close', () => stream.destroy());
-    stream.pipe(res);
+    const bytes = await readPart(file);
+    res.writeHead(200, { ...headers, 'Content-Length': bytes.length });
+    res.end(head ? undefined : bytes);
   } catch (err) {
     if (!res.headersSent) json(res, err.code === 'ENOENT' ? 404 : 503, { error: 'Media unavailable' }, head);
     else res.destroy();
@@ -155,10 +169,12 @@ function encoderArgs(session) {
   return [ '-hide_banner', '-loglevel', 'error', '-nostdin', '-filter_threads', '1',
     '-probesize', '512k', '-analyzeduration', '1000000', '-threads', '2', ...source,
     '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
-    '-r', '30', '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-tune', 'zerolatency',
-    '-pix_fmt', 'yuv420p', '-b:v', '2200k', '-maxrate', '2600k', '-bufsize', '4400k',
-    '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2',
-    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_delete_threshold', '4',
+    // Keep chart text at up to 720p. Spend fewer bits on static slides
+    // and bound bursts on screen changes. Each GOP is still two seconds.
+    '-r', '24', '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-tune', 'zerolatency',
+    '-pix_fmt', 'yuv420p', '-crf', '22', '-maxrate', '1500k', '-bufsize', '1800k',
+    '-g', '48', '-keyint_min', '48', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2',
+    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '12', '-hls_delete_threshold', '6',
     '-hls_flags', 'delete_segments+independent_segments+temp_file', '-hls_segment_filename', 'part%06d.ts', 'index.m3u8' ];
 }
 

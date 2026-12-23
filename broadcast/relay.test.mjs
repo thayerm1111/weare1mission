@@ -120,6 +120,19 @@ test('admitted HLS playback, authenticated single host, and a clean second broad
     const ts = await fetch(new URL(segment, playbackUrl));
     assert.equal(ts.headers.get('content-type'), 'video/mp2t');
     const data = Buffer.from(await ts.arrayBuffer());
+    // A crowd fetching one part must receive identical, independently
+    // decodable bytes. Cached bytes must still require the correct signature.
+    const peers = await Promise.all(Array.from({ length: 24 }, async () => {
+      const response = await fetch(new URL(segment, playbackUrl));
+      assert.equal(response.status, 200);
+      return Buffer.from(await response.arrayBuffer());
+    }));
+    for (const copy of peers) assert.ok(data.equals(copy));
+    const wrongKey = (segment[0] === 'a' ? 'b' : 'a') + segment.slice(1);
+    assert.equal((await fetch(new URL(wrongKey, playbackUrl))).status, 403);
+    const head = await fetch(new URL(segment, playbackUrl), { method: 'HEAD' });
+    assert.equal(Number(head.headers.get('content-length')), data.length);
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
     const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:v', '-map', '0:a', '-f', 'null', '-'], { input: data });
     assert.equal(decoded.status, 0, decoded.stderr.toString());
     revoked = true;
