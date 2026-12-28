@@ -33,7 +33,7 @@ function fixture(format) {
   return result.stdout;
 }
 
-test('admitted HLS playback, authenticated single host, and a clean second broadcast', { timeout: 45_000 }, async t => {
+test('admitted HLS playback, authenticated single host, and a clean second broadcast', { timeout: 90_000 }, async t => {
   const zoomKey = randomBytes(32).toString('base64url');
   const tickets = new Set();
   const viewer = 'a76f93bc-f8a0-4b3e-b6b3-15b956c33771.' + randomBytes(32).toString('base64url');
@@ -42,6 +42,39 @@ test('admitted HLS playback, authenticated single host, and a clean second broad
   async function playlistFor(url) {
     allowedSession = new URL(url).pathname.split('/')[2];
     return fetch(url + '?pass=' + viewer);
+  }
+  async function checkAdaptive(url) {
+    const master = await fetch(url + '?pass=' + viewer + '&adaptive=1');
+    assert.equal(master.status, 200);
+    assert.equal(master.headers.get('cache-control'), 'private, no-store');
+    const text = await master.text();
+    assert.equal(text.match(/#EXT-X-STREAM-INF:/g)?.length, 2);
+    const variants = text.split('\n').filter(line => line && !line.startsWith('#')).map(line => new URL(line, url));
+    assert.deepEqual(variants.map(v => v.pathname.split('/').pop()), ['hd.m3u8', 'mobile.m3u8']);
+    const tracks = await Promise.all(variants.map(async variant => {
+      assert.equal(variant.searchParams.get('pass'), viewer);
+      const missing = new URL(variant);
+      missing.search = '';
+      assert.equal((await fetch(missing)).status, 403);
+      const result = await fetch(variant);
+      assert.equal(result.status, 200);
+      const media = await result.text();
+      assert.ok(!media.includes(viewer));
+      const part = media.split('\n').find(line => line && !line.startsWith('#'));
+      assert.match(part, /^[\w-]{43}\/(?:part|small)\d+\.ts$/);
+      const chunk = await fetch(new URL(part, variant));
+      assert.equal(chunk.status, 200);
+      const bytes = Buffer.from(await chunk.arrayBuffer());
+      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,start_time', '-of', 'json', 'pipe:0'], { input: bytes });
+      assert.equal(probe.status, 0, probe.stderr.toString());
+      const streams = JSON.parse(probe.stdout.toString()).streams;
+      assert.deepEqual(streams.map(s => s.codec_name).sort(), ['aac', 'h264']);
+      return { part, pts: streams.find(s => s.codec_name === 'h264').start_time };
+    }));
+    assert.equal(tracks[0].pts, tracks[1].pts);
+    assert.match(tracks[0].part, /\/part/);
+    assert.match(tracks[1].part, /\/small/);
+    assert.equal((await fetch(new URL(tracks[0].part.replace('/part','/small'),url))).status, 403);
   }
   function issue() { const key = randomBytes(32).toString('base64url'); tickets.add(key); return key; }
   const redeem = createServer(async (req, res) => {
@@ -109,7 +142,7 @@ test('admitted HLS playback, authenticated single host, and a clean second broad
     assert.equal((await fetch(playbackUrl + '?pass=host.' + 'a'.repeat(43))).status, 403);
     const response = await playlistFor(playbackUrl);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
     assert.equal(response.headers.get('access-control-allow-origin'), '*');
     const list = await response.text();
     const segment = list.split('\n').find(line => /^[\w-]{43}\/part\d+\.ts$/.test(line));
@@ -135,9 +168,12 @@ test('admitted HLS playback, authenticated single host, and a clean second broad
     assert.equal((await head.arrayBuffer()).byteLength, 0);
     const decoded = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:v', '-map', '0:a', '-f', 'null', '-'], { input: data });
     assert.equal(decoded.status, 0, decoded.stderr.toString());
+    await checkAdaptive(playbackUrl);
     revoked = true;
     await delay(550);
     assert.equal((await playlistFor(playbackUrl)).status, 403);
+    assert.equal((await fetch(playbackUrl + '?pass=' + viewer + '&adaptive=1')).status, 403);
+    assert.equal((await fetch(playbackUrl.replace('index.', 'mobile.') + '?pass=' + viewer)).status, 403);
     revoked = false;
     const end = once(ws, 'close');
     ws.send(JSON.stringify({ type: 'end' }));
@@ -160,6 +196,7 @@ test('admitted HLS playback, authenticated single host, and a clean second broad
     const packet = Buffer.from(await (await fetch(new URL(segment, playbackUrl))).arrayBuffer());
     const result = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-map', '0:a', '-map', '0:v', '-f', 'null', '-'], { input: packet });
     assert.equal(result.status, 0, result.stderr.toString());
+    await checkAdaptive(playbackUrl);
     publisher.kill('SIGTERM');
     await ended;
     await until(async () => !(await status()).live);

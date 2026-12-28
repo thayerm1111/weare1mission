@@ -12,12 +12,12 @@ const code = ts.transpileModule(fs.readFileSync(fileName, "utf8"), {
 }).outputText;
 
 // Exercise the poller and player without an account, cookies, storage or a real broadcast.
-function guest(t, embedded = false) {
+function guest(t, embedded = false, joined, Hls) {
   const slots = [], effects = [], timers = new Map(), requests = [], playback = [];
   let now = 100000;
   let index, state, controls, attempts = 0;
   const video = Object.assign(new EventTarget(), {
-    currentTime: 0, paused: true, canPlayType: () => "probably", loads: 0, load() { this.loads++; }, removeAttribute(key) { delete this[key]; },
+    currentTime: 0, paused: true, canPlayType: () => Hls ? "" : "probably", loads: 0, load() { this.loads++; }, removeAttribute(key) { delete this[key]; },
     async play() {
       if (!embedded && ++attempts === 1) throw new DOMException("Tap required", "NotAllowedError");
       this.paused = false;
@@ -47,6 +47,7 @@ function guest(t, embedded = false) {
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (name === "lucide-react") return {};
+      if (name === "hls.js" && Hls) return { default: Hls };
       throw Error("Unexpected player dependency: " + name);
     },
     window: { setTimeout(fn, ms) { timers.set(fn, now + ms); return fn; }, clearTimeout(id) { timers.delete(id); } },
@@ -66,7 +67,7 @@ function guest(t, embedded = false) {
   function render() {
     index = 0;
     controls = {};
-    state = player.useBroadcast(relay, "room-pass");
+    state = player.useBroadcast(relay, "room-pass", joined);
     visit(player.BroadcastStage({ state, muted: false, onPlaybackChange }));
     slots.splice(index).forEach(slot => slot?.cleanup?.());
     effects.splice(0).forEach(effect => effect());
@@ -74,7 +75,7 @@ function guest(t, embedded = false) {
   t.after(() => { slots.forEach(slot => slot?.cleanup?.()); assert.equal(timers.size, 0); });
   render();
   return {
-    video, playback, get controls() { return controls; },
+    video, playback, requests, get controls() { return controls; },
     async flush() { await new Promise(resolve => setImmediate(resolve)); render(); },
     advance(ms) {
       const end = now + ms;
@@ -96,12 +97,132 @@ function guest(t, embedded = false) {
       assert.deepEqual(JSON.parse(options.body), { action: "check", pass: "room-pass" });
       assert.equal(options.credentials, "same-origin");
       assert.equal(options.cache, "no-store");
-      resolve({ ok, status, json: async () => data });
+      resolve({ ok, status, json: async () => { if (data instanceof Error) throw data; return data; } });
       await this.flush();
       return state?.state;
     },
   };
 }
+
+function ranges(...pairs) {
+  return { length: pairs.length, start: i => pairs[i][0], end: i => pairs[i][1] };
+}
+
+test("an admitted guest loads the join playlist before polling, then immediately honors denial", async t => {
+  const g = guest(t, true, { live: true, playbackUrl });
+  await g.flush();
+  assert.equal(g.video.src, playbackUrl);
+  assert.equal(g.requests.length, 0);
+  g.advance(6999);
+  assert.equal(g.requests.length, 0);
+  g.advance(1);
+  assert.equal(g.requests.length, 1);
+  assert.equal(await g.poll(null, false), "live");
+  assert.equal(await g.poll(new Error("non-JSON denial"), false, 403), "unavailable");
+  assert.equal(g.video.src, undefined);
+  g.advance(30000);
+  assert.equal(g.requests.length, 0);
+});
+
+test("join and check reject foreign, unsigned or malformed playlist URLs", async t => {
+  for (const url of [playbackUrl.replace(relay, "https://other.example"), playbackUrl.split("?")[0],
+    relay + "/unrelated?pass=x", "http://["]) {
+    const g = guest(t, true, { live: true, playbackUrl: url });
+    await g.flush();
+    assert.equal(g.video.src, undefined);
+    assert.equal(await g.poll({ live: true, playbackUrl: url }), "unavailable");
+    assert.equal(g.video.src, undefined);
+  }
+});
+
+test("standard hls.js stays three segments behind and stops on removal", async t => {
+  let config, source, attached, destroyed = false;
+  class Hls {
+    static isSupported() { return true; }
+    static Events = { ERROR: "error" };
+    constructor(options) { this.config = config = options; }
+    on() {}
+    loadSource(url) { source = url; }
+    attachMedia(video) { attached = video; }
+    destroy() { destroyed = true; }
+  }
+  const g = guest(t, true, { live: true, playbackUrl }, Hls);
+  await g.flush();
+  await g.flush();
+  assert.equal(source, playbackUrl);
+  assert.equal(attached, g.video);
+  assert.equal(config.lowLatencyMode, false);
+  assert.equal(config.liveSyncDurationCount, 3);
+  assert.equal(config.liveMaxLatencyDurationCount, 7);
+  await g.video.play();
+  g.video.seekable = ranges([96, 120]);
+  g.video.currentTime = 114;
+  g.video.dispatchEvent(new Event("timeupdate"));
+  g.video.currentTime = 100;
+  g.video.dispatchEvent(new Event("seeking"));
+  assert.equal(config.liveMaxLatencyDurationCount, Infinity);
+  g.video.currentTime = 115;
+  g.video.dispatchEvent(new Event("seeking"));
+  assert.equal(config.liveMaxLatencyDurationCount, 7);
+  g.video.paused = true;
+  g.video.dispatchEvent(new Event("pause"));
+  assert.equal(config.liveMaxLatencyDurationCount, Infinity);
+  await g.poll({ denied: "remove" }, false, 403);
+  assert.equal(destroyed, true);
+});
+
+test("native drift correction requires an available buffer and honors intentional rewind", async t => {
+  const g = guest(t, true);
+  await g.poll({ live: true, playbackUrl });
+  await g.video.play();
+  g.video.currentTime = 100;
+  g.video.seekable = ranges([96, 120]);
+  g.video.buffered = ranges([99, 104]);
+  g.advance(1000);
+  assert.equal(g.video.currentTime, 100);
+  g.video.currentTime = 101;
+  g.video.buffered = ranges([99, 120]);
+  g.advance(1000);
+  assert.equal(g.video.currentTime, 114);
+  g.video.currentTime = 100;
+  g.video.dispatchEvent(new Event("seeking"));
+  for (let i = 0; i < 12; i++) {
+    g.video.currentTime++;
+    g.video.seekable = ranges([96 + i, 120 + i]);
+    g.video.buffered = ranges([99 + i, 120 + i]);
+    g.advance(1000);
+    assert.equal(g.video.currentTime, 101 + i);
+  }
+  assert.equal(g.video.loads, 0);
+});
+
+test("a stalled viewer can cross a short buffered gap without a player restart", async t => {
+  const g = guest(t, true);
+  await g.poll({ live: true, playbackUrl });
+  await g.video.play();
+  g.video.buffered = ranges([0, 0.01], [0.4, 4]);
+  g.advance(2000);
+  assert.equal(g.video.currentTime, 0.5);
+  g.advance(4000);
+  assert.equal(g.video.currentTime, 0.5, "do not keep skipping ahead on a stuck decoder");
+  assert.equal(g.video.loads, 0);
+});
+
+test("real progress or a deliberate pause cancels a pending freeze reload", async t => {
+  for (const pause of [false, true]) {
+    const g = guest(t, true);
+    await g.poll({ live: true, playbackUrl });
+    await g.video.play();
+    g.advance(10000);
+    g.video.paused = pause;
+    g.video.currentTime = 1;
+    g.video.dispatchEvent(new Event(pause ? "pause" : "timeupdate"));
+    g.advance(1500);
+    await g.flush();
+    assert.equal(g.video.loads, 0);
+    assert.deepEqual(g.playback.at(-1), [playbackUrl, !pause]);
+  }
+});
 
 test("a guest can wait for a broadcast, tap to play when autoplay is denied and keep watching through a failed poll", async t => {
   const g = guest(t);

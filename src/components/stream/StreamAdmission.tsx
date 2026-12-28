@@ -20,7 +20,9 @@ const notices: Record<string, string> = {
   left: "You left the call.",
 };
 
-function JoinDialog({ notice, join }: { notice: string; join: (pass: string) => void }) {
+type Admission = { pass: string; live: unknown; playbackUrl: unknown };
+
+function JoinDialog({ notice, join }: { notice: string; join: (admission: Admission) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +50,9 @@ function JoinDialog({ notice, join }: { notice: string; join: (pass: string) => 
         body: JSON.stringify({ action: "join", name: fields.get("name"), email: fields.get("email") }),
       });
       const data = await response.json();
-      if (response.ok && typeof data.pass === "string") join(data.pass);
+      if (response.ok && !data.denied && typeof data.pass === "string" && data.pass) {
+        join({ pass: data.pass, live: data.live, playbackUrl: data.playbackUrl });
+      }
       else setError(notices[data.denied] || data.error || "Couldn’t join. Please try again.");
     } catch { setError("Check your connection and try again."); }
     finally { window.clearTimeout(timer); setBusy(false); }
@@ -75,8 +79,9 @@ function JoinDialog({ notice, join }: { notice: string; join: (pass: string) => 
   </>;
 }
 
-function Joined({ relay, children, pass, exit }: RoomProps & { pass?: string; exit: (reason: string) => void }) {
-  const state = useBroadcast(relay, pass);
+function Joined({ relay, children, admission, exit }: RoomProps & { admission?: Admission; exit: (reason: string) => void }) {
+  const pass = admission?.pass;
+  const state = useBroadcast(relay, pass, admission);
   useEffect(() => {
     if (state.denied && pass) exit(state.denied);
   }, [state.denied, pass, exit]);
@@ -99,10 +104,10 @@ function Joined({ relay, children, pass, exit }: RoomProps & { pass?: string; ex
 
 export function StreamAdmission(props: RoomProps) {
   // Deliberately memory-only so a shared device or a new tab must join explicitly.
-  const [pass, setPass] = useState<string>();
+  const [admission, setAdmission] = useState<Admission>();
   const [notice, setNotice] = useState("");
-  if (!props.host && !pass) return <JoinDialog notice={notice} join={setPass} />;
-  return <Joined {...props} pass={pass} exit={reason => { setNotice(reason); setPass(undefined); }} />;
+  if (!props.host && !admission) return <JoinDialog notice={notice} join={setAdmission} />;
+  return <Joined {...props} admission={admission} exit={reason => { setNotice(reason); setAdmission(undefined); }} />;
 }
 
 const ignorePlayback = () => {};

@@ -5,6 +5,47 @@ import { Play, Radio, RefreshCw } from "lucide-react";
 
 export type Broadcast = { denied?: string; state: "checking" | "offline" | "live" | "unavailable"; url?: string };
 
+type Status = { live?: unknown; playbackUrl?: unknown; denied?: unknown };
+
+// A successful join already includes the same signed playlist as subsequent checks.
+function broadcastStatus(relay: string, data?: Status): Broadcast | null {
+  if (!data || data.denied) return null;
+  if (data.live === false) return { state: "offline" };
+  if (data.live !== true || typeof data.playbackUrl !== "string") return null;
+  try {
+    const url = new URL(data.playbackUrl, relay);
+    if (url.origin !== relay || url.username || url.password ||
+      !/^\/live\/[a-f0-9-]{36}\/index\.m3u8$/.test(url.pathname) || !url.searchParams.get("pass")) return null;
+    return { state: "live", url: url.href };
+  } catch { return null; }
+}
+
+// Only move into video that has already arrived. Native HLS can slip far
+// behind after a background tab resumes. hls.js handles its own live edge.
+function bufferedTarget(el: HTMLVideoElement, followLive: boolean, stalled: boolean) {
+  const ranges = el.buffered;
+  if (!ranges?.length) return null;
+  const position = el.currentTime;
+  if (followLive && el.seekable?.length) {
+    const last = el.seekable.length - 1;
+    const edge = el.seekable.end(last);
+    const target = edge - 6;
+    if (edge - position >= 14 && target >= el.seekable.start(last)) {
+      for (let i = ranges.length - 1; i >= 0; i--) {
+        if (ranges.start(i) <= target && target + 1.5 <= ranges.end(i)) return target;
+      }
+    }
+  }
+  if (stalled) {
+    // Step over a short gap or nudge a stuck decoder without reloading HLS.
+    for (let i = 0; i < ranges.length; i++) {
+      const target = Math.max(position, ranges.start(i)) + 0.1;
+      if (target - position <= 2.5 && target + 0.75 <= ranges.end(i)) return target;
+    }
+  }
+  return null;
+}
+
 function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: boolean; onPlaybackChange: (url: string, playing: boolean) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [retry, setRetry] = useState(0);
@@ -24,6 +65,22 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
     let healthySince = 0;
     let manualPause = false;
     let reported = false;
+    const native = !!el.canPlayType("application/vnd.apple.mpegurl");
+    let followingLive = true;
+    let hlsConfig: { liveMaxLatencyDurationCount: number } | undefined;
+    const syncLimit = () => {
+      // Leave hls.js free to recover outside its sliding window, but do not
+      // drag a paused or rewound viewer forward to meet our latency target.
+      if (hlsConfig) hlsConfig.liveMaxLatencyDurationCount = followingLive && !manualPause ? 7 : Infinity;
+    };
+    let lastCorrection = -Infinity;
+    let retryingStall = false;
+    const cancelStallRetry = () => {
+      if (!retryingStall) return;
+      window.clearTimeout(reconnect);
+      reconnect = 0;
+      retryingStall = false;
+    };
     const stopped = () => {
       window.clearTimeout(watchdog);
       watchdog = 0;
@@ -38,9 +95,11 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       if (recovery.current.attempts >= 3) { setError(true); return; }
       // Reopen the same admitted URL for both native HLS and hls.js. Spread
       // retries across viewers when a whole room loses the same chunk.
-      const delay = 750 * 2 ** recovery.current.attempts++ + Math.random() * 500;
+      const delay = 750 * 2 ** recovery.current.attempts + Math.random() * 500;
       reconnect = window.setTimeout(() => {
-        if (!cancelled) setRetry(n => n + 1);
+        if (cancelled) return;
+        recovery.current.attempts++;
+        setRetry(n => n + 1);
       }, delay);
     };
     const checkProgress = () => {
@@ -48,11 +107,24 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       if (cancelled || reconnect || manualPause || el.ended) return;
       if (document.hidden) lastProgress = Date.now();
       else if (!el.paused && el.currentTime !== lastPosition) progressed();
-      if (Date.now() - lastProgress >= 10000) { failed(); return; }
-      if (!watchdog) watchdog = window.setTimeout(checkProgress, 2500);
+      const now = Date.now();
+      if (now - lastProgress >= 10000) { retryingStall = true; failed(); return; }
+      if (reported && !document.hidden && !el.paused && !el.seeking && now - lastCorrection >= 10000) {
+        const target = bufferedTarget(el, native && followingLive, now - lastProgress >= 2000);
+        if (target !== null) {
+          lastCorrection = now;
+          try {
+            el.currentTime = target;
+            lastPosition = el.currentTime; // The seek itself is not playback progress.
+          } catch { /* The live window moved. Keep the normal watchdog active. */ }
+        }
+      }
+      if (!watchdog) watchdog = window.setTimeout(checkProgress, 1000);
     };
     const progressed = () => {
-      if (cancelled || reconnect || el.paused || el.ended || el.currentTime === lastPosition) return;
+      if (cancelled || el.paused || el.ended || el.seeking || el.currentTime === lastPosition) return;
+      cancelStallRetry();
+      if (reconnect) return;
       lastPosition = el.currentTime;
       lastProgress = Date.now();
       if (!healthySince) healthySince = lastProgress;
@@ -62,17 +134,28 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
     const playing = () => {
       if (cancelled || reconnect) return;
       manualPause = false;
+      syncLimit();
       window.clearTimeout(prompt);
       if (!reported) {
         reported = true;
         lastProgress = Date.now();
         onPlaybackChange(url, true);
       }
-      if (!watchdog) watchdog = window.setTimeout(checkProgress, 2500);
+      if (!watchdog) watchdog = window.setTimeout(checkProgress, 1000);
+    };
+    const seeking = () => {
+      // Respect a viewer who intentionally rewinds the live window.
+      if (!reported && !manualPause) return;
+      if (el.currentTime < lastPosition - 0.5) followingLive = false;
+      else if (el.seekable?.length && el.seekable.end(el.seekable.length - 1) - el.currentTime <= 8) followingLive = true;
+      syncLimit();
     };
     const paused = () => {
-      if (el.error || reconnect) return;
+      if (el.error) return;
+      cancelStallRetry();
+      if (reconnect) return;
       manualPause = true;
+      syncLimit();
       healthySince = 0;
       stopped();
     };
@@ -80,13 +163,14 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       manualPause = false;
       if (!watchdog && !reconnect && !el.paused) {
         lastProgress = Date.now();
-        watchdog = window.setTimeout(checkProgress, 2500);
+        watchdog = window.setTimeout(checkProgress, 1000);
       }
     };
     stopped();
     el.addEventListener("play", loading);
     el.addEventListener("playing", playing);
     el.addEventListener("timeupdate", progressed);
+    el.addEventListener("seeking", seeking);
     el.addEventListener("pause", paused);
     el.addEventListener("ended", stopped);
     setError(false);
@@ -101,19 +185,20 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       else failed();
     }); };
     el.addEventListener("canplay", start, { once: true });
-    if (el.canPlayType("application/vnd.apple.mpegurl")) {
+    if (native) {
       el.addEventListener("error", failed);
       el.src = url;
     } else {
       import("hls.js").then(({ default: Hls }) => {
         if (cancelled) return;
         if (!Hls.isSupported()) { window.clearTimeout(prompt); setError(true); return; }
-        // Two-second segments. Stay five segments back so a slow download
-        // doesn't immediately drain the player. This is standard HLS.
+        // Three two-second segments of headroom on standard HLS.
         const hls = new Hls({
-          lowLatencyMode: false, liveSyncDurationCount: 5,
-          liveMaxLatencyDurationCount: 9, backBufferLength: 20,
+          lowLatencyMode: false, liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 7, backBufferLength: 20,
         });
+        hlsConfig = hls.config;
+        syncLimit();
         release = () => hls.destroy();
         hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) failed(); });
         hls.loadSource(url);
@@ -128,6 +213,7 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
       stopped();
       el.removeEventListener("playing", playing);
       el.removeEventListener("timeupdate", progressed);
+      el.removeEventListener("seeking", seeking);
       el.removeEventListener("pause", paused);
       el.removeEventListener("ended", stopped);
       el.removeEventListener("canplay", start);
@@ -151,7 +237,7 @@ function LivePlayer({ url, muted, onPlaybackChange }: { url: string; muted: bool
   </>;
 }
 
-export function useBroadcast(relay: string | null, pass?: string) {
+export function useBroadcast(relay: string | null, pass?: string, joined?: Status) {
   const [state, setState] = useState<Broadcast>({ state: "checking" });
   useEffect(() => {
     if (!relay) { setState({ state: "unavailable" }); return; }
@@ -174,22 +260,18 @@ export function useBroadcast(relay: string | null, pass?: string) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(pass ? { action: "check", pass } : { action: "host" }),
         });
-        const data = await r.json();
+        const data = await r.json().catch(() => null);
         if (controller.signal.aborted) return;
-        if (r.status === 403) {
-          setState({ state: "unavailable", denied: data.denied || "expired" });
+        if (r.status === 403 || r.status === 401 || data?.denied) {
+          setState({ state: "unavailable", denied: data?.denied || "expired" });
           controller.abort();
           return;
         }
         if (!r.ok) throw Error();
-        if (data.live === true && typeof data.playbackUrl === "string") {
-          const url = new URL(data.playbackUrl, relay!);
-          if (url.origin !== relay || !url.searchParams.get("pass")) throw Error();
-          goodUntil = Date.now() + 35000;
-          setState({ state: "live", url: url.href });
-        } else if (data.live === false) {
-          setState({ state: "offline" });
-        } else throw Error();
+        const next = broadcastStatus(relay!, data);
+        if (!next) throw Error();
+        if (next.state === "live") goodUntil = Date.now() + 35000;
+        setState(next);
       } catch {
         if (!controller.signal.aborted) setState(previous => previous.state === "live" && Date.now() < goodUntil ? previous : { state: "unavailable" });
       } finally {
@@ -200,9 +282,14 @@ export function useBroadcast(relay: string | null, pass?: string) {
     }
     const refresh = () => { if (!document.hidden) void poll(); };
     document.addEventListener("visibilitychange", refresh);
-    void poll();
+    const initial = pass && broadcastStatus(relay, joined);
+    if (initial) {
+      if (initial.state === "live") goodUntil = Date.now() + 35000;
+      setState(initial);
+      timer = window.setTimeout(poll, 7000);
+    } else void poll();
     return () => { document.removeEventListener("visibilitychange", refresh); controller.abort(); active?.abort(); window.clearTimeout(deadline); window.clearTimeout(timer); };
-  }, [relay, pass]);
+  }, [relay, pass, joined]);
 
   return state;
 }

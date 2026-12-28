@@ -93,12 +93,42 @@ const parts = new Map();
 function readPart(file) {
   const existing = parts.get(file);
   if (existing && existing.until > Date.now()) return existing.bytes;
-  if (parts.size >= 12) parts.delete(parts.keys().next().value);
+  if (parts.size >= 24) parts.delete(parts.keys().next().value);
   const bytes = readFile(file).catch(error => {
     if (parts.get(file)?.bytes === bytes) parts.delete(file);
     throw error;
   });
   parts.set(file, { bytes, until: Date.now() + 12000 });
+  return bytes;
+}
+
+// The only viewer-specific playlist is the master. Both media playlists
+// are still authorized on every request, before accessing these shared bytes.
+function masterPlaylist(pass) {
+  const query = '?pass=' + encodeURIComponent(pass);
+  return Buffer.from([
+    '#EXTM3U', '#EXT-X-VERSION:6', '#EXT-X-INDEPENDENT-SEGMENTS',
+    '#EXT-X-STREAM-INF:BANDWIDTH=2000000,AVERAGE-BANDWIDTH=1450000',
+    'hd.m3u8' + query,
+    '#EXT-X-STREAM-INF:BANDWIDTH=800000,AVERAGE-BANDWIDTH=560000',
+    'mobile.m3u8' + query, '',
+  ].join('\n'));
+}
+
+// A room often asks for the very same manifest at once. Coalesce reads
+// and signing for a fraction of one two-second segment. Never cache errors.
+const playlists = new Map();
+function readPlaylist(session, file) {
+  const existing = playlists.get(file);
+  if (existing && existing.until > Date.now()) return existing.bytes;
+  if (playlists.size >= 8) playlists.delete(playlists.keys().next().value);
+  const bytes = readFile(file, 'utf8').then(list => Buffer.from(list.replace(
+    /^(?:part|small)\d{6,9}\.ts$/gm, part => segmentKey(session, part) + '/' + part
+  ))).catch(error => {
+    if (playlists.get(file)?.bytes === bytes) playlists.delete(file);
+    throw error;
+  });
+  playlists.set(file, { bytes, until: Date.now() + 150 });
   return bytes;
 }
 
@@ -111,25 +141,30 @@ const server = createServer(async (req, res) => {
     if (route === '/status') {
       const session = host;
       const recent = session && !session.ending;
-      const playlist = recent && await stat(path.join(session.directory, 'index.m3u8')).catch(() => null);
-      const live = Boolean(playlist && Date.now() - playlist.mtimeMs < 25_000 && host === session && !session.ending);
+      const tracks = recent && await Promise.all(['index.m3u8', 'mobile.m3u8'].map(
+        name => stat(path.join(session.directory, name)).catch(() => null)
+      ));
+      const live = Boolean(tracks && tracks.every(track => track && Date.now() - track.mtimeMs < 25_000)
+        && host === session && !session.ending);
       return json(res, 200, { live, playbackUrl: live ? `${publicOrigin}/live/${session.id}/index.m3u8` : null }, head);
     }
-    const match = /^\/live\/([a-f0-9-]{36})\/(?:(index\.m3u8)|([\w-]{43})\/(part\d{6,9}\.ts))$/.exec(route);
+    const match = /^\/live\/([a-f0-9-]{36})\/(?:((?:index|hd|mobile)\.m3u8)|([\w-]{43})\/((?:part|small)\d{6,9}\.ts))$/.exec(route);
     if (!match) return json(res, 404, { error: 'Not found' }, head);
     const [, session, playlist, signature, segment] = match;
-    const file = path.join(root, session, playlist || segment);
+    const file = path.join(root, session, playlist === 'hd.m3u8' ? 'index.m3u8' : playlist || segment);
     const headers = { 'Content-Type': playlist ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
-      'Cache-Control': playlist ? 'no-store' : 'public, max-age=12, immutable',
+      'Cache-Control': playlist ? 'private, no-store' : 'public, max-age=12, immutable',
       'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
     if (playlist) {
-      const pass = new URL(req.url, publicOrigin).searchParams.get('pass');
+      const params = new URL(req.url, publicOrigin).searchParams;
+      const pass = params.get('pass');
       const decision = await checkViewer(session, pass);
       if (decision !== 200) return json(res, decision, { error: 'Join the broadcast to watch' }, head);
-      // Keep the CDN cache shared without exposing predictable future chunks. Only
-      // segments actually listed in this authorized playlist get a signed path.
-      const list = await readFile(file, 'utf8');
-      const body = Buffer.from(list.replace(/^part\d{6,9}\.ts$/gm, part => segmentKey(session, part) + '/' + part));
+      // Existing players and relay versions can still use index.m3u8 directly.
+      // An authorized master references two private playlists. Signed segment
+      // URLs are shared between viewers and never contain the viewer's ticket.
+      const body = playlist === 'index.m3u8' && params.get('adaptive') === '1'
+        ? masterPlaylist(pass) : await readPlaylist(session, file);
       res.writeHead(200, { ...headers, 'Content-Length': body.length });
       return res.end(head ? undefined : body);
     }
@@ -162,20 +197,32 @@ function reject(ws, reason, code = 1008) {
   ws.close(code, reason);
 }
 
+// Keep optional audio optional for either ingest format. Use the same clock,
+// frame cadence and closed GOP boundaries so switching costs no extra frames.
+function rendition(mobile) {
+  const [width, height] = mobile ? [768, 432] : [1280, 720];
+  const scale = `scale=w='min(iw,${width})':h='min(ih,${height})':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`;
+  return [
+    '-map', '0:v:0', '-map', '0:a:0?', '-vf', scale,
+    '-r', '24', '-c:v', 'libx264', '-threads', mobile ? '1' : '2',
+    '-preset', mobile ? 'superfast' : 'veryfast', '-tune', 'zerolatency',
+    '-pix_fmt', 'yuv420p', '-crf', mobile ? '25' : '22', '-maxrate', mobile ? '520k' : '1500k',
+    '-bufsize', mobile ? '600k' : '1800k', '-g', '48', '-keyint_min', '48', '-sc_threshold', '0',
+    '-c:a', 'aac', '-b:a', mobile ? '64k' : '96k', '-ar', '48000', '-ac', '2',
+    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '12', '-hls_delete_threshold', '6',
+    '-hls_flags', 'delete_segments+independent_segments+temp_file',
+    '-hls_segment_filename', mobile ? 'small%06d.ts' : 'part%06d.ts',
+    mobile ? 'mobile.m3u8' : 'index.m3u8',
+  ];
+}
+
 function encoderArgs(session) {
   const source = session.zoomClient
     ? ['-protocol_whitelist', 'tcp,rtmp', '-f', 'flv', '-i', `rtmp://127.0.0.1:${privateRtmpPort}/internal/live`]
     : ['-protocol_whitelist', 'pipe', '-format_whitelist', 'matroska,webm,mov,mp4,m4a,3gp,3g2,mj2', '-i', 'pipe:0'];
   return [ '-hide_banner', '-loglevel', 'error', '-nostdin', '-filter_threads', '1',
     '-probesize', '512k', '-analyzeduration', '1000000', '-threads', '2', ...source,
-    '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
-    // Keep chart text at up to 720p. Spend fewer bits on static slides
-    // and bound bursts on screen changes. Each GOP is still two seconds.
-    '-r', '24', '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-tune', 'zerolatency',
-    '-pix_fmt', 'yuv420p', '-crf', '22', '-maxrate', '1500k', '-bufsize', '1800k',
-    '-g', '48', '-keyint_min', '48', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '2',
-    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '12', '-hls_delete_threshold', '6',
-    '-hls_flags', 'delete_segments+independent_segments+temp_file', '-hls_segment_filename', 'part%06d.ts', 'index.m3u8' ];
+    ...rendition(false), ...rendition(true) ];
 }
 
 function stop(session, sourceGone = false) {

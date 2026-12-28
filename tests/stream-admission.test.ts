@@ -76,6 +76,7 @@ test("join never trusts a client IP or session, and video credentials cannot sen
   assert.equal(result.status,200);
   const joined = await result.json();
   assert.deepEqual(Object.keys(joined).sort(), ["live","pass","playbackUrl"]);
+  assert.equal(new URL(joined.playbackUrl).searchParams.get("adaptive"), "1");
   const pass = new URL(joined.playbackUrl).searchParams.get("pass");
   assert.equal((await submit(playback, { pass, session })).status,200);
   assert.equal((await submit(playback, { pass, session:randomUUID() })).status,403);
@@ -83,4 +84,17 @@ test("join never trusts a client IP or session, and video credentials cannot sen
   removed = true;
   assert.equal((await submit(attendance, {action:"check",pass:joined.pass})).status,403);
   assert.equal((await submit(playback, { pass, session })).status,403);
+});
+
+test("chat rejects filtered topics before any message or account block is written", async () => {
+  for (const body of ["S. E. C.", "real money", "FTC", "lawsuit", "FAKE", "document", "s.c.a.m", "p0nzi", "regulated", "pyramid"]) {
+    const result = await submit(chat, { action: "send", id: randomUUID(), body });
+    assert.equal(result.status, 400, body);
+    const notice = await result.json();
+    assert.match(notice.error, /filtered/);
+    assert.equal(notice.blocked, undefined);
+  }
+  for (const body of ["Thirty seconds", "How much can I lose?", "Is this live or demo?"]) {
+    assert.equal((await submit(chat, { action: "send", id: randomUUID(), body })).status, 403, body);
+  }
 });

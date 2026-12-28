@@ -12,10 +12,19 @@ type Change = { type: "message"; message: Message } | { type: "remove"; id: stri
 type Room = { messages: Message[]; paused: boolean };
 const historySize = 75;
 
+// Apply to both history and realtime, including messages from older clients.
+// Only change the name shown in chat. Keep the attendance record intact.
+function visibleMessage(message: Message): Message | null {
+  if (restrictedChatText(message.body)) return null;
+  return restrictedChatText(message.display_name) ? { ...message, display_name: "Guest" } : message;
+}
+
 function apply(room: Room, event: Change): Room {
   if (event.type === "paused") return { ...room, paused: event.paused };
   if (event.type === "remove") return { ...room, messages: room.messages.filter(m => m.id !== event.id) };
-  const next = room.messages.filter(m => m.id !== event.message.id).concat(event.message);
+  const message = visibleMessage(event.message);
+  if (!message) return room;
+  const next = room.messages.filter(m => m.id !== message.id).concat(message);
   next.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   return { ...room, messages: next.slice(-historySize) };
 }
@@ -61,7 +70,8 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
         ]);
         if (messages.error || settings.error) throw new Error();
         if (!alive) return;
-        const snapshot: Room = { messages: (messages.data as Message[]).reverse(), paused: settings.data.paused };
+        const history = (messages.data as Message[]).reverse().map(visibleMessage).filter((m): m is Message => m !== null);
+        const snapshot: Room = { messages: history, paused: settings.data.paused };
         setRoom(pending.reduce(apply, snapshot));
         setLoaded(true);
         setUnavailable(false);
@@ -111,14 +121,10 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
     }
   }
 
-  function beforeInput(event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
-    if ("data" in event && typeof event.data === "string") guardInsertion(event, event.data);
-  }
-
-  // Controlled values also catch dictation, autofill, drops and non-cancellable mobile edits.
+  // Keep a draft editable while send is disabled. "Sec" may become
+  // "seconds" and "fake" may become "fakeout" on the next keystroke.
   function edit(setValue: (next: string) => void, next: string) {
-    if (restrictedChatText(next)) { setRejected(true); return; }
-    setRejected(false);
+    setRejected(restrictedChatText(next));
     setValue(next);
     draftId.current = "";
   }
@@ -154,6 +160,10 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
     <header><h2 id="stream-chat-title"><MessageCircle size={19} aria-hidden="true" />Live chat</h2>
       {host && loaded && <button type="button" onClick={() => void moderate("pause")}>{room.paused ? "Resume chat" : "Pause chat"}</button>}
     </header>
+    <details className="chat-rules">
+      <summary>Moderated chat · Topic rules</summary>
+      <p>Keep chat on the session. Filters cover government, legal and regulatory topics, documents, account authenticity and fraud allegations. Send concerns to <a href="/portal/support" target="_blank" rel="noopener noreferrer">member support</a>.</p>
+    </details>
     <div className="chat-log" ref={list} role="log" aria-label="Stream conversation" aria-live="polite" tabIndex={0}
       onScroll={e => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
       {!room.messages.length && <p className="chat-empty">{unavailable ? "Reconnecting to chat…" : loaded ? "Start the conversation." : "Loading chat…"}</p>}
@@ -174,12 +184,12 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
       </div>
       <div className="chat-compose"><textarea key={blocked ? "paused" : "ready"} ref={input} rows={1} maxLength={400} aria-label="Chat message" placeholder={room.paused ? "Chat is paused" : "Write a message…"}
         value={body} readOnly={busy} disabled={blocked}
-        onBeforeInput={beforeInput} onPaste={e => guardInsertion(e, e.clipboardData.getData("text/plain"))}
+        aria-invalid={rejected} onPaste={e => guardInsertion(e, e.clipboardData.getData("text/plain"))}
         onChange={e => edit(setBody, e.currentTarget.value)}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
         <button className="chat-send" aria-label="Send message" disabled={rejected || busy || blocked || !body.trim()}><Send size={18}/></button>
       </div>
-      {rejected ? <p role="status">That term isn’t allowed. Edit your text to continue.</p>
+      {rejected ? <p role="status">This topic is filtered. Edit your message or contact <a href="/portal/support" target="_blank" rel="noopener noreferrer">member support</a>.</p>
         : (error || room.paused || unavailable) && <p role="status">{error || (room.paused ? "The host has paused chat and reactions." : "Reconnecting to chat…")}</p>}
     </form>}
   </aside>;

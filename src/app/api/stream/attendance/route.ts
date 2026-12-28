@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     }
     if (!id) return unavailable();
     const playbackUrl = sessionId
-      ? relayOrigin() + "/live/" + sessionId + "/index.m3u8?pass=" + signPass(id, "video:" + sessionId, secret)
+      ? relayOrigin() + "/live/" + sessionId + "/index.m3u8?pass=" + signPass(id, "video:" + sessionId, secret) + "&adaptive=1"
       : null;
     return respond({ live: !!sessionId, playbackUrl, ...(input.action === "join" ? { pass: signPass(id, "room", secret) } : {}) });
   } catch { return unavailable(); }
