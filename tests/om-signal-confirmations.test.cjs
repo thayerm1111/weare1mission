@@ -23,7 +23,7 @@ const rowsFor = (count = 80, direction = "up") => Array.from({ length: count }, 
 });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-function routeHarness({ diagnostics = "success", proposal = {}, forceRelease = false, diagnosticTrend = "up" } = {}) {
+function routeHarness({ diagnostics = "success", proposal = {}, pullback = false, bearish = false, orderType = "limit", mode = "institutional", forceRelease = false, diagnosticTrend = "up" } = {}) {
   const calls = { series: [], model: [], creditGate: [], charge: [], gate: [], logged: [], phase: [] };
   let observing = false;
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now() { return NOW; } }
@@ -40,7 +40,20 @@ function routeHarness({ diagnostics = "success", proposal = {}, forceRelease = f
         calls.series.push({ td, interval, size, fresh, diagnostic: observing });
         if (observing && diagnostics === "limited") return "ratelimit";
         if (observing && diagnostics === "failed") throw new Error("optional feed unavailable");
-        return rowsFor(size, observing ? diagnosticTrend : "up");
+        const rows = rowsFor(size, observing ? diagnosticTrend : "up");
+        // A swing high, a dip, and a strong closed reclaim. The last bar is still forming.
+        if (pullback && !observing && size === 80) {
+          const bar = (i, o, h, l, c) => Object.assign(rows[i], {
+            open: String(o), high: String(h), low: String(l), close: String(c),
+          });
+          bar(72, 172, 177, 171, 176);
+          bar(73, 173, 174, 168.5, 173);
+          bar(76, 175, 176, 168, 169);
+          bar(77, 169, 171, 167, 168);
+          bar(78, 168, 179, 167, 178);
+        }
+        if (bearish) return rows.map(r => ({ ...r, open: String(358 - r.open), close: String(358 - r.close), low: String(358 - r.high), high: String(358 - r.low) }));
+        return rows;
       },
       livePrice: async () => 179,
       livePriceSane: () => ({ ok: true, reference: 179 }),
@@ -85,7 +98,7 @@ function routeHarness({ diagnostics = "success", proposal = {}, forceRelease = f
   return {
     calls,
     async run(style = "intraday") {
-      const response = await mod.exports.POST({ json: async () => ({ td: "BTC/USD", style, orderType: "limit", method: "best", mode: "institutional", confirmations: ["trend", "structure", "fvg", "liquidity", "sr", "fib", "breakRetest", "rsi"] }) });
+      const response = await mod.exports.POST({ json: async () => ({ td: "BTC/USD", style, orderType, method: "best", mode, confirmations: ["trend", "structure", "fvg", "liquidity", "sr", "fib", "breakRetest", "rsi"] }) });
       assert.equal(response.status, 200);
       return response.json();
     },
@@ -194,12 +207,54 @@ test("optional feeds start concurrently and share a short deadline without block
 });
 
 test("an invalid proposal cannot be repaired into a trade or recorded as a success", async () => {
-  for(const proposal of [{direction:"SHORT"},{direction:"NEUTRAL"},{entry:182},{stopLoss:185},{takeProfits:[183,192,198]},{takeProfits:[190,189,201]},{entry:160,stopLoss:156,takeProfits:[172,174,180]}]) {
+  for(const proposal of [{direction:"SHORT"},{direction:"NEUTRAL"},{entry:182},{stopLoss:185},{takeProfits:[190,189,201]},{entry:160,stopLoss:156,takeProfits:[172,174,180]}]) {
     const h=routeHarness({forceRelease:true,proposal});
     const {signal}=await h.run();
     assert.equal(signal.status,"no_trade");
     assert.equal(signal.gate_decision,"NO_TRADE");
     assert.equal(h.calls.logged.length,0);
-    if(proposal.takeProfits?.[0]===183) assert.equal(signal.takeProfits[0],183);
   }
+});
+
+test("v2 projects profile targets for a confirmed pullback using the real confirmation gate", async () => {
+  for (const [mode, expected] of [["institutional", [188, 192, 198]], ["accelerator", [185.2, 189.2, 194]]]) {
+    const h = routeHarness({ pullback: true, mode, proposal: { takeProfits: [183, 192, 198] } });
+    const { signal } = await h.run();
+    assert.equal(signal.status, "setup", signal.no_trade_reason);
+    assert.equal(signal.gate_decision, "TRADE");
+    assert.equal(signal.direction, "LONG");
+    assert.deepEqual(signal.takeProfits, expected);
+    assert.match(signal.rationale, /risk projections/);
+    assert.equal(h.calls.logged.length, 1);
+    assert.deepEqual(h.calls.logged[0].tps, expected);
+  }
+});
+
+test("a directional projection alone cannot qualify an unconfirmed read", async () => {
+  const h = routeHarness({ proposal: { takeProfits: [183, 192, 198] } });
+  const { signal } = await h.run();
+  assert.equal(signal.status, "no_trade");
+  assert.equal(signal.direction, "LONG");
+  assert.deepEqual(signal.takeProfits, [188, 192, 198]);
+  assert.equal(h.calls.logged.length, 0);
+});
+
+test("a confirmed short keeps its direction and moves with the market quote", async () => {
+  const h = routeHarness({ pullback: true, bearish: true, orderType: "market", proposal: {
+    direction: "SHORT", entry: 180, stopLoss: 184, takeProfits: [175, 168, 162],
+  } });
+  const { signal } = await h.run();
+  assert.equal(signal.status, "setup", signal.no_trade_reason);
+  assert.equal(signal.direction, "SHORT");
+  assert.equal(signal.entry, 179);
+  assert.equal(signal.stopLoss, 183);
+  assert.deepEqual(signal.takeProfits, [169, 165, 159]);
+  assert.equal(h.calls.logged.length, 1);
+});
+
+test("an odd number of ticks does not round the projected first target below the minimum", async () => {
+  const h = routeHarness({ pullback: true, proposal: { stopLoss: 173.9999, takeProfits: [183, 192, 198] } });
+  const { signal } = await h.run();
+  assert.equal(signal.status, "setup", signal.no_trade_reason);
+  assert.equal(signal.takeProfits[0], 188.0003);
 });
