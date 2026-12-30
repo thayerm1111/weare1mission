@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MessageCircle, Reply, Send, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { restrictedChatInsertion, restrictedChatText } from "@/lib/stream-chat-filter";
@@ -43,7 +43,7 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
   const draftId = useRef("");
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const stick = useRef(true);
+  const previousMessages = useRef<Message[]>([]);
   const refresh = useRef<() => void>(() => {});
   const writing = useRef(false);
 
@@ -100,8 +100,14 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  useLayoutEffect(() => {
+    // Follow new posts even at the history limit, but ignore refreshes and deletions.
+    const latest = room.messages.at(-1);
+    const previous = previousMessages.current;
+    previousMessages.current = room.messages;
+    if (latest && list.current && !previous.some(m => m.id === latest.id)) {
+      list.current.scrollTop = list.current.scrollHeight;
+    }
   }, [room.messages]);
 
   async function request(payload: object) {
@@ -141,7 +147,6 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
         setBody("");
         input.current?.focus();
       }
-      stick.current = true;
       refresh.current();
     } catch (e) { setError(e instanceof Error ? e.message : "Try sending again."); }
     finally { setBusy(false); writing.current = false; }
@@ -164,8 +169,7 @@ export function StreamChat({ host, pass }: { host: boolean; pass?: string }) {
       <summary>Moderated chat · Topic rules</summary>
       <p>Keep chat on the session. Filters cover government, legal and regulatory topics, documents, account authenticity and fraud allegations. Send concerns to <a href="/portal/support" target="_blank" rel="noopener noreferrer">member support</a>.</p>
     </details>
-    <div className="chat-log" ref={list} role="log" aria-label="Stream conversation" aria-live="polite" tabIndex={0}
-      onScroll={e => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
+    <div className="chat-log" ref={list} role="log" aria-label="Stream conversation" aria-live="polite" tabIndex={0}>
       {!room.messages.length && <p className="chat-empty">{unavailable ? "Reconnecting to chat…" : loaded ? "Start the conversation." : "Loading chat…"}</p>}
       {room.messages.map(m => <article key={m.id} className="chat-line">
         <div className="chat-by"><strong>{m.display_name}</strong>{m.is_host && <span className="chat-host">Host</span>}
